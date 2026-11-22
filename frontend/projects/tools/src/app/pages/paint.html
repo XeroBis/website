@@ -93,6 +93,16 @@
               [attr.aria-label]="'paint.nameOf' | translate: { name: paint.name }"
               (change)="rename(paint, $any($event.target).value)"
             />
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="!target()"
+              [attr.aria-label]="'paint.usePicked' | translate: { name: paint.name }"
+              [title]="'paint.usePicked' | translate: { name: paint.name }"
+              (click)="recolor(paint, target()!)"
+            >
+              <ab-icon name="pipette" />
+            </button>
             <label class="in-search">
               <input
                 type="checkbox"

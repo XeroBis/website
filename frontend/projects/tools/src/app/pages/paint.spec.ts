@@ -172,6 +172,20 @@ describe('PaintMixer', () => {
     expect(names).toEqual(['Blue', 'Crimson', 'Yellow', 'White', 'Paint 6']);
   });
 
+  it('gives a paint the colour picked on the photo', async () => {
+    const pipette = () =>
+      el.querySelector<HTMLButtonElement>('[aria-label="Donner la couleur choisie à Red"]')!;
+    expect(pipette().disabled).toBe(true);
+    await setHex('#a0522d');
+    pipette().click();
+    const change = http.expectOne({ method: 'PATCH', url: '/api/tools/paints/2' });
+    expect(change.request.body).toEqual({ color: '#a0522d' });
+    change.flush({ ...PAINTS[1], color: '#a0522d' });
+    await settle(fixture);
+    const colors = el.querySelectorAll<HTMLInputElement>('.paint-row input[type=color]');
+    expect(colors[1].value).toBe('#a0522d');
+  });
+
   it('allows at most six paints in the search', async () => {
     click(el, 'Ajouter une peinture');
     http
