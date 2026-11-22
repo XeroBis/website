@@ -19,6 +19,7 @@ describe('App', () => {
       '/images-to-pdf',
       '/pdf-to-images',
       '/sign',
+      '/paint',
     ]);
     expect(links.map((a) => a.textContent?.trim())).toEqual([
       'Fusionner',
@@ -27,6 +28,7 @@ describe('App', () => {
       'Images → PDF',
       'PDF → images',
       'Signer',
+      'Peinture',
     ]);
     http.verify();
   });

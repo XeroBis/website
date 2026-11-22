@@ -374,7 +374,7 @@
               }
             ],
             "styles": ["projects/tools/src/styles.scss"],
-            "allowedCommonJsDependencies": ["pako"]
+            "allowedCommonJsDependencies": ["pako", "spectral.js"]
           },
           "configurations": {
             "production": {

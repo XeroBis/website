@@ -1,0 +1,237 @@
+<section class="tool paint" abFileDrop (abFileDrop)="open($event)">
+  <header class="tool-head">
+    <div>
+      <h1>{{ 'tool.paint.title' | translate }}</h1>
+      <p class="lead">{{ 'tool.paint.lead' | translate }}</p>
+    </div>
+  </header>
+
+  @if (error(); as error) {
+    <div class="notice" role="alert">
+      <ab-icon name="info" />
+      <p>{{ 'paint.error.' + error | translate: { max: maxSearch } }}</p>
+    </div>
+  }
+  @if (job.error()) {
+    <div class="notice" role="alert">
+      <ab-icon name="info" />
+      <p>{{ 'paint.error.load' | translate }}</p>
+    </div>
+  }
+
+  <div class="paint-grid">
+    <div class="panel photo-panel">
+      <h2>{{ 'paint.targetTitle' | translate }}</h2>
+      @if (photo(); as photo) {
+        <div class="photo">
+          <img [src]="photo" [alt]="'paint.photoAlt' | translate" (click)="pick($event)" />
+          @if (marker(); as m) {
+            <span class="marker" [style.left.%]="m.x" [style.top.%]="m.y"></span>
+          }
+        </div>
+        <p class="hint">{{ 'paint.pickHint' | translate }}</p>
+      } @else {
+        <div class="empty photo-empty">
+          <ab-icon name="image" class="empty-icon" />
+          <p>{{ 'paint.emptyPhoto' | translate }}</p>
+        </div>
+      }
+      <div class="target-row">
+        <ab-file-button
+          [label]="'paint.choosePhoto' | translate"
+          accept="image/jpeg,image/png,image/webp"
+          (picked)="open($event)"
+        />
+        <label class="swatch-field">
+          <span class="visually-hidden">{{ 'paint.targetPicker' | translate }}</span>
+          <input
+            type="color"
+            class="color-input"
+            [value]="target() ?? '#808080'"
+            (change)="setTarget($any($event.target).value)"
+          />
+        </label>
+        <label class="field">
+          <span class="visually-hidden">{{ 'paint.targetHex' | translate }}</span>
+          <input
+            class="mono hex-input"
+            placeholder="#rrggbb"
+            maxlength="7"
+            [value]="target() ?? ''"
+            (change)="setTarget($any($event.target).value)"
+          />
+        </label>
+      </div>
+      @if (target(); as target) {
+        <div class="target">
+          <span class="swatch big" [style.background]="target"></span>
+          <div>
+            <span class="option-label">{{ 'paint.target' | translate }}</span>
+            <span class="mono target-hex">{{ target }}</span>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="panel paints-panel">
+      <h2>{{ 'paint.paintsTitle' | translate }}</h2>
+      <p class="hint">{{ 'paint.paintsHint' | translate: { max: maxSearch } }}</p>
+      <ul class="paint-list">
+        @for (paint of paints(); track paint.id) {
+          <li class="paint-row">
+            <input
+              type="color"
+              class="color-input"
+              [value]="paint.color"
+              [attr.aria-label]="'paint.colorOf' | translate: { name: paint.name }"
+              (change)="recolor(paint, $any($event.target).value)"
+            />
+            <input
+              class="paint-name"
+              maxlength="40"
+              [value]="paint.name"
+              [attr.aria-label]="'paint.nameOf' | translate: { name: paint.name }"
+              (change)="rename(paint, $any($event.target).value)"
+            />
+            <label class="in-search">
+              <input
+                type="checkbox"
+                [checked]="paint.in_search"
+                (change)="toggle(paint, $any($event.target))"
+              />
+              {{ 'paint.inSearch' | translate }}
+            </label>
+            <button
+              type="button"
+              class="icon-btn danger"
+              [attr.aria-label]="'paint.removePaint' | translate: { name: paint.name }"
+              (click)="removePaint(paint)"
+            >
+              <ab-icon name="trash" />
+            </button>
+          </li>
+        }
+      </ul>
+      <button
+        type="button"
+        class="btn-small"
+        [disabled]="paints().length >= maxPaints"
+        (click)="addPaint()"
+      >
+        <ab-icon name="plus" /> {{ 'paint.addPaint' | translate }}
+      </button>
+    </div>
+  </div>
+
+  <div class="panel results-panel">
+    <div class="results-head">
+      <h2>{{ 'paint.resultsTitle' | translate }}</h2>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="!target() || !inSearch().length || searching()"
+        (click)="search()"
+      >
+        <ab-icon [name]="searching() ? 'loader' : 'palette'" [class.spin]="searching()" />
+        {{ 'paint.find' | translate }}
+      </button>
+    </div>
+    @if (mixes(); as mixes) {
+      <ol class="mixes">
+        @for (mix of mixes; track $index) {
+          <li class="mix">
+            <span class="pair">
+              <span class="swatch" [style.background]="target()" [title]="target()"></span>
+              <span class="swatch" [style.background]="mix.color" [title]="mix.color"></span>
+            </span>
+            <span class="mix-drops">{{ dropsText(mixDrops(mix)) }}</span>
+            <span class="closeness" [attr.data-closeness]="closeness(mix.distance)">
+              {{ 'paint.closeness.' + closeness(mix.distance) | translate }}
+              <span class="mono">{{ mix.distance }}</span>
+            </span>
+            @if (naming()?.mix === mix) {
+              <form class="save-form" (submit)="$event.preventDefault(); save()">
+                <label class="field">
+                  <span class="visually-hidden">{{ 'paint.recipeName' | translate }}</span>
+                  <input
+                    maxlength="100"
+                    [value]="naming()!.name"
+                    (input)="setName($any($event.target).value)"
+                  />
+                </label>
+                <button type="submit" class="btn-small">{{ 'paint.save' | translate }}</button>
+                <button type="button" class="btn-link" (click)="naming.set(null)">
+                  {{ 'paint.cancel' | translate }}
+                </button>
+              </form>
+            } @else {
+              <button type="button" class="btn-small" (click)="startSave(mix)">
+                <ab-icon name="plus" /> {{ 'paint.save' | translate }}
+              </button>
+            }
+          </li>
+        }
+      </ol>
+      <p class="hint">{{ 'paint.estimate' | translate }}</p>
+    } @else {
+      <p class="hint">
+        {{ (target() ? 'paint.readyHint' : 'paint.noTargetHint') | translate }}
+      </p>
+    }
+  </div>
+
+  <div class="panel recipes-panel">
+    <h2>{{ 'paint.recipesTitle' | translate }}</h2>
+    @if (recipes().length) {
+      <ul class="mixes">
+        @for (recipe of recipes(); track recipe.id) {
+          <li class="mix">
+            <span class="pair">
+              <span
+                class="swatch"
+                [style.background]="recipe.target"
+                [title]="recipe.target"
+              ></span>
+              <span
+                class="swatch"
+                [style.background]="recipe.result"
+                [title]="recipe.result"
+              ></span>
+            </span>
+            <span class="recipe-text">
+              <strong class="recipe-name">{{ recipe.name }}</strong>
+              <span class="mix-drops">{{ dropsText(recipe.drops) }}</span>
+            </span>
+            <span class="closeness" [attr.data-closeness]="closeness(recipe.distance)">
+              {{ 'paint.closeness.' + closeness(recipe.distance) | translate }}
+            </span>
+            <span class="recipe-actions">
+              <button type="button" class="btn-link" (click)="useRecipe(recipe)">
+                {{ 'paint.use' | translate }}
+              </button>
+              @if (confirming() === recipe.id) {
+                <button type="button" class="btn-small danger" (click)="removeRecipe(recipe)">
+                  {{ 'paint.confirmDelete' | translate }}
+                </button>
+                <button type="button" class="btn-link" (click)="confirming.set(null)">
+                  {{ 'paint.cancel' | translate }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  [attr.aria-label]="'paint.removeRecipe' | translate: { name: recipe.name }"
+                  (click)="confirming.set(recipe.id)"
+                >
+                  <ab-icon name="trash" />
+                </button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="hint">{{ 'paint.noRecipes' | translate }}</p>
+    }
+  </div>
+</section>

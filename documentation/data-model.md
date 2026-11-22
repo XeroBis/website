@@ -468,6 +468,47 @@ Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where 
 - **Shelves**: `books` = type `book`, `videos` = types `film` and `series`.
 - **Journal**: each session gives a "started" event on `started_on` and a "finished" event on `finished_on`, when set and inside the period (a month, or a whole year). Open sessions only give their start; undated ones only give their start, if they have one. Events are sorted newest first (then finished before started, then newest session).
 
+## `tools`
+
+The paint mixer's data (features.md "Tools", `/paint`). The PDF tools keep nothing. Models in `backend/domains/tools/models.py`.
+
+### `tools.paints`
+
+A user's base paints, the colours the mixer combines.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | Trimmed, 1–40 chars. Unique per user, case-insensitively (`uq_paints_user_id_name`). |
+| `color` | text, not null | `#rrggbb`, lowercase (`ck_paints_color`). |
+| `in_search` | boolean, not null, default true | Used by the search. |
+| `position` | smallint, not null | Display order: a new paint goes last. |
+| `created_at` | timestamptz, not null, default `now()` | |
+
+### `tools.paint_recipes`
+
+A saved mix. The drops keep each paint's name and colour as they were when saved, so editing or deleting a paint never changes a recipe.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | Trimmed, 1–100 chars. Not unique. |
+| `target` | text, not null | The colour picked, `#rrggbb` (`ck_paint_recipes_target`). |
+| `result` | text, not null | The simulated mix, `#rrggbb` (`ck_paint_recipes_result`). |
+| `distance` | real, not null | OKLab distance ×100 between target and result, ≥ 0 (`ck_paint_recipes_distance`). |
+| `drops` | jsonb, not null | `[{"name": "Yellow", "color": "#f5c400", "drops": 3}, …]`: 1–6 paints, 1–5 drops each, names unique. |
+| `created_at` | timestamptz, not null, default `now()` | |
+
+### Rules
+
+- **Scoping**: every route needs the `tools` app (grant or admin) and only sees the user's own rows; anyone else's id is a 404.
+- **Default paints**: listing paints when the user has none creates the five defaults first: Blue `#1b3a8c`, Red `#c62828`, Yellow `#f5c400`, White `#ffffff`, Black `#1a1a1a`, all in the search. So deleting every paint brings them back.
+- At most 12 paints per user (409 past that). A taken name is a 409.
+- Recipes are listed newest first.
+- Deleting an account deletes its paints and recipes.
+
 ## Business rules (cross-schema)
 
 - A table in an app schema may have a foreign key to `core` (e.g. `core.users.id`), never to another app's schema — apps stay independent of each other.

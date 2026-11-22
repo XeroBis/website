@@ -24,6 +24,7 @@ from core import database, models  # noqa: E402, F401
 from domains.cards import models as cards_models  # noqa: E402, F401
 from domains.media import models as media_models  # noqa: E402, F401
 from domains.portfolio import models as portfolio_models  # noqa: E402, F401
+from domains.tools import models as tools_models  # noqa: E402, F401
 from domains.workout import models as workout_models  # noqa: E402, F401
 
 

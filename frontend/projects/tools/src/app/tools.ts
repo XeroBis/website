@@ -8,4 +8,5 @@ export const TOOLS: readonly { path: string; icon: IconName; key: string }[] = [
   { path: '/images-to-pdf', icon: 'image', key: 'imagesToPdf' },
   { path: '/pdf-to-images', icon: 'file-image', key: 'pdfToImages' },
   { path: '/sign', icon: 'signature', key: 'sign' },
+  { path: '/paint', icon: 'palette', key: 'paint' },
 ];

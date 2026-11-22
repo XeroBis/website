@@ -6,7 +6,7 @@ from core.config import settings
 # One Postgres schema per app, plus `core` for what every app shares (users,
 # sessions). Every model sets `__table_args__ = {"schema": "<one of these>"}`
 # — see documentation/decisions.md "One database, one schema per app".
-SCHEMAS = ("core", "portfolio", "workout", "cards", "media")
+SCHEMAS = ("core", "portfolio", "workout", "cards", "media", "tools")
 
 # Deterministic constraint names, so Alembic autogenerate produces stable
 # migrations and constraints can be dropped by name later.

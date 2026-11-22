@@ -23,6 +23,7 @@
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.394",
     "rxjs": "~7.8.0",
+    "spectral.js": "^3.0.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

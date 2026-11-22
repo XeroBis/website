@@ -352,3 +352,12 @@ Fixed by serving a safety worker at `/ngsw-worker.js` on those two hosts, as Ang
 - **What**: the thumbnail step and scan downloads make the 300 px thumbnail of every downloaded scan (reverse, balls, stamps, holos), with the same `thumbnails/` path rule as standard scans. Deck rows, drafts, combats and the Browse, Collection and shared-set print tiles load them; the card detail's large image and the set page's tiles keep the full scan.
 - **Why**: decks now show each print's own scan, so a deck with many reverses loaded dozens of full scans where it used to load thumbnails.
 - **Missing thumbnail → its full scan, `no-cache`, over a broken image or a client-side fallback**: on `/images/` and the share route, so nothing breaks between a download and its thumbnail (or before an existing catalog's first run of `generate_thumbnails`), and the browser picks up the thumbnail once it exists instead of caching the scan for a year.
+
+## Tools: paint mixer with a backend (2026-11-22)
+
+- **What**: a seventh tool, `/paint`, finds how many drops (0–5 each) of the user's base paints recreate a colour picked on a photo. Paints and recipes are saved per account, in a new `tools` schema behind `/api/tools`.
+- **A backend domain for tools, over `localStorage`**: the user wants the same paints and recipes on phone and PC. The PDF tools stay browser-only, and the photo is never uploaded: only the colour picked is used. Supersedes "no backend domain and no schema" for tools.
+- **`spectral.js` (MIT), over Mixbox or plain RGB averaging**: RGB averaging makes blue + yellow grey; `spectral.js` simulates pigments with Kubelka-Munk on 38 spectral bands built from the sRGB colour. Mixbox is more realistic but free only for non-commercial use. A drop count `d` is passed as the factor `√d`, since the library squares factors: each paint's weight is then proportional to its drops (times the library's luminance term).
+- **Brute force, over an optimizer**: 0–5 drops of at most 6 paints is 46,655 mixes, a fraction of a second in the browser, and finds the true best whole-drop recipe. The cap of 6 paints in the search keeps it there (7 would be 280,000).
+- **OKLab distance (×100), over CIEDE2000**: `spectral.js` already gives OKLab, which is perceptually uniform enough to rank mixes; CIEDE2000 would need its own implementation for little difference here.
+- **Recipes copy each paint's name and colour (jsonb), over references to `tools.paints`**: editing or deleting a paint later never changes a saved recipe.

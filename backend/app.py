@@ -11,6 +11,7 @@ from domains.cards import router as cards
 from domains.health import router as health
 from domains.media import router as media
 from domains.portfolio import router as portfolio
+from domains.tools import router as tools
 from domains.workout import router as workout
 
 logging.basicConfig(
@@ -35,3 +36,4 @@ app.include_router(portfolio.router)
 app.include_router(media.router)
 app.include_router(workout.router)
 app.include_router(cards.router)
+app.include_router(tools.router)

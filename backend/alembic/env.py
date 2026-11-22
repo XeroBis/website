@@ -12,6 +12,7 @@ from core.database import SCHEMAS, Base
 from domains.cards import models as cards_models  # noqa: F401, E402
 from domains.media import models as media_models  # noqa: F401, E402
 from domains.portfolio import models as portfolio_models  # noqa: F401, E402
+from domains.tools import models as tools_models  # noqa: F401, E402
 from domains.workout import models as workout_models  # noqa: F401, E402
 
 config = context.config

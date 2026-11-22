@@ -43,6 +43,11 @@ export const routes: Routes = [
         title: 'pageTitle.sign',
         loadComponent: () => import('./pages/sign').then((m) => m.Sign),
       },
+      {
+        path: 'paint',
+        title: 'pageTitle.paint',
+        loadComponent: () => import('./pages/paint').then((m) => m.PaintMixer),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

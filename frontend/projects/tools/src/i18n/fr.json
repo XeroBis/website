@@ -6,11 +6,12 @@
     "organize": "Organiser",
     "imagesToPdf": "Images → PDF",
     "pdfToImages": "PDF → images",
-    "sign": "Signer / ajouter une image"
+    "sign": "Signer / ajouter une image",
+    "paint": "Mélange de peinture"
   },
   "home": {
     "title": "Outils PDF",
-    "lead": "Fusionner, découper, réordonner, convertir et signer des PDF."
+    "lead": "Fusionner, découper, réordonner, convertir et signer des PDF, et mélanger des couleurs de peinture."
   },
   "tool": {
     "merge": {
@@ -48,6 +49,12 @@
       "desc": "Placez une signature ou une image JPG/PNG sur les pages d'un PDF.",
       "title": "Signer / ajouter une image",
       "lead": "Importez un JPG ou un PNG, ou dessinez votre signature, puis glissez-la en place."
+    },
+    "paint": {
+      "name": "Peinture",
+      "desc": "Choisissez une couleur sur une photo et trouvez combien de gouttes de chaque peinture la recréent.",
+      "title": "Mélange de peinture",
+      "lead": "Choisissez une couleur sur une photo, puis trouvez les gouttes de vos peintures qui la donnent."
     }
   },
   "common": {
@@ -149,6 +156,50 @@
     "placed": { "one": "{{count}} image placée", "other": "{{count}} images placées" },
     "onPages": { "one": "sur {{count}} page", "other": "sur {{count}} pages" },
     "run": "Enregistrer le PDF"
+  },
+  "paint": {
+    "targetTitle": "Couleur cible",
+    "photoAlt": "Votre photo : cliquez pour choisir une couleur",
+    "pickHint": "Cliquez ou touchez la photo pour prendre la couleur à cet endroit.",
+    "emptyPhoto": "Déposez une photo ici, ou choisissez-en une. Vous pouvez aussi saisir la couleur.",
+    "choosePhoto": "Choisir une photo",
+    "targetPicker": "Choisir la couleur cible",
+    "targetHex": "Couleur cible (hex)",
+    "target": "Cible",
+    "paintsTitle": "Mes peintures",
+    "paintsHint": "Cochez les peintures à mélanger (jusqu'à {{max}}). Les modifications sont enregistrées.",
+    "colorOf": "Couleur de {{name}}",
+    "nameOf": "Nom de {{name}}",
+    "inSearch": "Utiliser",
+    "removePaint": "Supprimer {{name}}",
+    "addPaint": "Ajouter une peinture",
+    "resultsTitle": "Mélanges",
+    "find": "Trouver les mélanges",
+    "readyHint": "Trouve les mélanges les plus proches avec 0 à 5 gouttes de chaque peinture cochée.",
+    "noTargetHint": "Choisissez d'abord une couleur cible.",
+    "closeness": {
+      "veryClose": "Très proche",
+      "close": "Proche",
+      "approximate": "Approximatif",
+      "far": "Éloigné"
+    },
+    "recipeName": "Nom de la recette",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "estimate": "Une simulation : les vraies peintures, la taille des gouttes et l'éclairage de la photo changent le résultat. À gauche la cible, à droite le mélange.",
+    "recipesTitle": "Recettes enregistrées",
+    "noRecipes": "Aucune recette pour l'instant. Enregistrez un mélange pour le garder ici.",
+    "use": "Utiliser comme cible",
+    "confirmDelete": "Supprimer ?",
+    "removeRecipe": "Supprimer {{name}}",
+    "error": {
+      "notImage": "Choisissez une image JPG, PNG ou WebP.",
+      "name": "Le nom d'une peinture doit faire de 1 à 40 caractères.",
+      "nameTaken": "Une autre peinture porte déjà ce nom.",
+      "tooManyInSearch": "{{max}} peintures au plus peuvent être utilisées à la fois.",
+      "failed": "Une erreur est survenue. Rien n'a été enregistré.",
+      "load": "Impossible de charger vos peintures et recettes."
+    }
   },
   "error": {
     "notPdf": "{{name}} n'est pas un PDF : ignoré.",
