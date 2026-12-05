@@ -27,6 +27,6 @@ Any request that would change something `documentation/` tracks: a feature or us
 
 3. **Respect the scope the user gives back exactly.** If they narrow it to "docs only" or "just X, not Y", don't quietly do more — confirm again before expanding scope later.
 
-4. **Update the docs in the same step as the decision**, routed per the table in CLAUDE.md's "Documentation Rule". Match the style of the file you're writing in (e.g. `decisions.md` entries are dated and say what was chosen, over what, and why).
+4. **Record the decision.** On `main`, during a discussion: write the decisions into a GitHub issue with the `issue` skill (its Docs section names the `documentation/` files to change) and don't edit `documentation/` yet. On a work branch: update the docs in the same step as the code change, routed per the table in CLAUDE.md's "Documentation Rule". Match the style of the file you're writing in (e.g. `decisions.md` entries are dated and say what was chosen, over what, and why).
 
 5. **Move resolved ideas out of `ideas.md`.** If a change turns an `ideas.md` entry into an actual decision, remove or rewrite that entry rather than leaving a stale duplicate.

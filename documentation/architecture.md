@@ -66,6 +66,9 @@ website/
 │   ├── certbot/deploy-hook.sh  # prod: copies a renewed cert into ssl/, reloads the edge
 │   └── backups/                # prod: backup.sh (weekly pg_dump + email), restore.sh (whole DB or one schema),
 │                               #   msmtprc.template, dumps/ (gitignored)
+├── .claude/                    # Claude Code setup: settings.json (hooks, permissions), hooks/ (git guard, env-file
+│                               #   guard, format on edit, ruff before each reply, issue context at session start),
+│                               #   rules/ (per-path coding rules), skills/ (issue, issues, branch, commit, pr, review-pr…)
 ├── .github/workflows/ci.yml    # lint + backend + frontend tests; on main, then SSH deploy
 ├── .github/workflows/audit.yml # pip-audit + npm audit of runtime deps (push, PR, weekly)
 ├── .github/dependabot.yml      # weekly actions/Docker PRs; security-only for uv/npm
