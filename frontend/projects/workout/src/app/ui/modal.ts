@@ -3,7 +3,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon } from '@shared';
 
-/** A centred dialog over a dimmed page; closes on the ✕, the backdrop or Escape. */
+/** A centred dialog over a dimmed page; its body scrolls under a fixed header. Closes on the ✕, the backdrop or Escape. */
 @Component({
   selector: 'ab-modal',
   imports: [Icon, TranslatePipe],
@@ -24,7 +24,9 @@ import { Icon } from '@shared';
             <ab-icon name="x" />
           </button>
         </header>
-        <ng-content />
+        <div class="modal-body">
+          <ng-content />
+        </div>
       </div>
     </div>
   `,
