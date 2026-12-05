@@ -183,6 +183,7 @@
     "addToDeck": "Ajouter à un deck",
     "owned": "Possédées",
     "allocated": "Allouées",
+    "inDecks": "{{count}} en deck",
     "available": "Disponibles",
     "decks": "Decks",
     "historyTitle": "Historique de la collection",
