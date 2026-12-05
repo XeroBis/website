@@ -1,4 +1,4 @@
-$filters-rail: 48px;
+$filters-width: 340px;
 
 .top-bar {
   display: flex;
@@ -6,7 +6,7 @@ $filters-rail: 48px;
   justify-content: flex-end;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
-  margin-left: calc(#{$filters-rail} + var(--space-5));
+  margin-left: calc(#{$filters-width} + var(--space-5));
 }
 
 .filters-toggle-btn {
@@ -19,11 +19,12 @@ $filters-rail: 48px;
 }
 
 .browse-layout {
-  position: relative;
+  display: grid;
+  grid-template-columns: $filters-width minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
 .browse-content {
-  margin-left: calc(#{$filters-rail} + var(--space-5));
   min-width: 0;
 }
 
@@ -74,8 +75,8 @@ td .card-info-row {
     }
   }
 
-  .browse-content {
-    margin-left: 0;
+  .browse-layout {
+    display: block;
   }
 
   .card-grid {

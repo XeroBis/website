@@ -1,14 +1,19 @@
-$filters-width: 340px;
+// On desktop the host is the left column of the page's grid (Browse,
+// Collection): the panel sticks to the top of that column while the cards
+// scroll beside it, instead of floating over them.
+:host {
+  display: block;
+  min-width: 0;
+}
 
 .filters-backdrop {
   display: none;
 }
 
 .filters-panel {
-  position: fixed;
+  position: sticky;
   top: 5.5rem;
-  left: var(--space-4);
-  width: $filters-width;
+  width: 100%;
   max-height: calc(100vh - 7rem);
   overflow-y: auto;
   background: var(--color-surface);
@@ -131,6 +136,7 @@ $filters-width: 340px;
   }
 
   .filters-panel:not(.filters-panel-inline) {
+    position: fixed;
     top: 0;
     left: 0;
     bottom: 0;

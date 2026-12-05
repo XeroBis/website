@@ -1,4 +1,4 @@
-$filters-rail: 48px;
+$filters-width: 340px;
 
 .top-bar {
   display: flex;
@@ -6,7 +6,7 @@ $filters-rail: 48px;
   justify-content: flex-end;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
-  margin-left: calc(#{$filters-rail} + var(--space-5));
+  margin-left: calc(#{$filters-width} + var(--space-5));
   flex-wrap: wrap;
 }
 
@@ -16,11 +16,12 @@ $filters-rail: 48px;
 }
 
 .collection-layout {
-  position: relative;
+  display: grid;
+  grid-template-columns: $filters-width minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
 .collection-content {
-  margin-left: calc(#{$filters-rail} + var(--space-5));
   min-width: 0;
 }
 
@@ -50,8 +51,8 @@ $filters-rail: 48px;
     }
   }
 
-  .collection-content {
-    margin-left: 0;
+  .collection-layout {
+    display: block;
   }
 
   .card-grid {
