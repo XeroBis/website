@@ -1,11 +1,19 @@
-# Lint + backend tests + frontend tests on every push and PR. A push to main
-# then deploys to the VPS, only once all three pass (documentation/deployment.md
-# "CI and deploy").
+# Lint + backend tests + frontend tests on every PR and every push to main. A
+# push to main then deploys to the VPS, only once all three pass
+# (documentation/deployment.md "CI and deploy"). Work branches are covered by
+# their PR, so pushing to them doesn't run a second, identical copy.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A new commit on a PR cancels that PR's run still in progress. Runs on main
+# are never cancelled, so a deploy is never cut short.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:

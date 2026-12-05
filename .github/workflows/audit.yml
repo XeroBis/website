@@ -1,12 +1,13 @@
 # Known-vulnerability audit of the backend's and the frontend's runtime
-# dependencies, on every push and PR and every Monday (a CVE can be published
-# without anything changing here). Its own workflow, so a finding marks the
-# commit red but never holds up ci.yml's deploy (documentation/deployment.md
-# "CI and deploy").
+# dependencies, on every PR, every push to main and every Monday (a CVE can be
+# published without anything changing here). Its own workflow, so a finding
+# marks the commit red but never holds up ci.yml's deploy
+# (documentation/deployment.md "CI and deploy").
 name: Audit
 
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "0 6 * * 1"
