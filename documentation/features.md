@@ -104,6 +104,7 @@ A workout log: workouts made of exercises with their sets (and circuits), a shar
 - **Entry list** (workout, template and saved circuit cards): column heads Exercise / Sets / Volume (hidden on phones), then one row per exercise: name (opens its history) + type badge, the sets on one line, the volume (reps × weight, `—` without weights). Identical sets are merged: `8 × 12 reps @ 40 kg`. Sets that differ read `4 sets · 12 → 6 reps @ 60 → 90 kg` (each field first → last, `min–max` when it starts and ends on the same value, a single value when constant), and a chevron opens them one by one as chips. A circuit is its header (badge, name, duration, rounds) with its exercises as rows under it. On phones the sets and volume go under the name.
 - **Muscle map**: front and back body SVGs, muscles shaded by intensity (1–3). Muscle names are translated. In forms, clicking a muscle cycles 1 → 2 → 3 → off; as a filter it toggles; read-only on details and the dashboard, where hovering (tapping on mobile) a muscle lists the exercises that worked it.
 - **Exercise picker**: type-ahead over exercise names and muscles (every word must match).
+- **Dialogs** (exercise history, details, save as template): their title and ✕ stay put while only the content below scrolls; they close on the ✕, the backdrop or Escape.
 
 ### Pages
 
