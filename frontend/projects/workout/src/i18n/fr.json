@@ -65,7 +65,8 @@
   "set": {
     "n": "Série {{n}}",
     "reps": "rép.",
-    "difficulty": "difficulté"
+    "difficulty": "difficulté",
+    "count": "{{n}} séries"
   },
   "field": {
     "reps": "Répétitions",
@@ -165,7 +166,9 @@
     "noMatch": "Aucune séance ne correspond à ces filtres.",
     "deleted": "Séance supprimée",
     "undo": "Annuler",
-    "filters": "Filtres"
+    "filters": "Filtres",
+    "exercisesCount": "{{n}} exercices",
+    "setsCount": "{{n}} séries"
   },
   "saveTemplate": {
     "title": "Enregistrer comme modèle",
@@ -276,5 +279,11 @@
     "exercises": "Exercices",
     "equipments": "Matériel",
     "deleted": "Supprimé : {{what}}."
+  },
+  "entries": {
+    "exercise": "Exercice",
+    "sets": "Séries",
+    "volume": "Volume",
+    "showSets": "Détail des séries de {{name}}"
   }
 }

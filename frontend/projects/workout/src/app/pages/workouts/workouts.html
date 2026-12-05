@@ -167,7 +167,16 @@
         <span class="workout-duration">{{
           'workouts.minutes' | translate: { n: w.duration_minutes }
         }}</span>
-        @if (!isOpen) {
+        @if (isOpen) {
+          @let t = entryTotals(w.exercises);
+          <span class="summary-totals">
+            · {{ 'workouts.exercisesCount' | translate: { n: t.exercises } }} ·
+            {{ 'workouts.setsCount' | translate: { n: t.sets } }}
+            @if (t.volume) {
+              · {{ t.volume }}
+            }
+          </span>
+        } @else {
           <span class="summary-names">
             @for (item of entryNames(w.exercises, hl); track $index) {
               <span class="name" [class.hit]="item.hit">{{

@@ -65,7 +65,8 @@
   "set": {
     "n": "Set {{n}}",
     "reps": "reps",
-    "difficulty": "difficulty"
+    "difficulty": "difficulty",
+    "count": "{{n}} sets"
   },
   "field": {
     "reps": "Reps",
@@ -165,7 +166,9 @@
     "noMatch": "No workout matches these filters.",
     "deleted": "Workout deleted",
     "undo": "Undo",
-    "filters": "Filters"
+    "filters": "Filters",
+    "exercisesCount": "{{n}} exercises",
+    "setsCount": "{{n}} sets"
   },
   "saveTemplate": {
     "title": "Save as template",
@@ -276,5 +279,11 @@
     "exercises": "Exercises",
     "equipments": "Equipment",
     "deleted": "Deleted: {{what}}."
+  },
+  "entries": {
+    "exercise": "Exercise",
+    "sets": "Sets",
+    "volume": "Volume",
+    "showSets": "Show each set of {{name}}"
   }
 }
