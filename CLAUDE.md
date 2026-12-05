@@ -21,9 +21,13 @@ This table is the only copy of the routing; `documentation/README.md` and the `p
 
 For any change in how something works, is built or is structured, use the `plan-and-document` skill: ask first, then document.
 
+## Workflow
+
+Talk → GitHub issue (`/issue`) → pick one (`/issues`) → work branch (`/branch <n>`) → commits (`/commit`) → pull request (`/pr`). The user reviews and merges; never commit or push on `main` (enforced by `.claude/hooks/git-guard.sh`). Details: `.claude/rules/git-github.md`.
+
 ## Commits
 
-Conventional commits, scoped by app: `feat(cards): …`, `fix(workout): …`, `style(media): …`. Scopes are the app names plus `infra` and `backend`; no scope for a change spanning several apps.
+Conventional commits, scoped by app: `feat(cards): …`, `fix(workout): …`, `style(media): …`. Scopes are the app names plus `infra` and `backend`; no scope for a change spanning several apps. No `Co-Authored-By` trailer and no AI mention in commits, issues or PRs.
 
 ## Python Tooling Rule
 
