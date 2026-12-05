@@ -1,6 +1,8 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -12,6 +14,7 @@ from domains.health import router as health
 from domains.media import router as media
 from domains.portfolio import router as portfolio
 from domains.tools import router as tools
+from domains.tools import transfer, transfer_storage
 from domains.workout import router as workout
 
 logging.basicConfig(
@@ -26,7 +29,19 @@ logging.basicConfig(
 # this backend, so browsers only ever make same-origin calls (see
 # documentation/decisions.md "API exposed as /api on every host").
 
-app = FastAPI(title="alanbignon.com")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Transfer's files left without a row (deleted accounts, interrupted
+    # uploads, a restored `tools` schema). Never blocks startup.
+    try:
+        await run_in_threadpool(transfer_storage.sweep_orphans)
+    except Exception:
+        logging.exception("Transfer: orphan sweep failed")
+    yield
+
+
+app = FastAPI(title="alanbignon.com", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -37,3 +52,4 @@ app.include_router(media.router)
 app.include_router(workout.router)
 app.include_router(cards.router)
 app.include_router(tools.router)
+app.include_router(transfer.router)

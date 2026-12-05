@@ -14,9 +14,11 @@ make prod                  # docker compose -f docker-compose.prod.yml up --buil
 make prod-seed-user ADMIN_EMAIL=… ADMIN_PASSWORD=… [ADMIN_PSEUDO=…]   # admin account
 ```
 
-Volumes: `pgdata` (the database) and `cards_data` (cards' downloaded images, ~2 GB, not in the database and not in the backups: keep the catalog image export zip as its copy, or rebuild it with the refresh steps). Cards' **Import images** (Catalog Management) uploads the ~2 GB zip into `cards_data` before restoring it, so that volume's disk needs about twice the archive's size free during an import; the edge accepts up to 4 GB on that one route (`snippets/app.conf`).
+Volumes: `pgdata` (the database), `tools_data` (Transfer's files, see below) and `cards_data` (cards' downloaded images, ~2 GB, not in the database and not in the backups: keep the catalog image export zip as its copy, or rebuild it with the refresh steps). Cards' **Import images** (Catalog Management) uploads the ~2 GB zip into `cards_data` before restoring it, so that volume's disk needs about twice the archive's size free during an import; the edge accepts up to 4 GB on that one route (`snippets/app.conf`).
 
-The backend runs as the unprivileged `app` user (uid 1000), which must own `cards_data`. A volume created since then gets that owner on its own; one created while the backend still ran as root needs it once (dev: the same command without `-f docker-compose.prod.yml`). Until then cards' images are still served, but the catalog refresh steps and the images import can't write:
+`tools_data` holds Transfer's files (up to 5 GB per user, not in the backups either; the texts are in the database). Its disk needs room for every user's quota you expect to fill. The edge accepts up to 500 MB on `/api/tools/transfer/files`.
+
+The backend runs as the unprivileged `app` user (uid 1000), which must own `cards_data` and `tools_data`. A volume created since then gets that owner on its own; one created while the backend still ran as root needs it once (dev: the same command without `-f docker-compose.prod.yml`). Until then cards' images are still served, but the catalog refresh steps and the images import can't write:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps -u root backend chown -R app:app /data/cards

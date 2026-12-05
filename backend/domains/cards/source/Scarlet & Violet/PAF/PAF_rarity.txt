@@ -78,7 +78,7 @@ id,rarity,supertype
 077,Uncommon,Trainer
 078,Uncommon,Trainer
 079,Uncommon,Trainer
-080,Uncommon,Pokémon
+080,Uncommon,Trainer
 081,Uncommon,Trainer
 082,Common,Trainer
 083,Uncommon,Trainer

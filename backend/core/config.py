@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # logos and variant badges (a volume; see architecture.md).
     cards_source_dir: str = "domains/cards/source"
     cards_data_dir: str = "/data/cards"
+    # Tools: Transfer's files (a volume; see architecture.md).
+    tools_data_dir: str = "/data/tools"
 
 
 settings = Settings()

@@ -7,11 +7,12 @@
     "imagesToPdf": "Images → PDF",
     "pdfToImages": "PDF → images",
     "sign": "Sign / add image",
-    "paint": "Paint mixer"
+    "paint": "Paint mixer",
+    "transfer": "Transfer"
   },
   "home": {
     "title": "PDF tools",
-    "lead": "Merge, split, reorder, convert and sign PDFs, and mix paint colours."
+    "lead": "Merge, split, reorder, convert and sign PDFs, mix paint colours, and move files between your devices."
   },
   "tool": {
     "merge": {
@@ -55,6 +56,12 @@
       "desc": "Pick a colour on a photo and find how many drops of each paint recreate it.",
       "title": "Paint mixer",
       "lead": "Pick a colour on a photo, then find the drops of your paints that mix into it."
+    },
+    "transfer": {
+      "name": "Transfer",
+      "desc": "Send files and texts from one of your devices and pick them up on another.",
+      "title": "Transfer",
+      "lead": "Add files or paste a text here, then get them on your phone or computer. Only you can see them."
     }
   },
   "common": {
@@ -200,6 +207,40 @@
       "tooManyInSearch": "At most {{max}} paints can be used at once.",
       "failed": "Something went wrong. Nothing was saved.",
       "load": "Your paints and recipes couldn't be loaded."
+    }
+  },
+  "transfer": {
+    "textLabel": "Text or link to send",
+    "textPlaceholder": "Paste a text or a link",
+    "send": "Send",
+    "addFiles": "Add files",
+    "dropHint": "Or drop files anywhere on the page. Up to 500 MB per file; everything stays until you delete it.",
+    "waiting": "Waiting",
+    "retry": "Retry",
+    "dismiss": "Dismiss {{name}}",
+    "cancelUpload": "Cancel the upload of {{name}}",
+    "storage": "{{used}} of {{quota}} used",
+    "download": "Download",
+    "copy": "Copy",
+    "copied": "Copied",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "confirmDelete": "Delete?",
+    "cancel": "Cancel",
+    "deleteFile": "Delete {{name}}",
+    "deleteText": "Delete this text",
+    "refresh": "Refresh",
+    "empty": "Nothing here yet. Add a file or a text, then open this page on your other device to get it.",
+    "error": {
+      "load": "Your files and texts couldn't be loaded.",
+      "failed": "Something went wrong. Nothing was changed.",
+      "copy": "Couldn't copy to the clipboard.",
+      "gone": "This file was deleted meanwhile.",
+      "empty": "Empty file: skipped.",
+      "tooBig": "Over 500 MB: too big to send.",
+      "quota": "Your storage is full (5 GB). Delete some files first.",
+      "upload": "Upload failed (network?).",
+      "textTooLong": "A text can be at most {{max}} characters."
     }
   },
   "error": {

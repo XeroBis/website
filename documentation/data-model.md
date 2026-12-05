@@ -470,7 +470,7 @@ Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where 
 
 ## `tools`
 
-The paint mixer's data (features.md "Tools", `/paint`). The PDF tools keep nothing. Models in `backend/domains/tools/models.py`.
+The paint mixer's data (features.md "Tools", `/paint`) and Transfer's (`/transfer`). The PDF tools keep nothing. Models in `backend/domains/tools/models.py`.
 
 ### `tools.paints`
 
@@ -501,13 +501,41 @@ A saved mix. The drops keep each paint's name and colour as they were when saved
 | `drops` | jsonb, not null | `[{"name": "Yellow", "color": "#f5c400", "drops": 3}, …]`: 1–6 paints, 1–5 drops each, names unique. |
 | `created_at` | timestamptz, not null, default `now()` | |
 
+### `tools.transfer_files`
+
+A file sent to the user's own devices. The bytes are on disk, in `TOOLS_DATA_DIR` (architecture.md "Environments"); the row is what the API lists.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | The uploaded file's name, without any path, control characters removed, 1–255 chars. Not unique. |
+| `size` | bigint, not null | Bytes, 1 to 500 MB (`ck_transfer_files_size`). |
+| `content_type` | text, not null | As the browser sent it, `application/octet-stream` when missing. Only informative (icon); never trusted when serving. |
+| `storage_key` | uuid, not null, unique | The file's name on disk: `transfer/<user_id>/<storage_key>`. |
+| `created_at` | timestamptz, not null, default `now()` | |
+
+### `tools.transfer_snippets`
+
+A text or link sent to the user's own devices.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `text` | text, not null | 1–20,000 chars, kept as typed (not trimmed inside; only blank text is refused). |
+| `created_at` | timestamptz, not null, default `now()` | |
+
 ### Rules
 
 - **Scoping**: every route needs the `tools` app (grant or admin) and only sees the user's own rows; anyone else's id is a 404.
 - **Default paints**: listing paints when the user has none creates the five defaults first: Blue `#1b3a8c`, Red `#c62828`, Yellow `#f5c400`, White `#ffffff`, Black `#1a1a1a`, all in the search. So deleting every paint brings them back.
 - At most 12 paints per user (409 past that). A taken name is a 409.
 - Recipes are listed newest first.
-- Deleting an account deletes its paints and recipes.
+- Deleting an account deletes its paints and recipes, and its Transfer rows (the files on disk go at the next backend start, see below).
+- **Transfer quota**: at most 500 MB per file and 5 GB in all per user (the sum of `transfer_files.size`). The upload is counted as it streams and stopped as soon as it goes past either: 413 for the file, 409 for the quota, and the partial file is deleted. Snippets don't count.
+- **Transfer storage**: a file is written to `.upload-<uuid>`, renamed into place, then its row is inserted; deleting removes the row, then the file. On every backend start a sweep deletes files under `transfer/` with no row (deleted accounts, a crash between the two steps, a restored `tools` schema) and leftover `.upload-*` files. A row whose file is missing answers 404 on download.
+- Transfer files and snippets are listed together, newest first.
 
 ## Business rules (cross-schema)
 

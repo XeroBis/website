@@ -39,11 +39,14 @@ services:
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       # Cards: downloaded scans, thumbnails, logos, variant badges (~2 GB).
       CARDS_DATA_DIR: /data/cards
+      # Tools: Transfer's files (up to 5 GB per user).
+      TOOLS_DATA_DIR: /data/tools
     ports:
       - "8400:8000"
     volumes:
       - ./backend:/app
       - cards_data:/data/cards
+      - tools_data:/data/tools
     depends_on:
       db:
         condition: service_healthy
@@ -76,3 +79,4 @@ services:
 volumes:
   pgdata:
   cards_data:
+  tools_data:

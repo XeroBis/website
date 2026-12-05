@@ -15,11 +15,12 @@ COPY . .
 
 # Run unprivileged. uid 1000 matches the usual host user, so files the dev
 # container writes into the ./backend bind mount stay the host user's. The
-# code and venv stay root-owned (read-only to the app); only CARDS_DATA_DIR is
-# writable, and a fresh cards_data volume takes this folder's owner.
+# code and venv stay root-owned (read-only to the app); only CARDS_DATA_DIR and
+# TOOLS_DATA_DIR are writable, and a fresh cards_data/tools_data volume takes
+# its folder's owner.
 RUN useradd --uid 1000 --user-group --no-create-home app \
-    && mkdir -p /data/cards \
-    && chown app:app /data/cards
+    && mkdir -p /data/cards /data/tools \
+    && chown app:app /data/cards /data/tools
 USER app
 
 EXPOSE 8000

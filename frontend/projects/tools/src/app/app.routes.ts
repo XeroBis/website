@@ -48,6 +48,11 @@ export const routes: Routes = [
         title: 'pageTitle.paint',
         loadComponent: () => import('./pages/paint').then((m) => m.PaintMixer),
       },
+      {
+        path: 'transfer',
+        title: 'pageTitle.transfer',
+        loadComponent: () => import('./pages/transfer').then((m) => m.Transfer),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

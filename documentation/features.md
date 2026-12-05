@@ -413,15 +413,15 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 
 ## Tools — `tools.alanbignon.com`
 
-Everyday PDF tools and a paint mixer. Every page is behind `appGuard('tools')` (logged out → portfolio; no tools access → the auth app's account page). FR/EN. **Files never leave the browser**: they are read, processed and downloaded locally (architecture.md "Tools frontend"); nothing is uploaded, and leaving or reloading a page forgets its files. The PDF tools keep nothing; the paint mixer saves the user's paints and recipes on the account (data-model.md `tools`), never the photo.
+Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('tools')` (logged out → portfolio; no tools access → the auth app's account page). FR/EN. **In the PDF tools and the paint mixer, files never leave the browser**: they are read, processed and downloaded locally (architecture.md "Tools frontend"); nothing is uploaded, and leaving or reloading a page forgets its files. The PDF tools keep nothing; the paint mixer saves the user's paints and recipes on the account (data-model.md `tools`), never the photo. Transfer is the one tool that uploads: its whole point is to keep files and texts on the server until the user deletes them.
 
 ### Look
 
-"Workbench": a cool grey ground (`#f3f5f8`), white surfaces, a cobalt accent (`#2b56e0`), Space Grotesk headings, Inter for the UI, JetBrains Mono for page ranges and file names. Dark: near-black blue-grey, lighter cobalt. Each tool has its own icon tint on the home page (merge cobalt, extract orange, organize teal, images → PDF purple, PDF → images raspberry, sign green, paint amber). Pages are drawn as thumbnails on a grey tray; selected pages get a cobalt ring and a check badge; the main action sits in a bar fixed to the bottom of the screen. Installable to the phone's home screen (web manifest, the wrench icon), where it opens without the browser bar. Confirmations and name questions use the app's own dialog (never the browser's `confirm()` / `prompt()`): a title, the question, **Cancel** and the action's button (red for deletions: **Remove**, **Delete**; **Create** for a new series name, which can't be empty); Escape or a click outside cancels.
+"Workbench": a cool grey ground (`#f3f5f8`), white surfaces, a cobalt accent (`#2b56e0`), Space Grotesk headings, Inter for the UI, JetBrains Mono for page ranges and file names. Dark: near-black blue-grey, lighter cobalt. Each tool has its own icon tint on the home page (merge cobalt, extract orange, organize teal, images → PDF purple, PDF → images raspberry, sign green, paint amber, transfer indigo). Pages are drawn as thumbnails on a grey tray; selected pages get a cobalt ring and a check badge; the main action sits in a bar fixed to the bottom of the screen. Installable to the phone's home screen (web manifest, the wrench icon), where it opens without the browser bar. Confirmations and name questions use the app's own dialog (never the browser's `confirm()` / `prompt()`): a title, the question, **Cancel** and the action's button (red for deletions: **Remove**, **Delete**; **Create** for a new series name, which can't be empty); Escape or a click outside cancels.
 
 ### Pages
 
-- `/`: the seven tools as cards (icon, name, one-line description). The header links to each tool.
+- `/`: the eight tools as cards (icon, name, one-line description). The header links to each tool.
 - `/merge`: add PDFs (button or drop on the page). Each file is a chip (colour tag, name, page count, remove) and its pages appear in the grid with a stripe of the file's colour. Drag chips to reorder whole files, or drag pages anywhere, across files. Remove single pages from the grid. Output file name (default `merged.pdf`), then "Merge & download". Needs at least one page.
 - `/extract`: one PDF. Pick pages by clicking thumbnails or by typing ranges (`1-3, 7, 10-12`); the two stay in sync (clicking rewrites the text as compact ranges). "All" / "None". Output: **One PDF** (the selected pages, in page order, `<name>-pages.pdf`) or **One PDF per range** (`<name>-1-3.pdf`, … in a zip, `<name>-split.zip`; a single range downloads its PDF directly).
 - `/organize`: one PDF. Drag pages to reorder; under each page: rotate left, rotate right, delete (the page dims, with Undo). The footer counts pages kept, rotated and deleted; "Reset" undoes everything, "Save PDF" downloads `<name>-organized.pdf`. Deleting every page disables saving.
@@ -439,6 +439,13 @@ Everyday PDF tools and a paint mixer. Every page is behind `appGuard('tools')` (
   - **Save** on a result asks for a name (default: the target's hex) in a small inline field and saves the recipe. **Saved recipes** lists them newest first: target and mix swatches, name, drops, closeness; each can be deleted (the bin turns into **Delete?** / **Cancel**) or **Use as target** (sets its target colour, to search again with today's paints).
   - The simulation is an estimate: real paints, drop sizes and the photo's lighting shift the result. The page says so under the results.
 
+- `/transfer` (**Transfer**, FR **Transfert**): moves files and texts between the user's own devices (add on the PC, get on the phone, and back). Only the user's own account sees them; nothing is shared with anyone else.
+  - **Send**: a text box ("Paste a text or a link") with **Send** (or Ctrl/⌘ + Enter), and **Add files** (several at once, any type), or files dropped anywhere on the page. Files upload one after another, each with a progress bar (name, % and size) and a cancel button. A file that fails shows why in its row, with a dismiss button, and the others carry on: an empty file or one over 500 MB fails at once, without being sent; a full storage or a network error also offers **Retry**. Leaving the page during an upload asks the browser's "leave site?" confirmation.
+  - **List**: files and texts together, newest first. A file row: an icon by kind (image, PDF, video, audio, archive, document, other), its name, size and age ("2 min ago", the date past a week), **Download** and a delete button. A text row: the text (links clickable, opening in a new tab; past 6 lines it is clamped with **Show more**), its age, **Copy** (turns into "Copied" for 2 s) and delete. Deleting asks first, as the paint mixer's recipes do: the bin turns into **Delete?** / **Cancel**. Empty: a line explaining what the page is for.
+  - **Storage**: a bar above the list, "1.2 GB of 5 GB used". When an upload would go past it, the file is refused with the quota message.
+  - **Up to date**: the list reloads when the page comes back into view (switching back to the app or the tab, reopening it) and with a refresh button; nothing appears by itself while the page stays in view.
+  - Files and texts stay until deleted. **Download** reloads the list first (a file deleted from the other device meanwhile isn't downloaded: a notice says so), then saves the file under its name; nothing opens in the browser.
+
 ### Validation
 
 - Only PDFs are accepted on the PDF tools and only JPG/PNG on Images → PDF and as images to place on Sign; other files are skipped with a message naming them.
@@ -446,4 +453,12 @@ Everyday PDF tools and a paint mixer. Every page is behind `appGuard('tools')` (
 - Page ranges: numbers and `a-b` ranges separated by commas, from 1 to the page count; an invalid part is flagged under the field and ignored.
 - Paint mixer: paint names trimmed, 1–40 chars, unique per user regardless of case; recipe names 1–100 chars. Colours are `#rrggbb`.
 - Big files are fine as long as the browser has the memory; a tool shows a spinner and disables its button while it works.
+- Transfer: files of 1 byte to 500 MB, 5 GB in all per user; texts 1–20,000 characters, not only spaces (the Send button stays disabled otherwise).
+
+### API (`/api/tools`, Transfer)
+
+- `GET /transfer`: the user's files and texts, newest first (`kind: "file" | "snippet"`), plus `used` and `quota` in bytes.
+- `POST /transfer/files?name=<file name>`: the file as the raw body (`Content-Type` its type, `Content-Length` required). 201 with the file row; 413 past 500 MB, 409 past the quota, 400 for an empty file or a name that is empty once cleaned.
+- `GET /transfer/files/{id}`: the file, always `Content-Disposition: attachment` (with the UTF-8 name), `Content-Type: application/octet-stream` and `X-Content-Type-Options: nosniff`, so an uploaded HTML or SVG never runs on the site's origin.
+- `DELETE /transfer/files/{id}`, `POST /transfer/snippets` (`{"text": …}`), `DELETE /transfer/snippets/{id}`: 204 / 201 / 204.
 

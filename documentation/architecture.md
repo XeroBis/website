@@ -9,7 +9,7 @@ serving six sites:
 | `workout.alanbignon.com` | `workout` | `workout` | `workout` |
 | `cards.alanbignon.com` | `cards` | `cards` | `cards` |
 | `media.alanbignon.com` | `media` | `media` | `media` |
-| `tools.alanbignon.com` | `tools` | `tools` (paint mixer only; the PDF tools run in the browser) | `tools` |
+| `tools.alanbignon.com` | `tools` | `tools` (paint mixer and Transfer; the PDF tools run in the browser) | `tools` |
 | `auth.alanbignon.com` | `auth` | `auth` | `core` (shared users/sessions) |
 
 `www.alanbignon.com`, `alanbignon.fr` and `www.alanbignon.fr` 301 to `alanbignon.com`.
@@ -30,7 +30,8 @@ website/
 │   ├── domains/<name>/         # one package per app (+ health): router.py, models.py, schemas.py, service code
 │   │   ├── auth/               #   /api/auth routes, schemas, seed.py (`make seed-user`, `seed-basic-user`)
 │   │   ├── portfolio/          #   /api/portfolio routes, `portfolio` schema models
-│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes), `tools` schema models
+│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets),
+│   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
 │   │   │                       #   catalog.py, sources/ (TMDB + Google Books via httpx2)
 │   │   ├── cards/              #   /api/cards routes, `cards` schema models,
@@ -103,7 +104,7 @@ website/
 
 **Prod.** Browser → `edge` (nginx, 443) → by `Host`:
 - `/api/...` → `backend:8000`, URI unchanged. Same-origin on every host; the backend checks the session cookie itself (no `auth_request`, no `X-User-*` headers). The edge sets `X-Forwarded-For` to the connecting IP, overwriting any the client sent, since uvicorn takes it as the client IP the rate limits key on.
-  It's a `location ^~ /api/`, so the static-asset regex never catches an API path ending in `.jpg`/`.png`/`.svg` (card images, variant badges). 20 MB body limit, except two exact-match locations for cards' images archive: `POST /api/cards/catalog/import/images` (4 GB body, passed on unbuffered as it arrives) and `GET /api/cards/catalog/export/images` (response unbuffered).
+  It's a `location ^~ /api/`, so the static-asset regex never catches an API path ending in `.jpg`/`.png`/`.svg` (card images, variant badges). 20 MB body limit, except two exact-match locations for cards' images archive: `POST /api/cards/catalog/import/images` (4 GB body, passed on unbuffered as it arrives) and `GET /api/cards/catalog/export/images` (response unbuffered), and a prefix location `^~ /api/tools/transfer/files` for Transfer (500 MB body, request and response unbuffered).
 - anything else → static files from `/usr/share/nginx/html/<app>`, with unknown paths falling back to `index.html` (Angular routing). Hashed assets are cached for a year, `index.html` and `/ngsw-worker.js` are `no-cache`.
 
 **Dev.** Browser → `ng serve` for that app (`localhost:460x`) → its dev-server proxy sends `/api` to the backend (`API_TARGET`, `http://backend:8000` inside compose). Same-origin as in prod. Cookies aren't scoped by port, so a session cookie set on `localhost:4604` (auth) is also sent to `localhost:4602` (cards).
@@ -121,6 +122,8 @@ The shared language switch saves the account then explicitly reloads the current
 The PDF tools have no backend: every tool reads the user's files with the File API, works on them in the browser and hands the result back as a download (`downloadBlob` from `@shared`). Nothing is uploaded; their only API call is the session check behind `appGuard('tools')`. Libraries: `pdf-lib` reads and writes PDFs (merge, copy pages, rotate, embed JPG/PNG), `pdfjs-dist` renders page thumbnails and the PDF → images export to a canvas (its worker is bundled by the Angular build as a hashed `.js` web worker through `pdf/pdf.worker.ts`, started lazily on the first render; copying pdf.js's `.mjs` file as an asset wouldn't work in prod, since the edge's nginx serves `.mjs` without a JavaScript MIME type), `fflate` builds zips, `@angular/cdk` drag-drop reorders files and pages. They're imported only by the tool pages, which are lazy routes, so the home page stays small. `pdf/` holds the PDF code: `ranges.ts` (page ranges), `ops.ts` (pdf-lib: page count, assemble = merge/extract/organize, split, images → PDF and its layout, page sizes and images drawn onto pages for Sign, mapped through the page's rotation), `files.ts` (names, types, zip), `renderer.ts` (`PdfRenderer`, the only pdf.js user, so specs swap in a fake: jsdom has no canvas), `raster.ts` (`Raster`: image size and white-background removal on a canvas, faked in specs for the same reason). `ui/` holds what the tools share: `ab-page-thumb` (a page drawn once it nears the viewport, in a square slot so a turned page fits), the add button and drop zone, the skipped-files notice, `ab-signature-pad` (the drawing dialog), a one-action-at-a-time `Job`, and a `plural` pipe (`<key>.one|other`, French counting 0 as singular). `pages/single-pdf.ts` is the base of the four one-PDF tools (extract, organize, PDF → images, sign). Page styles live in `styles.scss`, as in media.
 
 The paint mixer (`pages/paint.ts`) is the one tool with a backend: `/api/tools/paints` and `/api/tools/recipes` (`domains/tools`, `tools` schema) keep the user's base paints and saved recipes. The photo still never leaves the browser: it is drawn on a canvas and only the picked colour is used. `paint/` holds its code: `mixing.ts` (the search: every combination of 0–5 drops of each selected paint, mixed with `spectral.js` and ranked by OKLab distance to the target), `sample.ts` (the average colour of a square of pixels), `paint-api.ts` (the HTTP calls). `spectral.js` is a UMD script without types, declared in `paint/spectral.d.ts`.
+
+Transfer (`pages/transfer.ts`) stores what the user sends between their devices: `/api/tools/transfer/files` and `/api/tools/transfer/snippets` (`domains/tools`). Each file is uploaded in its own request, one at a time, as the raw body (not multipart), so the backend streams it straight to disk while counting bytes against the size limit and the quota, instead of spooling it to a temp file first. Tools opts into HttpClient's XHR backend (as cards does) for the upload progress bar. Downloads are an anchor to the file route (the session cookie goes along), never an in-memory Blob; the list is reloaded just before, through HttpClient, so an expired access token is refreshed first (a plain link would get the 401). The list reloads when the page becomes visible again (`visibilitychange`), so a file sent from the PC is there when the phone switches back to the app; no polling, no websockets. `transfer/` holds its code: `transfer-api.ts` (the HTTP calls and limits), `format.ts` (sizes, relative dates, file icons, links in texts). Backend: `domains/tools/transfer.py` (routes), `transfer_storage.py` (paths, name cleaning, the orphan sweep that `app.py`'s lifespan runs at startup).
 
 ### Background jobs
 
@@ -148,13 +151,16 @@ One login for every app. The cookies are set by `/api/auth/login` (or `/register
 | `db` | Postgres 18, password `website`, published on 5440 | Postgres 18, `POSTGRES_PASSWORD` from `.env`, not published |
 | `backend` | `./backend` bind-mounted, `uvicorn --reload`, published on 8400; runs as `app` (uid 1000) | baked image, no reload, not published; runs as `app` (uid 1000) |
 | cards files | `cards_data` volume at `/data/cards` (`CARDS_DATA_DIR`) | same |
+| tools files | `tools_data` volume at `/data/tools` (`TOOLS_DATA_DIR`) | same |
 | auth env | fixed fake `SECRET_KEY`/`REGISTER_SECRET`, no `COOKIE_DOMAIN`, `COOKIE_SECURE=false`, `ADMIN_*` defaults for `make seed-user`; `TMDB_READ_ACCESS_TOKEN` from the root `.env` (optional) | `SECRET_KEY`/`REGISTER_SECRET` from `.env` (required), `COOKIE_DOMAIN=.alanbignon.com`, `COOKIE_SECURE=true`, `TMDB_READ_ACCESS_TOKEN` from `.env` |
 | frontend | `frontend` container: one `ng serve` per app (4600–4605), `./frontend` bind-mounted, `--poll 2000` | built into the `edge` image |
 | proxy | none (dev servers proxy `/api`) | `edge`: only container publishing 80/443 |
 
 Both stacks run `alembic upgrade head` before starting uvicorn, so migrations apply on every start.
 
-`CARDS_DATA_DIR` holds cards' downloaded files (~2 GB), the old app's layout: `<series>/<set_code>/{cards,thumbnails}/…` (scans, thumbnails), `<series>/<set_code>/<set_code>_{logo_EN,logo_FR,symbol}.png`, `variant-icons/` (badges), `card-details/` (TCGdex response cache), plus a `.upload-*.zip` while an images import is being received. It is a named volume in both stacks, outside the `./backend` bind mount, so it survives rebuilds and stays out of the image; `docker compose down -v` deletes it. The saved pokecardex HTML the catalog is imported from is tracked in the repo (`CARDS_SOURCE_DIR`, default `domains/cards/source`: one folder per series with its `name.txt`, one per set with `{code}_{en,fr}{,_header}.html` and `{code}_rarity.txt`, 41 MB) and baked into the backend image.
+`CARDS_DATA_DIR` holds cards' downloaded files (~2 GB), the old app's layout: `<series>/<set_code>/{cards,thumbnails}/…` (scans, thumbnails), `<series>/<set_code>/<set_code>_{logo_EN,logo_FR,symbol}.png`, `variant-icons/` (badges), `card-details/` (TCGdex response cache), plus a `.upload-*.zip` while an images import is being received. It is a named volume in both stacks, outside the `./backend` bind mount, so it survives rebuilds and stays out of the image; `docker compose down -v` deletes it. `TOOLS_DATA_DIR` holds Transfer's files: `transfer/<user_id>/<uuid>` (the name the user sees is only in `tools.transfer_files`), plus `transfer/<user_id>/.upload-<uuid>` while one is being received (renamed into place once complete). A named volume too, for the same reasons; not in the backups.
+
+The saved pokecardex HTML the catalog is imported from is tracked in the repo (`CARDS_SOURCE_DIR`, default `domains/cards/source`: one folder per series with its `name.txt`, one per set with `{code}_{en,fr}{,_header}.html` and `{code}_rarity.txt`, 41 MB) and baked into the backend image.
 
 ### Local dev ports
 

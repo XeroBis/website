@@ -55,7 +55,7 @@ id,rarity,supertype
 054,Uncommon,Pokémon
 055,Uncommon,Pokémon
 056,Uncommon,Pokémon
-057,Uncommon,Pokémon
+057,Uncommon,Trainer
 058,ACE SPEC Rare,Trainer
 059,Uncommon,Pokémon
 060,ACE SPEC Rare,Trainer

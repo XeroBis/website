@@ -7,11 +7,12 @@
     "imagesToPdf": "Images → PDF",
     "pdfToImages": "PDF → images",
     "sign": "Signer / ajouter une image",
-    "paint": "Mélange de peinture"
+    "paint": "Mélange de peinture",
+    "transfer": "Transfert"
   },
   "home": {
     "title": "Outils PDF",
-    "lead": "Fusionner, découper, réordonner, convertir et signer des PDF, et mélanger des couleurs de peinture."
+    "lead": "Fusionner, découper, réordonner, convertir et signer des PDF, mélanger des couleurs de peinture et passer des fichiers d'un appareil à l'autre."
   },
   "tool": {
     "merge": {
@@ -55,6 +56,12 @@
       "desc": "Choisissez une couleur sur une photo et trouvez combien de gouttes de chaque peinture la recréent.",
       "title": "Mélange de peinture",
       "lead": "Choisissez une couleur sur une photo, puis trouvez les gouttes de vos peintures qui la donnent."
+    },
+    "transfer": {
+      "name": "Transfert",
+      "desc": "Envoyez des fichiers et des textes depuis un de vos appareils et récupérez-les sur un autre.",
+      "title": "Transfert",
+      "lead": "Ajoutez des fichiers ou collez un texte ici, puis récupérez-les sur votre téléphone ou votre ordinateur. Vous seul pouvez les voir."
     }
   },
   "common": {
@@ -200,6 +207,40 @@
       "tooManyInSearch": "{{max}} peintures au plus peuvent être utilisées à la fois.",
       "failed": "Une erreur est survenue. Rien n'a été enregistré.",
       "load": "Impossible de charger vos peintures et recettes."
+    }
+  },
+  "transfer": {
+    "textLabel": "Texte ou lien à envoyer",
+    "textPlaceholder": "Collez un texte ou un lien",
+    "send": "Envoyer",
+    "addFiles": "Ajouter des fichiers",
+    "dropHint": "Ou déposez des fichiers n'importe où sur la page. Jusqu'à 500 Mo par fichier ; tout reste jusqu'à ce que vous le supprimiez.",
+    "waiting": "En attente",
+    "retry": "Réessayer",
+    "dismiss": "Retirer {{name}}",
+    "cancelUpload": "Annuler l'envoi de {{name}}",
+    "storage": "{{used}} utilisés sur {{quota}}",
+    "download": "Télécharger",
+    "copy": "Copier",
+    "copied": "Copié",
+    "showMore": "Afficher plus",
+    "showLess": "Afficher moins",
+    "confirmDelete": "Supprimer ?",
+    "cancel": "Annuler",
+    "deleteFile": "Supprimer {{name}}",
+    "deleteText": "Supprimer ce texte",
+    "refresh": "Actualiser",
+    "empty": "Rien pour l'instant. Ajoutez un fichier ou un texte, puis ouvrez cette page sur votre autre appareil pour le récupérer.",
+    "error": {
+      "load": "Impossible de charger vos fichiers et textes.",
+      "failed": "Une erreur est survenue. Rien n'a été modifié.",
+      "copy": "Impossible de copier dans le presse-papiers.",
+      "gone": "Ce fichier a été supprimé entre-temps.",
+      "empty": "Fichier vide : ignoré.",
+      "tooBig": "Plus de 500 Mo : trop gros pour être envoyé.",
+      "quota": "Votre espace est plein (5 Go). Supprimez d'abord des fichiers.",
+      "upload": "Échec de l'envoi (réseau ?).",
+      "textTooLong": "Un texte fait au plus {{max}} caractères."
     }
   },
   "error": {

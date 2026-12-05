@@ -1,8 +1,10 @@
 """Tables in the `tools` schema (see data-model.md)."""
 
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -12,7 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.database import Base
@@ -65,6 +67,45 @@ class PaintRecipe(Base):
     result: Mapped[str] = mapped_column(Text)
     distance: Mapped[float]
     drops: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class TransferFile(Base):
+    """A file sent to the user's own devices; its bytes are on disk under
+    TOOLS_DATA_DIR at `transfer/<user_id>/<storage_key>`."""
+
+    __tablename__ = "transfer_files"
+    __table_args__ = (
+        CheckConstraint("size > 0 AND size <= 524288000", name="size"),
+        {"schema": "tools"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(BigInteger)
+    content_type: Mapped[str] = mapped_column(Text)
+    storage_key: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class TransferSnippet(Base):
+    """A text or link sent to the user's own devices."""
+
+    __tablename__ = "transfer_snippets"
+    __table_args__ = ({"schema": "tools"},)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.users.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

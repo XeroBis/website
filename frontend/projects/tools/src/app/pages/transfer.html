@@ -1,0 +1,184 @@
+<section class="tool transfer" abFileDrop (abFileDrop)="add($event)">
+  <header class="tool-head">
+    <div>
+      <h1>{{ 'tool.transfer.title' | translate }}</h1>
+      <p class="lead">{{ 'tool.transfer.lead' | translate }}</p>
+    </div>
+    <button
+      type="button"
+      class="icon-btn raised"
+      [disabled]="loading()"
+      [attr.aria-label]="'transfer.refresh' | translate"
+      [title]="'transfer.refresh' | translate"
+      (click)="refresh()"
+    >
+      <ab-icon name="again" [class.spin]="loading()" />
+    </button>
+  </header>
+
+  @if (error(); as error) {
+    <div class="notice" role="alert">
+      <ab-icon name="info" />
+      <p>{{ 'transfer.error.' + error | translate }}</p>
+    </div>
+  }
+
+  <div class="panel send-panel">
+    <form class="send-form" (submit)="$event.preventDefault(); send()">
+      <label class="visually-hidden" for="transfer-text">{{
+        'transfer.textLabel' | translate
+      }}</label>
+      <textarea
+        id="transfer-text"
+        rows="3"
+        [placeholder]="'transfer.textPlaceholder' | translate"
+        [value]="text()"
+        (input)="text.set($any($event.target).value)"
+        (keydown.control.enter)="send()"
+        (keydown.meta.enter)="send()"
+      ></textarea>
+      @if (text().length > maxText) {
+        <p class="field-error">{{ 'transfer.error.textTooLong' | translate: { max: maxText } }}</p>
+      }
+      <div class="send-actions">
+        <ab-file-button
+          [label]="'transfer.addFiles' | translate"
+          accept=""
+          [multiple]="true"
+          (picked)="add($event)"
+        />
+        <button type="submit" class="btn-primary" [disabled]="!canSend()">
+          <ab-icon name="send" /> {{ 'transfer.send' | translate }}
+        </button>
+      </div>
+    </form>
+    <p class="hint">{{ 'transfer.dropHint' | translate }}</p>
+  </div>
+
+  @if (uploads().length) {
+    <ul class="uploads">
+      @for (upload of uploads(); track upload.key) {
+        <li class="upload" [attr.data-state]="upload.state">
+          <ab-icon [name]="fileIcon(upload.file.type, upload.file.name)" class="row-icon" />
+          <div class="upload-main">
+            <div class="upload-line">
+              <span class="mono row-name">{{ upload.file.name }}</span>
+              <span class="row-meta">
+                @switch (upload.state) {
+                  @case ('uploading') {
+                    {{ percent(upload) }} % · {{ size(upload.file.size) }}
+                  }
+                  @case ('waiting') {
+                    {{ 'transfer.waiting' | translate }} · {{ size(upload.file.size) }}
+                  }
+                  @default {
+                    {{ size(upload.file.size) }}
+                  }
+                }
+              </span>
+            </div>
+            @if (upload.state === 'failed') {
+              <p class="upload-error">{{ 'transfer.error.' + upload.error | translate }}</p>
+            } @else {
+              <div class="progress" role="progressbar" [attr.aria-valuenow]="percent(upload)">
+                <span [style.width.%]="percent(upload)"></span>
+              </div>
+            }
+          </div>
+          @if (upload.state === 'failed' && upload.retryable) {
+            <button type="button" class="btn-small" (click)="retry(upload)">
+              {{ 'transfer.retry' | translate }}
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="
+              (upload.state === 'failed' ? 'transfer.dismiss' : 'transfer.cancelUpload')
+                | translate: { name: upload.file.name }
+            "
+            (click)="drop(upload)"
+          >
+            <ab-icon name="x" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (loaded()) {
+    <div class="storage">
+      <span class="storage-text">{{
+        'transfer.storage' | translate: { used: size(used()), quota: size(quota()) }
+      }}</span>
+      <div class="progress" [class.full]="usedPercent() >= 90">
+        <span [style.width.%]="usedPercent()"></span>
+      </div>
+    </div>
+
+    @if (items().length) {
+      <ul class="transfer-list">
+        @for (item of items(); track rowKey(item)) {
+          <li class="transfer-item" [attr.data-kind]="item.kind">
+            @if (item.kind === 'file') {
+              <ab-icon [name]="fileIcon(item.content_type, item.name)" class="row-icon" />
+              <div class="item-main">
+                <span class="mono row-name">{{ item.name }}</span>
+                <span class="row-meta">{{ size(item.size) }} · {{ age(item) }}</span>
+              </div>
+              <button type="button" class="btn-small" (click)="download(item)">
+                <ab-icon name="download" /> {{ 'transfer.download' | translate }}
+              </button>
+            } @else {
+              <div class="item-main">
+                <!-- On one line: the text is pre-wrap, so any whitespace here would show. -->
+                <!-- prettier-ignore -->
+                <p class="snippet-text" [class.clamped]="isLong(item.text) && !expanded().has(item.id)">@for (part of linkify(item.text); track $index) {@if (part.href) {<a [href]="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>} @else {{{ part.text }}}}</p>
+                @if (isLong(item.text)) {
+                  <button type="button" class="btn-link more" (click)="toggleExpanded(item.id)">
+                    {{
+                      (expanded().has(item.id) ? 'transfer.showLess' : 'transfer.showMore')
+                        | translate
+                    }}
+                  </button>
+                }
+                <span class="row-meta">{{ age(item) }}</span>
+              </div>
+              <button type="button" class="btn-small" (click)="copy(item.id, item.text)">
+                <ab-icon [name]="copied() === item.id ? 'check' : 'copy'" />
+                {{ (copied() === item.id ? 'transfer.copied' : 'transfer.copy') | translate }}
+              </button>
+            }
+            <span class="row-actions">
+              @if (confirming() === rowKey(item)) {
+                <button type="button" class="btn-small danger" (click)="remove(item)">
+                  {{ 'transfer.confirmDelete' | translate }}
+                </button>
+                <button type="button" class="btn-link" (click)="confirming.set(null)">
+                  {{ 'transfer.cancel' | translate }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  [attr.aria-label]="
+                    (item.kind === 'file' ? 'transfer.deleteFile' : 'transfer.deleteText')
+                      | translate: { name: item.kind === 'file' ? item.name : '' }
+                  "
+                  (click)="confirming.set(rowKey(item))"
+                >
+                  <ab-icon name="trash" />
+                </button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="empty">
+        <ab-icon name="arrow-left-right" class="empty-icon" />
+        <p>{{ 'transfer.empty' | translate }}</p>
+      </div>
+    }
+  }
+</section>

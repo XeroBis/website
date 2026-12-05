@@ -46,6 +46,8 @@
   --tl-sign-bg: #e7f4e9;
   --tl-paint: #b7791f;
   --tl-paint-bg: #fdf3e1;
+  --tl-transfer: #4338ca;
+  --tl-transfer-bg: #eceafd;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -97,6 +99,8 @@
   --tl-sign-bg: rgb(127 208 139 / 14%);
   --tl-paint: #f0b860;
   --tl-paint-bg: rgb(240 184 96 / 14%);
+  --tl-transfer: #a5a1ff;
+  --tl-transfer-bg: rgb(165 161 255 / 14%);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / 50%), 0 4px 12px -6px rgb(0 0 0 / 70%);
@@ -524,6 +528,10 @@ ab-header {
   &[data-tool='paint'] {
     --tint: var(--tl-paint);
     --tint-bg: var(--tl-paint-bg);
+  }
+  &[data-tool='transfer'] {
+    --tint: var(--tl-transfer);
+    --tint-bg: var(--tl-transfer-bg);
   }
 }
 
@@ -1630,4 +1638,182 @@ ab-header {
 .btn-small.danger {
   background: var(--tl-danger-bg);
   color: var(--tl-danger);
+}
+
+/* Transfer: send box, uploads, storage bar, then files and texts newest first. */
+
+.transfer {
+  padding-bottom: 3rem;
+
+  &.dropping .send-panel {
+    outline: 2px dashed var(--ab-accent);
+    outline-offset: -2px;
+    background: var(--tl-accent-soft);
+  }
+  .hint {
+    margin: 0;
+  }
+  .empty {
+    min-height: 12rem;
+  }
+}
+
+.send-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  textarea {
+    width: 100%;
+    min-height: 5.5rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--tl-line);
+    border-radius: var(--radius);
+    background: var(--ab-bg);
+    resize: vertical;
+
+    &:focus {
+      border-color: var(--ab-accent);
+      outline: none;
+    }
+  }
+}
+
+.send-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.uploads,
+.transfer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload,
+.transfer-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ab-border);
+  border-radius: var(--radius);
+  background: var(--ab-surface);
+}
+
+.upload[data-state='failed'] {
+  border-color: color-mix(in srgb, var(--tl-danger) 40%, var(--ab-border));
+}
+
+.row-icon {
+  flex: none;
+  font-size: 1.35rem;
+  color: var(--tl-transfer);
+}
+
+.upload-main,
+.item-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.upload-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.row-name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-meta {
+  flex: none;
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+}
+
+.upload-error {
+  margin: 0;
+  color: var(--tl-danger);
+  font-size: 0.85rem;
+}
+
+.progress {
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tl-tray);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ab-accent);
+    transition: width 0.2s;
+  }
+  &.full span {
+    background: var(--tl-warn);
+  }
+}
+
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  color: var(--ab-muted);
+  font-size: 0.85rem;
+}
+
+.snippet-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  &.clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+  }
+}
+
+.btn-link.more {
+  align-self: flex-start;
+  padding: 0;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (max-width: 560px) {
+  .transfer-item {
+    flex-wrap: wrap;
+
+    .item-main {
+      flex-basis: calc(100% - 2.5rem);
+    }
+    &[data-kind='snippet'] .item-main {
+      flex-basis: 100%;
+    }
+    > .btn-small {
+      margin-left: auto;
+    }
+  }
 }

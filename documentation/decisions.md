@@ -361,3 +361,13 @@ Fixed by serving a safety worker at `/ngsw-worker.js` on those two hosts, as Ang
 - **Brute force, over an optimizer**: 0–5 drops of at most 6 paints is 46,655 mixes, a fraction of a second in the browser, and finds the true best whole-drop recipe. The cap of 6 paints in the search keeps it there (7 would be 280,000).
 - **OKLab distance (×100), over CIEDE2000**: `spectral.js` already gives OKLab, which is perceptually uniform enough to rank mixes; CIEDE2000 would need its own implementation for little difference here.
 - **Recipes copy each paint's name and colour (jsonb), over references to `tools.paints`**: editing or deleting a paint later never changes a saved recipe.
+
+## Tools: Transfer, files and texts between the user's devices (2026-12-05)
+
+- **What**: an eighth tool, `/transfer`: upload files (up to 500 MB each, 5 GB per user) or paste texts/links on one device and get them on another. Kept until deleted. New `tools.transfer_files` and `tools.transfer_snippets` tables, files on a new `tools_data` volume.
+- **Files on a volume (`TOOLS_DATA_DIR`) with a row per file, over `bytea` in Postgres**: as cards' images, not like media's covers (≤ 2 MB). Files of hundreds of MB would bloat the database and the weekly dump, which is emailed only under 20 MB. The cost: files aren't in the backups, acceptable for a transfer box (the texts are, being rows).
+- **Kept until deleted, with a 5 GB quota, over auto-expiry**: the user wants a drop box, not a one-shot transfer. The quota keeps the VPS disk in check without a cleanup job.
+- **Raw request body streamed to disk, one file per request, over multipart**: FastAPI's `UploadFile` spools the whole file to a temp file before the route runs, doubling disk use and checking the size only afterwards; reading `request.stream()` writes once and stops at the limit. The name goes in the query string. The edge gets its own `^~ /api/tools/transfer/files` location (500 MB body, unbuffered), like cards' images import.
+- **Always served as an attachment with `application/octet-stream` and `nosniff`, over inline previews**: an uploaded HTML or SVG opened inline would run on `tools.alanbignon.com`, with the user's session. Previews are left for later (ideas.md).
+- **Reload on `visibilitychange`, over polling or websockets**: the flow is "send from one device, then pick up the other"; switching to the app is when the list must be fresh. Nothing to run while the page sits open.
+- **Orphan sweep at startup, over deleting files in the account deletion path**: account deletion cascades in the database only; a sweep of files without a row also covers crashes mid-upload and restored `tools` dumps, with one piece of code.

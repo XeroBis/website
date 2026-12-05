@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
@@ -79,3 +79,45 @@ class RecipeOut(BaseModel):
     distance: float
     drops: list[RecipeDrop]
     created_at: datetime
+
+
+# ── Transfer ─────────────────────────────────────────────────────────────────
+
+
+class SnippetIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, text: str) -> str:
+        if not text.strip():
+            raise ValueError("The text is empty")
+        return text
+
+
+class TransferFileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["file"] = "file"
+    id: int
+    name: str
+    size: int
+    content_type: str
+    created_at: datetime
+
+
+class TransferSnippetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["snippet"] = "snippet"
+    id: int
+    text: str
+    created_at: datetime
+
+
+class TransferList(BaseModel):
+    """Files and texts together, newest first; `used` and `quota` in bytes."""
+
+    items: list[TransferFileOut | TransferSnippetOut]
+    used: int
+    quota: int
