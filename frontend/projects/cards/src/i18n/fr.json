@@ -502,7 +502,6 @@
     "illustratedBy": "Illus. {{name}}",
     "markLabel": "Marque : {{value}}",
     "cardmarketLink": "Cardmarket ↗",
-    "available": "Disponible :",
     "quantityOwned": "Quantité possédée",
     "reverseQuantity": "Quantité reverse",
     "decreaseQuantityOwned": "Diminuer la quantité possédée",
@@ -515,9 +514,10 @@
     "copiedLine": "Ligne de decklist copiée dans le presse-papiers.",
     "copyFailed": "Échec de la copie dans le presse-papiers.",
     "hp": "PV",
-    "illustrator": "Illustrateur",
     "regulation": "Marque de régulation",
-    "languageFallback": "Le texte de la carte est affiché dans une autre langue disponible."
+    "languageFallback": "Le texte de la carte est affiché dans une autre langue disponible.",
+    "yourCopies": "Vos exemplaires",
+    "ownedAvailable": "{{owned}} possédées · {{available}} disponibles"
   },
   "filters": {
     "title": "Filtres",
