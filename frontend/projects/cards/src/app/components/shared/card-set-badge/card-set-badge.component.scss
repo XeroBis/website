@@ -1,0 +1,40 @@
+.card-set-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.card-set-symbol,
+.card-set-rarity {
+  // Beat a host's broad `img` rule (e.g. `.card-tile img`, made for scans).
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: none;
+}
+
+.card-set-symbol {
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.card-set-number {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.card-set-divider {
+  width: 1px;
+  height: 0.9rem;
+  background: var(--color-border);
+}
+
+.card-set-rarity {
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+}

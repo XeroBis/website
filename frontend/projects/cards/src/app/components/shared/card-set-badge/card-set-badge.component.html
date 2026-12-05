@@ -1,0 +1,30 @@
+<span class="card-set-badge">
+  @if (showsIcon(symbolUrl())) {
+    <img
+      class="card-set-symbol"
+      [src]="symbolUrl()"
+      [alt]="setName()"
+      [title]="setName()"
+      (error)="onError(symbolUrl())"
+    />
+  } @else {
+    <span>{{ setName() }}</span>
+  }
+  @if (cardNumber()) {
+    <span class="card-set-number">#{{ cardNumber() }}</span>
+  }
+  @if (rarity(); as rarity) {
+    <span class="card-set-divider" aria-hidden="true"></span>
+    @if (showsIcon(rarityUrl())) {
+      <img
+        class="card-set-rarity"
+        [src]="rarityUrl()"
+        [alt]="rarity"
+        [title]="rarity"
+        (error)="onError(rarityUrl())"
+      />
+    } @else {
+      <span>{{ rarity }}</span>
+    }
+  }
+</span>

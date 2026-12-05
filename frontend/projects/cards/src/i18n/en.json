@@ -183,6 +183,7 @@
     "addToDeck": "Add to deck",
     "owned": "Owned",
     "allocated": "Allocated",
+    "inDecks": "{{count}} in decks",
     "available": "Available",
     "decks": "Decks",
     "historyTitle": "Collection history",
@@ -501,7 +502,6 @@
     "illustratedBy": "Illus. {{name}}",
     "markLabel": "Mark: {{value}}",
     "cardmarketLink": "Cardmarket ↗",
-    "available": "Available:",
     "quantityOwned": "Quantity owned",
     "reverseQuantity": "Reverse holo quantity",
     "decreaseQuantityOwned": "Decrease quantity owned",
@@ -514,9 +514,10 @@
     "copiedLine": "Copied decklist line to clipboard.",
     "copyFailed": "Failed to copy to clipboard.",
     "hp": "HP",
-    "illustrator": "Illustrator",
     "regulation": "Regulation mark",
-    "languageFallback": "Card text is shown in another available language."
+    "languageFallback": "Card text is shown in another available language.",
+    "yourCopies": "Your copies",
+    "ownedAvailable": "{{owned}} owned · {{available}} available"
   },
   "filters": {
     "title": "Filters",

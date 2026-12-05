@@ -21,8 +21,10 @@ import {
   VARIANT_LABELS,
   VariantType,
 } from '../../../models/card.model';
-import { supertypeKey as supertypeKeyFor } from '../../../util/card-type-translate.util';
 import { CardDisplayNamePipe } from '../../../util/card-display-name.pipe';
+import { variantIconUrl } from '../../../util/variant-icons.util';
+import { CardSetBadgeComponent } from '../card-set-badge/card-set-badge.component';
+import { PrintCountComponent } from '../print-count/print-count.component';
 import { CatalogService } from '../../../services/catalog.service';
 import { ToastService } from '../../../services/toast.service';
 /** Which fields (if any) the host page lets the user edit inline in this
@@ -31,7 +33,15 @@ import { ToastService } from '../../../services/toast.service';
 export type CardDetailEditMode = 'none' | 'catalog-name' | 'collection';
 @Component({
   selector: 'app-card-detail',
-  imports: [Icon, CommonModule, FormsModule, TranslatePipe, CardDisplayNamePipe],
+  imports: [
+    Icon,
+    CommonModule,
+    FormsModule,
+    TranslatePipe,
+    CardDisplayNamePipe,
+    CardSetBadgeComponent,
+    PrintCountComponent,
+  ],
   templateUrl: './card-detail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './card-detail.component.scss',
@@ -142,6 +152,11 @@ export class CardDetailComponent implements OnChanges {
     };
     return icons[type] ? `/energy-icons/${icons[type]}.png` : null;
   }
+  readonly variantIcon = variantIconUrl;
+  /** One Colorless icon per retreat energy. */
+  retreatCost(retreat: number | undefined): null[] {
+    return Array.from({ length: retreat ?? 0 }, () => null);
+  }
   get availableVariantTypes(): VariantType[] {
     return this.availableVariants().map((v) => v.variant_type);
   }
@@ -204,9 +219,6 @@ export class CardDetailComponent implements OnChanges {
       (v) => v.variant_type === this.selectedVariantType(),
     );
     return variant ? this.variantImageUrl(variant) : this.imageUrl;
-  }
-  supertypeKey(value: string | null | undefined): string {
-    return supertypeKeyFor(value);
   }
   get collectionCard(): Card | null {
     return 'quantity' in this.card ? (this.card as Card) : null;

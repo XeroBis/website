@@ -72,18 +72,20 @@
                 />
                 <div class="card-info">
                   <strong>{{ tile.entry.name | cardDisplayName }}</strong>
-                  <span
-                    >{{ tile.entry.set_name }} #{{ tile.entry.card_number }} ·
-                    {{ variantTileLabel(tile.variant) }}</span
-                  >
-                  @if (tile.entry.supertype) {
-                    <span class="card-meta">
-                      {{ supertypeKey(tile.entry.supertype) | translate }}
-                    </span>
-                  }
-                  @if (tile.entry.rarity) {
-                    <span class="card-meta">{{ tile.entry.rarity }}</span>
-                  }
+                  <span class="card-tile-meta">
+                    <ab-card-set-badge
+                      [imagePath]="tile.entry.image_path"
+                      [setName]="tile.entry.set_name"
+                      [cardNumber]="tile.entry.card_number"
+                      [rarity]="tile.entry.rarity"
+                    />
+                    <img
+                      class="card-tile-print"
+                      [src]="variantIcon(tile.variant.variant_type)"
+                      [alt]="variantTileLabel(tile.variant)"
+                      [title]="variantTileLabel(tile.variant)"
+                    />
+                  </span>
                   <button
                     type="button"
                     class="btn btn-primary btn-sm btn-icon"
@@ -106,15 +108,12 @@
                 />
                 <div class="card-info">
                   <strong>{{ card.name | cardDisplayName }}</strong>
-                  <span>{{ card.set_name }} #{{ card.card_number }}</span>
-                  @if (card.supertype) {
-                    <span class="card-meta">
-                      {{ supertypeKey(card.supertype) | translate }}
-                    </span>
-                  }
-                  @if (card.rarity) {
-                    <span class="card-meta">{{ card.rarity }}</span>
-                  }
+                  <ab-card-set-badge
+                    [imagePath]="card.image_path"
+                    [setName]="card.set_name"
+                    [cardNumber]="card.card_number"
+                    [rarity]="card.rarity"
+                  />
                   <button
                     type="button"
                     class="btn btn-primary btn-sm btn-icon"

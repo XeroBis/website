@@ -32,6 +32,8 @@ import { SORT_OPTIONS, SortOption } from '../../util/sort.util';
 import { buildVariantTiles, VariantDisplayMode } from '../../util/variant-display.util';
 import { DeckListPanelComponent } from '../deck/deck-list-panel/deck-list-panel.component';
 import { CardDetailComponent } from '../shared/card-detail/card-detail.component';
+import { CardSetBadgeComponent } from '../shared/card-set-badge/card-set-badge.component';
+import { PrintCountComponent } from '../shared/print-count/print-count.component';
 import { FiltersPanelComponent } from '../shared/filters-panel/filters-panel.component';
 import { ModalComponent } from '../shared/modal/modal.component';
 import { VariantModeToggleComponent } from '../shared/variant-mode-toggle/variant-mode-toggle.component';
@@ -58,6 +60,8 @@ const FILTERS_STORAGE_KEY = 'pokemon-cards:collection-filters';
     DeckListPanelComponent,
     FiltersPanelComponent,
     CardDetailComponent,
+    CardSetBadgeComponent,
+    PrintCountComponent,
     CardDisplayNamePipe,
     VariantModeToggleComponent,
   ],

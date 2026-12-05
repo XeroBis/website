@@ -71,10 +71,15 @@
               />
               <div class="card-info">
                 <strong>{{ tile.entry.name | cardDisplayName }}</strong>
-                <span>{{ tile.entry.set_name }} · {{ variantTileLabel(tile.variant) }}</span>
-                <span class="owned-available-line">
-                  {{ 'collection.owned' | translate }}: {{ tile.variant.quantity }}
-                </span>
+                <ab-card-set-badge
+                  [imagePath]="tile.entry.image_path"
+                  [setName]="tile.entry.set_name"
+                  [cardNumber]="tile.entry.card_number"
+                />
+                <ab-print-count
+                  [variantType]="tile.variant.variant_type"
+                  [quantity]="tile.variant.quantity"
+                />
                 <button
                   type="button"
                   class="btn btn-primary btn-sm btn-icon"
@@ -94,17 +99,26 @@
               <img [src]="thumbnailUrl(card)" [alt]="card.name | cardDisplayName" loading="lazy" />
               <div class="card-info">
                 <strong>{{ card.name | cardDisplayName }}</strong>
-                <span>{{ card.set_name }}</span>
-                <span class="owned-available-line">
-                  {{ 'collection.owned' | translate }}: {{ card.quantity }} ·
-                  {{ 'collection.available' | translate }}:
-                  <span [class.badge-warning-text]="card.available === 0">{{
-                    card.available
-                  }}</span>
-                  @if (reverseTotal(card) > 0) {
-                    · Reverse: {{ reverseTotal(card) }}
+                <ab-card-set-badge
+                  [imagePath]="card.image_path"
+                  [setName]="card.set_name"
+                  [cardNumber]="card.card_number"
+                />
+                <span class="card-tile-prints">
+                  @for (variant of card.variants; track variant.variant_type) {
+                    @if (variant.quantity > 0) {
+                      <ab-print-count
+                        [variantType]="variant.variant_type"
+                        [quantity]="variant.quantity"
+                      />
+                    }
                   }
                 </span>
+                @if (card.allocated > 0) {
+                  <span [class.badge-warning-text]="card.available === 0">
+                    {{ 'collection.inDecks' | translate: { count: card.allocated } }}
+                  </span>
+                }
                 <button
                   type="button"
                   class="btn btn-primary btn-sm btn-icon"

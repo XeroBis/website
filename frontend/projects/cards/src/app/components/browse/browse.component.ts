@@ -27,7 +27,6 @@ import {
 import { CatalogService } from '../../services/catalog.service';
 import { CollectionAddListService } from '../../services/collection-add-list.service';
 import { ToastService } from '../../services/toast.service';
-import { supertypeKey as supertypeKeyFor } from '../../util/card-type-translate.util';
 import { CardDisplayNamePipe } from '../../util/card-display-name.pipe';
 import {
   loadStoredFilters,
@@ -37,8 +36,10 @@ import {
 import { rarityCategories, rawRaritiesForCategory } from '../../util/rarity-category.util';
 import { SORT_OPTIONS, SortOption } from '../../util/sort.util';
 import { buildVariantTiles, VariantDisplayMode } from '../../util/variant-display.util';
+import { variantIconUrl } from '../../util/variant-icons.util';
 import { CollectionAddPanelComponent } from '../collection/collection-add-panel/collection-add-panel.component';
 import { CardDetailComponent } from '../shared/card-detail/card-detail.component';
+import { CardSetBadgeComponent } from '../shared/card-set-badge/card-set-badge.component';
 import { FiltersPanelComponent } from '../shared/filters-panel/filters-panel.component';
 import { ModalComponent } from '../shared/modal/modal.component';
 import { VariantModeToggleComponent } from '../shared/variant-mode-toggle/variant-mode-toggle.component';
@@ -63,6 +64,7 @@ const FILTERS_STORAGE_KEY = 'pokemon-cards:browse-filters';
     FiltersPanelComponent,
     CollectionAddPanelComponent,
     CardDetailComponent,
+    CardSetBadgeComponent,
     ModalComponent,
     CardDisplayNamePipe,
     VariantModeToggleComponent,
@@ -309,9 +311,7 @@ export class BrowseComponent implements OnInit, OnDestroy {
   thumbnailUrl(entry: CardCatalogEntry): string {
     return this.catalogService.thumbnailUrl(entry.image_path);
   }
-  supertypeKey(value: string | null | undefined): string {
-    return supertypeKeyFor(value);
-  }
+  readonly variantIcon = variantIconUrl;
   addToCollection(entry: CardCatalogEntry): void {
     this.collectionAddListService.addCard(entry);
   }

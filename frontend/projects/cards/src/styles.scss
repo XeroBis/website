@@ -518,6 +518,24 @@ input[type='checkbox'] {
       margin-top: auto;
     }
   }
+
+  // Browse/Collection: the set badge, then the print icon or owned prints.
+  .card-tile-meta,
+  .card-tile-prints {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .card-tile-print {
+    width: 1rem;
+    height: 1rem;
+    aspect-ratio: auto;
+    border-radius: 0;
+    background: none;
+  }
 }
 
 .scroll-status {
