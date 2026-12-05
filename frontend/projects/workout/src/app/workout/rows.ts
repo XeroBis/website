@@ -1,5 +1,6 @@
 // The entries editor's model: editable rows built from / turned into entries.
 
+import { defaultFields, formatVolume, setsVolume } from './format';
 import {
   Entry,
   EntryInput,
@@ -8,6 +9,7 @@ import {
   MemberInput,
   SET_FIELDS,
   SavedCircuit,
+  SetField,
   SetValues,
 } from './models';
 
@@ -18,7 +20,8 @@ export interface ExerciseRow {
   key: number;
   exercise: Exercise | null;
   sets: SetValues[];
-  allFields: boolean;
+  /** Columns shown in the sets table, in `SET_FIELDS` order. */
+  fields: SetField[];
 }
 
 export interface CircuitRow {
@@ -33,7 +36,23 @@ export interface CircuitRow {
 export type Row = ExerciseRow | CircuitRow;
 
 export function blankExercise(): ExerciseRow {
-  return { kind: 'exercise', key: nextKey++, exercise: null, sets: [{}], allFields: false };
+  return { kind: 'exercise', key: nextKey++, exercise: null, sets: [{}], fields: defaultFields(null) };
+}
+
+/** The type's default columns, plus any field a set already has. */
+export function initialFields(type: Exercise['type'] | null, sets: SetValues[]): SetField[] {
+  const defaults = defaultFields(type);
+  return SET_FIELDS.filter((f) => defaults.includes(f) || sets.some((s) => s[f] != null));
+}
+
+/** Shows or hides a column; hiding it clears that field from every set. */
+export function toggleField(row: ExerciseRow, field: SetField): void {
+  if (row.fields.includes(field)) {
+    row.fields = row.fields.filter((f) => f !== field);
+    for (const set of row.sets) delete set[field];
+  } else {
+    row.fields = SET_FIELDS.filter((f) => f === field || row.fields.includes(f));
+  }
 }
 
 export function blankCircuit(): CircuitRow {
@@ -55,13 +74,8 @@ export function setValues(set: SetValues): SetValues {
 }
 
 function exerciseRow(e: ExerciseEntry): ExerciseRow {
-  return {
-    kind: 'exercise',
-    key: nextKey++,
-    exercise: e.exercise,
-    sets: e.sets.length ? e.sets.map(setValues) : [{}],
-    allFields: false,
-  };
+  const sets = e.sets.length ? e.sets.map(setValues) : [{}];
+  return { kind: 'exercise', key: nextKey++, exercise: e.exercise, sets, fields: initialFields(e.exercise.type, sets) };
 }
 
 export function circuitRow(c: {
@@ -145,6 +159,22 @@ export function toEntries(rows: Row[]): EntryInput[] | RowError {
 export function toMembers(rows: ExerciseRow[]): MemberInput[] | RowError {
   if (!rows.length) return { key: 'editor.errEmpty' };
   return members(rows, { n: 0 });
+}
+
+/** Every exercise row, circuit members included. */
+export function exerciseRows(rows: Row[]): ExerciseRow[] {
+  return rows.flatMap((r) => (r.kind === 'circuit' ? r.rows : [r]));
+}
+
+/** The editor header's totals: exercises, sets and volume. */
+export function rowTotals(rows: Row[]): { exercises: number; sets: number; volume: string | null } {
+  const exercises = exerciseRows(rows);
+  const volume = exercises.reduce((sum, r) => sum + setsVolume(r.sets), 0);
+  return {
+    exercises: exercises.length,
+    sets: exercises.reduce((sum, r) => sum + r.sets.length, 0),
+    volume: volume ? formatVolume(volume) : null,
+  };
 }
 
 export function isRowError(v: unknown): v is RowError {

@@ -26,7 +26,7 @@ import { HistoryModal } from '../../ui/history-modal';
 import { Menu } from '../../ui/menu';
 import { ViewingSelect } from '../../ui/viewing-select';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { entryNames } from '../../workout/format';
+import { entryNames, entryTotals } from '../../workout/format';
 import { LEVELS, Level, listRows } from '../../workout/grouping';
 import { Exercise, Workout, WorkoutFilters } from '../../workout/models';
 import { Viewing } from '../../workout/viewing';
@@ -115,6 +115,7 @@ export class Workouts {
   /** Opened cards; the others show a one-line summary. */
   protected readonly expanded = signal(new Set<number>());
   protected readonly entryNames = entryNames;
+  protected readonly entryTotals = entryTotals;
 
   protected readonly details = signal<Workout | null>(null);
   protected readonly history = signal<Exercise | null>(null);

@@ -1,4 +1,4 @@
-import { entryNames, matchesTemplate } from './format';
+import { entryNames, entryTotals, matchesTemplate, setsVolume, summarizeSets } from './format';
 import { Entry } from './models';
 
 const exercise = (name: string) =>
@@ -43,5 +43,44 @@ describe('workout summary', () => {
       { name: null, hit: true },
     ]);
     expect(entryNames(entries, null).some((n) => n.hit)).toBe(false);
+  });
+
+  it('counts exercises and sets with circuit members, and the volume', () => {
+    expect(entryTotals(entries)).toEqual({ exercises: 2, sets: 4, volume: '450 kg' });
+    expect(entryTotals([]).volume).toBeNull();
+  });
+});
+
+describe('summarizeSets', () => {
+  const labels = { reps: 'reps', difficulty: 'difficulty' };
+
+  it('merges identical sets', () => {
+    const sets = Array.from({ length: 8 }, () => ({ reps: 12, weight_kg: 40, duration_s: null }));
+    expect(summarizeSets(sets, labels)).toEqual({ count: 8, same: true, parts: ['12 reps @ 40 kg'] });
+    expect(summarizeSets([], labels)).toEqual({ count: 0, same: true, parts: [] });
+  });
+
+  it('gives first → last per field when sets differ, a single value when a field is constant', () => {
+    const sets = [
+      { reps: 12, weight_kg: 60 },
+      { reps: 10, weight_kg: 70 },
+      { reps: 6, weight_kg: 90, difficulty: 8 },
+    ];
+    expect(summarizeSets(sets, labels)).toEqual({
+      count: 3,
+      same: false,
+      parts: ['12 → 6 reps @ 60 → 90 kg', 'difficulty 8'],
+    });
+  });
+
+  it('falls back to min–max when the first and last values are equal', () => {
+    const sets = [{ duration_s: 300 }, { duration_s: 180 }, { duration_s: 300 }];
+    expect(summarizeSets(sets, labels).parts).toEqual(['3min–5min']);
+  });
+});
+
+describe('setsVolume', () => {
+  it('sums reps × weight over weighted sets only', () => {
+    expect(setsVolume([{ reps: 10, weight_kg: 40 }, { reps: 8, weight_kg: 0 }, { reps: null, weight_kg: 50 }])).toBe(400);
   });
 });

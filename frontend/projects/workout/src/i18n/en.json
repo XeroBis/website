@@ -65,7 +65,8 @@
   "set": {
     "n": "Set {{n}}",
     "reps": "reps",
-    "difficulty": "difficulty"
+    "difficulty": "difficulty",
+    "count": "{{n}} sets"
   },
   "field": {
     "reps": "Reps",
@@ -94,17 +95,27 @@
     "insertCircuit": "Insert a saved circuit",
     "removeExercise": "Remove the exercise",
     "removeCircuit": "Remove the circuit",
-    "moreFields": "More fields",
-    "fewerFields": "Fewer fields",
     "circuitName": "Circuit name",
     "circuitDuration": "Duration (min)",
     "circuitRounds": "Rounds",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
     "errPick": "Exercise {{n}}: pick an exercise.",
     "errSets": "Exercise {{n}}: add at least one set.",
     "errEmpty": "Add at least one exercise.",
-    "errEmptyCircuit": "A circuit needs at least one exercise."
+    "errEmptyCircuit": "A circuit needs at least one exercise.",
+    "pickExercise": "Pick an exercise",
+    "reorderHint": "Drag to move (Alt + ↑ / ↓ with the keyboard)",
+    "selected": "Selected exercise",
+    "previous": "Previous exercise",
+    "next": "Next exercise",
+    "addToCircuit": "Exercise in the circuit",
+    "columns": "Columns",
+    "setNo": "No.",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "addSetHint": "(copies the last one)",
+    "copyFirst": "Copy set 1 to every set",
+    "moreFields": "More fields",
+    "fewerFields": "Fewer fields"
   },
   "dashboard": {
     "range": "Period",
@@ -165,7 +176,9 @@
     "noMatch": "No workout matches these filters.",
     "deleted": "Workout deleted",
     "undo": "Undo",
-    "filters": "Filters"
+    "filters": "Filters",
+    "exercisesCount": "{{n}} exercises",
+    "setsCount": "{{n}} sets"
   },
   "saveTemplate": {
     "title": "Save as template",
@@ -181,7 +194,9 @@
     "fromTemplate": "Start from a template",
     "notFound": "Workout not found.",
     "errDate": "Pick a date.",
-    "errDuration": "The duration must be between 1 and 1440 minutes."
+    "errDuration": "The duration must be between 1 and 1440 minutes.",
+    "shorter": "1 minute less",
+    "longer": "1 minute more"
   },
   "session": {
     "startHeading": "Start a session",
@@ -276,5 +291,19 @@
     "exercises": "Exercises",
     "equipments": "Equipment",
     "deleted": "Deleted: {{what}}."
+  },
+  "entries": {
+    "exercise": "Exercise",
+    "sets": "Sets",
+    "volume": "Volume",
+    "showSets": "Show each set of {{name}}"
+  },
+  "fieldShort": {
+    "reps": "Reps",
+    "weight_kg": "Kg",
+    "duration_s": "Time (s)",
+    "distance_m": "Distance (m)",
+    "speed_kmh": "km/h",
+    "difficulty": "Difficulty"
   }
 }

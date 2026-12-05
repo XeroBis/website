@@ -65,7 +65,8 @@
   "set": {
     "n": "Série {{n}}",
     "reps": "rép.",
-    "difficulty": "difficulté"
+    "difficulty": "difficulté",
+    "count": "{{n}} séries"
   },
   "field": {
     "reps": "Répétitions",
@@ -94,17 +95,27 @@
     "insertCircuit": "Insérer un circuit enregistré",
     "removeExercise": "Retirer l'exercice",
     "removeCircuit": "Retirer le circuit",
-    "moreFields": "Plus de champs",
-    "fewerFields": "Moins de champs",
     "circuitName": "Nom du circuit",
     "circuitDuration": "Durée (min)",
     "circuitRounds": "Tours",
-    "moveUp": "Monter",
-    "moveDown": "Descendre",
     "errPick": "Exercice {{n}} : choisissez un exercice.",
     "errSets": "Exercice {{n}} : ajoutez au moins une série.",
     "errEmpty": "Ajoutez au moins un exercice.",
-    "errEmptyCircuit": "Un circuit doit contenir au moins un exercice."
+    "errEmptyCircuit": "Un circuit doit contenir au moins un exercice.",
+    "pickExercise": "Choisir un exercice",
+    "reorderHint": "Glisser pour déplacer (Alt + ↑ / ↓ au clavier)",
+    "selected": "Exercice sélectionné",
+    "previous": "Exercice précédent",
+    "next": "Exercice suivant",
+    "addToCircuit": "Exercice dans le circuit",
+    "columns": "Colonnes",
+    "setNo": "N°",
+    "decrease": "Diminuer",
+    "increase": "Augmenter",
+    "addSetHint": "(copie la dernière)",
+    "copyFirst": "Copier la série 1 partout",
+    "moreFields": "Plus de champs",
+    "fewerFields": "Moins de champs"
   },
   "dashboard": {
     "range": "Période",
@@ -165,7 +176,9 @@
     "noMatch": "Aucune séance ne correspond à ces filtres.",
     "deleted": "Séance supprimée",
     "undo": "Annuler",
-    "filters": "Filtres"
+    "filters": "Filtres",
+    "exercisesCount": "{{n}} exercices",
+    "setsCount": "{{n}} séries"
   },
   "saveTemplate": {
     "title": "Enregistrer comme modèle",
@@ -181,7 +194,9 @@
     "fromTemplate": "Partir d'un modèle",
     "notFound": "Séance introuvable.",
     "errDate": "Choisissez une date.",
-    "errDuration": "La durée doit être entre 1 et 1440 minutes."
+    "errDuration": "La durée doit être entre 1 et 1440 minutes.",
+    "shorter": "1 minute de moins",
+    "longer": "1 minute de plus"
   },
   "session": {
     "startHeading": "Démarrer une séance",
@@ -276,5 +291,19 @@
     "exercises": "Exercices",
     "equipments": "Matériel",
     "deleted": "Supprimé : {{what}}."
+  },
+  "entries": {
+    "exercise": "Exercice",
+    "sets": "Séries",
+    "volume": "Volume",
+    "showSets": "Détail des séries de {{name}}"
+  },
+  "fieldShort": {
+    "reps": "Rép",
+    "weight_kg": "Kg",
+    "duration_s": "Durée (s)",
+    "distance_m": "Distance (m)",
+    "speed_kmh": "km/h",
+    "difficulty": "Difficulté"
   }
 }

@@ -1,4 +1,12 @@
-import { Entry, ExerciseEntry, Equipment, MuscleIntensity, SetField, SetValues } from './models';
+import {
+  Entry,
+  ExerciseEntry,
+  Equipment,
+  MuscleIntensity,
+  SET_FIELDS,
+  SetField,
+  SetValues,
+} from './models';
 
 /** `1h 2min 3s`; `—` when unknown. */
 export function formatDuration(seconds: number | null | undefined): string {
@@ -39,13 +47,76 @@ export function formatVolume(kg: number): string {
  */
 export function setParts(set: SetValues, labels: { reps: string; difficulty: string }): string[] {
   const parts: string[] = [];
-  if (set.reps) parts.push(`${set.reps} ${labels.reps}${set.weight_kg ? ` @ ${set.weight_kg} kg` : ''}`);
+  if (set.reps)
+    parts.push(`${set.reps} ${labels.reps}${set.weight_kg ? ` @ ${set.weight_kg} kg` : ''}`);
   else if (set.weight_kg) parts.push(`${set.weight_kg} kg`);
   if (set.duration_s) parts.push(formatDuration(set.duration_s));
   if (set.speed_kmh) parts.push(`${set.speed_kmh} km/h`);
   if (set.difficulty) parts.push(`${labels.difficulty} ${set.difficulty}`);
   if (set.distance_m) parts.push(formatDistance(set.distance_m));
   return parts;
+}
+
+/**
+ * An exercise's sets on one line. `same`: every set is identical, `parts` is
+ * then that set (`8 ×` is the caller's). Otherwise each field reads
+ * `first → last` (or `min–max` when they start and end on the same value).
+ */
+export interface SetSummary {
+  count: number;
+  same: boolean;
+  parts: string[];
+}
+
+export function summarizeSets(
+  sets: SetValues[],
+  labels: { reps: string; difficulty: string },
+): SetSummary {
+  const same = sets.every((s) => SET_FIELDS.every((f) => (s[f] || null) === (sets[0][f] || null)));
+  if (same)
+    return { count: sets.length, same, parts: sets.length ? setParts(sets[0], labels) : [] };
+  const range = (field: SetField, fmt: (v: number) => string = String): string | null => {
+    const values = sets.map((s) => s[field]).filter((v): v is number => !!v);
+    if (!values.length) return null;
+    const first = values[0];
+    const last = values[values.length - 1];
+    if (values.every((v) => v === first)) return fmt(first);
+    if (first !== last) return `${fmt(first)} → ${fmt(last)}`;
+    return `${fmt(Math.min(...values))}–${fmt(Math.max(...values))}`;
+  };
+  const reps = range('reps');
+  const weight = range('weight_kg');
+  const duration = range('duration_s', formatDuration);
+  const speed = range('speed_kmh');
+  const difficulty = range('difficulty');
+  const distance = range('distance_m', formatDistance);
+  const parts = [
+    reps ? `${reps} ${labels.reps}${weight ? ` @ ${weight} kg` : ''}` : weight && `${weight} kg`,
+    duration,
+    speed && `${speed} km/h`,
+    difficulty && `${labels.difficulty} ${difficulty}`,
+    distance,
+  ].filter((p): p is string => !!p);
+  return { count: sets.length, same, parts };
+}
+
+/** reps × weight over the sets with both and a positive weight (as the dashboard counts it). */
+export function setsVolume(sets: SetValues[]): number {
+  return sets.reduce(
+    (sum, s) => sum + (s.reps && s.weight_kg && s.weight_kg > 0 ? s.reps * s.weight_kg : 0),
+    0,
+  );
+}
+
+/** A workout card's header: exercises (circuit members included), sets and volume. */
+export function entryTotals(entries: Entry[]): { exercises: number; sets: number; volume: string | null } {
+  const exercises = flatExercises(entries);
+  const volume = exercises.reduce((sum, ex) => sum + setsVolume(ex.sets), 0);
+  return {
+    exercises: exercises.length,
+    sets: exercises.reduce((sum, ex) => sum + ex.sets.length, 0),
+    volume: volume ? formatVolume(volume) : null,
+  };
 }
 
 /** Every exercise of a list of entries, circuit members included. */
@@ -72,7 +143,8 @@ export function entryNames(
 export function aggregateMuscles(exercises: ExerciseEntry[]): MuscleIntensity[] {
   const totals = new Map<string, number>();
   for (const ex of exercises)
-    for (const m of ex.exercise.muscles) totals.set(m.name, (totals.get(m.name) ?? 0) + m.intensity);
+    for (const m of ex.exercise.muscles)
+      totals.set(m.name, (totals.get(m.name) ?? 0) + m.intensity);
   return [...totals]
     .map(([name, sum]) => ({ name, intensity: Math.min(sum, 3) }))
     .sort((a, b) => b.intensity - a.intensity || a.name.localeCompare(b.name));
@@ -101,10 +173,15 @@ export function parseDate(s: string): Date {
 }
 
 /** Every word of `query` appears in the template's name, circuit names or exercise names. */
-export function matchesTemplate(template: { name: string; exercises: Entry[] }, query: string): boolean {
+export function matchesTemplate(
+  template: { name: string; exercises: Entry[] },
+  query: string,
+): boolean {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const names = template.exercises.flatMap((e) =>
-    e.type === 'exercise' ? [e.exercise.name] : [e.name ?? '', ...e.exercises.map((x) => x.exercise.name)],
+    e.type === 'exercise'
+      ? [e.exercise.name]
+      : [e.name ?? '', ...e.exercises.map((x) => x.exercise.name)],
   );
   const haystack = [template.name, ...names].join(' ').toLowerCase();
   return words.every((w) => haystack.includes(w));
