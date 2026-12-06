@@ -74,6 +74,12 @@
               [disabled]="busy()"
               (toggled)="toggleEquipment(m, $event)"
             />
+            <ab-setting-fields
+              [equipments]="m.equipments"
+              [values]="m.setting_values"
+              [disabled]="busy()"
+              (changed)="setSetting(m, $event)"
+            />
             <div class="fields">
               @for (field of fields(m); track field) {
                 <label
@@ -149,6 +155,12 @@
           [selected]="entry.equipments"
           [disabled]="busy()"
           (toggled)="toggleEquipment(entry, $event)"
+        />
+        <ab-setting-fields
+          [equipments]="entry.equipments"
+          [values]="entry.setting_values"
+          [disabled]="busy()"
+          (changed)="setSetting(entry, $event)"
         />
         <table class="sets-table">
           <thead>
@@ -229,7 +241,7 @@
           <span class="mono push">{{ 'session.round' | translate: { n: roundsDone(e) + 1 } }}</span>
         } @else {
           <span>{{ e.exercise.name }}</span>
-          <ab-equipment-line [equipments]="e.equipments" />
+          <ab-equipment-line [equipments]="e.equipments" [values]="e.setting_values" />
           <span class="mono push">{{ doneCount(e) }}/{{ e.sets.length }}</span>
         }
       </button>

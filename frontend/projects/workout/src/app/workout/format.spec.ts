@@ -118,4 +118,23 @@ describe('equipmentLabel', () => {
     expect(equipmentLabel([{ name: 'Barbell' }, { name: 'Bench' }])).toBe('Barbell + Bench');
     expect(equipmentLabel([])).toBe('');
   });
+
+  it('adds the settings with a value, in the setting order', () => {
+    const machine = {
+      id: 1,
+      name: 'Machine',
+      settings: [
+        { id: 10, name: 'Seat' },
+        { id: 11, name: 'Back' },
+        { id: 12, name: 'Grip' },
+      ],
+    };
+    const values = [
+      { setting_id: 12, value: 'wide' },
+      { setting_id: 10, value: 4.5 },
+    ];
+    expect(equipmentLabel([machine, { id: 2, name: 'Bench', settings: [] }], values)).toBe(
+      'Machine (Seat 4.5 · Grip wide) + Bench',
+    );
+  });
 });

@@ -281,6 +281,21 @@
     "name": "Nom du matériel",
     "empty": "Aucun matériel."
   },
+  "settings": {
+    "title": "Réglages",
+    "add": "Ajouter un réglage",
+    "name": "Nom du réglage",
+    "type": "Type",
+    "types": {
+      "number": "Nombre",
+      "text": "Texte"
+    },
+    "up": "Monter",
+    "down": "Descendre",
+    "remove": "Retirer le réglage",
+    "empty": "Aucun réglage. Ajoutez-en pour noter comment la machine est réglée (hauteur du siège, prise…).",
+    "errName": "Chaque réglage doit avoir un nom."
+  },
   "transfer": {
     "export": "Exporter",
     "import": "Importer",

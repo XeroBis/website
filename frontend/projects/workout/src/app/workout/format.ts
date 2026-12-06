@@ -160,9 +160,23 @@ export function aggregateEquipments(exercises: ExerciseEntry[]): Equipment[] {
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The equipment ticked on an entry, as one line (`Barbell + Bench`); '' when none. */
-export function equipmentLabel(equipments: { name: string }[]): string {
-  return equipments.map((eq) => eq.name).join(' + ');
+/**
+ * The equipment ticked on an entry, as one line, with its settings' values
+ * (`Machine (Seat 4 · Grip wide) + Bench`); '' when none.
+ */
+export function equipmentLabel(
+  equipments: { id?: number; name: string; settings?: { id: number; name: string }[] }[],
+  values: { setting_id: number; value: string | number }[] = [],
+): string {
+  const byId = new Map(values.map((v) => [v.setting_id, v.value]));
+  return equipments
+    .map((eq) => {
+      const parts = (eq.settings ?? [])
+        .filter((setting) => byId.has(setting.id))
+        .map((setting) => `${setting.name} ${byId.get(setting.id)}`);
+      return parts.length ? `${eq.name} (${parts.join(' · ')})` : eq.name;
+    })
+    .join(' + ');
 }
 
 /** Fields shown by default: reps + weight for strength, duration + distance for cardio. */

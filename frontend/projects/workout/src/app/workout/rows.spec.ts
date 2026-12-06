@@ -5,7 +5,9 @@ import {
   blankExercise,
   initialFields,
   rowTotals,
+  rowSettingValues,
   rowsFromEntries,
+  setSettingValue,
   toEntries,
   toggleEquipment,
   toggleField,
@@ -71,8 +73,15 @@ describe('equipment', () => {
     type: 'strength',
     muscles: [],
     equipments: [
-      { id: 1, name: 'Barbell' },
-      { id: 2, name: 'Bench' },
+      { id: 1, name: 'Barbell', settings: [] },
+      {
+        id: 2,
+        name: 'Bench',
+        settings: [
+          { id: 20, name: 'Incline', type: 'number' },
+          { id: 21, name: 'Pad', type: 'text' },
+        ],
+      },
     ],
   } as Exercise;
 
@@ -83,15 +92,57 @@ describe('equipment', () => {
       exercise_id: 7,
       exercise: bench,
       sets: [{ id: 9, reps: 5, weight_kg: 80 }],
-      equipments: [{ id: 2, name: 'Bench' }],
+      equipments: [bench.equipments[1]],
+      setting_values: [],
     } as unknown as ExerciseEntry;
     const [r] = rowsFromEntries([entry]) as ExerciseRow[];
     expect(r.equipmentIds).toEqual([2]);
     toggleEquipment(r, 1);
     toggleEquipment(r, 2);
     expect(toEntries([r])).toEqual([
-      { type: 'exercise', exercise_id: 7, sets: [{ reps: 5, weight_kg: 80 }], equipment_ids: [1] },
+      {
+        type: 'exercise',
+        exercise_id: 7,
+        sets: [{ reps: 5, weight_kg: 80 }],
+        equipment_ids: [1],
+        setting_values: [],
+      },
     ]);
+  });
+
+  it('loads setting values, edits them and sends those of the ticked equipment', () => {
+    const entry = {
+      id: 3,
+      type: 'exercise',
+      exercise_id: 7,
+      exercise: bench,
+      sets: [{ id: 9, reps: 5 }],
+      equipments: [bench.equipments[1]],
+      setting_values: [
+        { setting_id: 21, equipment_id: 2, name: 'Pad', type: 'text', value: 'low' },
+        { setting_id: 20, equipment_id: 2, name: 'Incline', type: 'number', value: 30 },
+      ],
+    } as unknown as ExerciseEntry;
+    const [r] = rowsFromEntries([entry]) as ExerciseRow[];
+    expect(r.settingValues).toEqual({ 20: 30, 21: 'low' });
+    setSettingValue(r, 21, '');
+    setSettingValue(r, 20, 45);
+    // In the equipment's setting order.
+    expect(rowSettingValues(r)).toEqual([{ setting_id: 20, value: 45 }]);
+    setSettingValue(r, 21, 'high');
+    expect(rowSettingValues(r)).toEqual([
+      { setting_id: 20, value: 45 },
+      { setting_id: 21, value: 'high' },
+    ]);
+  });
+
+  it('unticking an equipment drops its values', () => {
+    const r: ExerciseRow = { ...blankExercise(), exercise: bench, equipmentIds: [1, 2] };
+    setSettingValue(r, 20, 30);
+    toggleEquipment(r, 2);
+    expect(r.settingValues).toEqual({});
+    toggleEquipment(r, 2);
+    expect(rowSettingValues(r)).toEqual([]);
   });
 
   it('a blank row ticks nothing', () => {

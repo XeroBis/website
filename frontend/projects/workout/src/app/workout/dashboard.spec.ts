@@ -6,7 +6,7 @@ type Line = Stats['progression'][number];
 const line = (equipments: string[], points: [string, number][]): Line => ({
   exercise_id: 1,
   name: 'Bench press',
-  equipments: equipments.map((name, i) => ({ id: i + 1 + name.length, name })),
+  equipments: equipments.map((name, i) => ({ id: i + 1 + name.length, name, settings: [] })),
   points: points.map(([date, w]) => ({ date, max_weight_kg: w, est_1rm_kg: w * 1.2 })),
 });
 

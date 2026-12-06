@@ -11,6 +11,8 @@ import {
   SavedCircuit,
   SetField,
   SetValues,
+  SettingValue,
+  SettingValueInput,
 } from './models';
 
 let nextKey = 1;
@@ -24,6 +26,8 @@ export interface ExerciseRow {
   fields: SetField[];
   /** Equipment ticked, among the exercise's. */
   equipmentIds: number[];
+  /** Setting id -> value, for the ticked equipment's settings. */
+  settingValues: Record<number, SettingValue>;
 }
 
 export interface CircuitRow {
@@ -45,6 +49,7 @@ export function blankExercise(): ExerciseRow {
     sets: [{}],
     fields: defaultFields(null),
     equipmentIds: [],
+    settingValues: {},
   };
 }
 
@@ -91,6 +96,7 @@ function exerciseRow(e: ExerciseEntry): ExerciseRow {
     sets,
     fields: initialFields(e.exercise.type, sets),
     equipmentIds: e.equipments.map((eq) => eq.id),
+    settingValues: Object.fromEntries(e.setting_values.map((v) => [v.setting_id, v.value])),
   };
 }
 
@@ -144,6 +150,7 @@ function members(rows: ExerciseRow[], counter: { n: number }): MemberInput[] | R
       exercise_id: row.exercise.id,
       sets: row.sets.map(cleanSet),
       equipment_ids: row.equipmentIds,
+      setting_values: rowSettingValues(row),
     });
   }
   return out;
@@ -201,11 +208,34 @@ export function isRowError(v: unknown): v is RowError {
   return !Array.isArray(v);
 }
 
-/** Ticks or unticks an equipment on a row. */
+/** Ticks or unticks an equipment on a row; unticking drops its settings' values. */
 export function toggleEquipment(row: ExerciseRow, id: number): void {
-  row.equipmentIds = row.equipmentIds.includes(id)
-    ? row.equipmentIds.filter((e) => e !== id)
-    : [...row.equipmentIds, id];
+  if (row.equipmentIds.includes(id)) {
+    row.equipmentIds = row.equipmentIds.filter((e) => e !== id);
+    const dropped = row.exercise?.equipments.find((eq) => eq.id === id)?.settings ?? [];
+    const values = { ...row.settingValues };
+    for (const setting of dropped) delete values[setting.id];
+    row.settingValues = values;
+  } else {
+    row.equipmentIds = [...row.equipmentIds, id];
+  }
+}
+
+/** Sets or clears (`null`, or an empty text) a setting's value on a row. */
+export function setSettingValue(row: ExerciseRow, id: number, value: SettingValue | null): void {
+  const values = { ...row.settingValues };
+  if (value === null || value === '') delete values[id];
+  else values[id] = value;
+  row.settingValues = values;
+}
+
+/** The row's values, for the ticked equipment's settings only, in their order. */
+export function rowSettingValues(row: ExerciseRow): SettingValueInput[] {
+  return (row.exercise?.equipments ?? [])
+    .filter((eq) => row.equipmentIds.includes(eq.id))
+    .flatMap((eq) => eq.settings)
+    .filter((setting) => row.settingValues[setting.id] !== undefined)
+    .map((setting) => ({ setting_id: setting.id, value: row.settingValues[setting.id] }));
 }
 
 export function move<T>(list: T[], i: number, by: -1 | 1): T[] {

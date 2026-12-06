@@ -7,9 +7,42 @@ export interface MuscleIntensity {
   intensity: number;
 }
 
+export type SettingType = 'text' | 'number';
+
+/** A setting of an equipment (seat height, back angle…), valued on each entry that ticks it. */
+export interface EquipmentSetting {
+  id: number;
+  name: string;
+  type: SettingType;
+}
+
 export interface Equipment {
   id: number;
   name: string;
+  settings: EquipmentSetting[];
+}
+
+/** A setting to keep (`id`) or create (no `id`), in an equipment's create / edit body. */
+export interface EquipmentSettingInput {
+  id?: number;
+  name: string;
+  type: SettingType;
+}
+
+export type SettingValue = string | number;
+
+/** A setting's value on an entry. */
+export interface EntrySettingValue {
+  setting_id: number;
+  equipment_id: number;
+  name: string;
+  type: SettingType;
+  value: SettingValue;
+}
+
+export interface SettingValueInput {
+  setting_id: number;
+  value: SettingValue;
 }
 
 export interface Exercise {
@@ -57,6 +90,8 @@ export interface ExerciseEntry {
   sets: WorkoutSet[];
   /** Ticked among the exercise's equipment, by name; empty = not specified. */
   equipments: Equipment[];
+  /** Values of the ticked equipment's settings, by equipment name then setting order. */
+  setting_values: EntrySettingValue[];
 }
 
 export interface CircuitEntry {
@@ -101,6 +136,7 @@ export interface MemberInput {
   exercise_id: number;
   sets: SetValues[];
   equipment_ids: number[];
+  setting_values: SettingValueInput[];
 }
 
 export type EntryInput =

@@ -22,6 +22,7 @@ import {
   SavedCircuit,
   SetField,
   SetValues,
+  SettingValueInput,
 } from '../workout/models';
 import {
   CircuitRow,
@@ -33,12 +34,15 @@ import {
   initialFields,
   move,
   rowsFromSavedCircuit,
+  rowSettingValues,
+  setSettingValue,
   toggleEquipment,
   toggleField,
 } from '../workout/rows';
 import { EquipmentChips } from './equipment-chips';
 import { EquipmentLine } from './equipment-line';
 import { ExercisePicker } from './exercise-picker';
+import { SettingChange, SettingFields } from './setting-fields';
 
 /** Input step and minimum of each set field (− / + always change it by 1). */
 const FIELD_INPUT: Record<SetField, { step: number; min: number }> = {
@@ -71,6 +75,7 @@ interface Item {
     CdkDropList,
     EquipmentChips,
     EquipmentLine,
+    SettingFields,
     ExercisePicker,
     FormsModule,
     Icon,
@@ -120,6 +125,7 @@ interface Item {
                   <ab-equipment-line
                     class="item-equip"
                     [equipments]="ticked().get(row.key) ?? []"
+                    [values]="settingValues().get(row.key) ?? []"
                   />
                   <span class="item-sum">{{ summaries().get(row.key) }}</span>
                 }
@@ -153,6 +159,7 @@ interface Item {
                       <ab-equipment-line
                         class="item-equip"
                         [equipments]="ticked().get(m.key) ?? []"
+                        [values]="settingValues().get(m.key) ?? []"
                       />
                       <span class="item-sum">{{ summaries().get(m.key) }}</span>
                     </button>
@@ -266,6 +273,11 @@ interface Item {
                 [options]="r.exercise.equipments"
                 [selected]="ticked().get(r.key) ?? []"
                 (toggled)="toggleEquipment(r, $event)"
+              />
+              <ab-setting-fields
+                [equipments]="ticked().get(r.key) ?? []"
+                [values]="settingValues().get(r.key) ?? []"
+                (changed)="setSetting(r, $event)"
               />
             }
             <div class="field-chips" role="group" [attr.aria-label]="'editor.columns' | translate">
@@ -469,6 +481,14 @@ export class EntriesEditor {
     return out;
   });
 
+  /** Each exercise row's setting values, for the fields and the list. */
+  protected readonly settingValues = computed(() => {
+    const out = new Map<number, SettingValueInput[]>();
+    for (const { row } of this.items())
+      if (row.kind === 'exercise') out.set(row.key, rowSettingValues(row));
+    return out;
+  });
+
   /** Rows are edited in place; this publishes the change (summaries, totals, the form). */
   protected touch(): void {
     this.rows.set([...this.rows()]);
@@ -518,7 +538,10 @@ export class EntriesEditor {
   protected pickExercise(row: ExerciseRow, ex: Exercise): void {
     const changedType = row.exercise?.type !== ex.type;
     // Equipment ticked belongs to the exercise picked before.
-    if (row.exercise?.id !== ex.id) row.equipmentIds = [];
+    if (row.exercise?.id !== ex.id) {
+      row.equipmentIds = [];
+      row.settingValues = {};
+    }
     row.exercise = ex;
     // A fresh row gets sensible starting values and columns for its type.
     if (changedType && row.sets.length === 1 && !Object.keys(row.sets[0]).length) {
@@ -530,6 +553,11 @@ export class EntriesEditor {
 
   protected toggleEquipment(row: ExerciseRow, id: number): void {
     toggleEquipment(row, id);
+    this.touch();
+  }
+
+  protected setSetting(row: ExerciseRow, change: SettingChange): void {
+    setSettingValue(row, change.settingId, change.value);
     this.touch();
   }
 

@@ -7,6 +7,7 @@ import { CSRF_COOKIE, CSRF_HEADER, readCookie } from '@shared';
 import {
   CircuitEntry,
   Equipment,
+  EquipmentSettingInput,
   Exercise,
   ExerciseEntry,
   ExerciseInput,
@@ -15,6 +16,7 @@ import {
   SavedCircuit,
   SavedCircuitInput,
   SessionSource,
+  SettingValueInput,
   SetValues,
   Stats,
   Template,
@@ -90,9 +92,10 @@ export class WorkoutApi {
   mergeExercise = (id: number, intoId: number) =>
     this.post<Exercise>(`/exercises/${id}/merge`, { into_id: intoId });
   equipments = () => this.get<Equipment[]>('/equipments');
-  createEquipment = (name: string) => this.post<Equipment>('/equipments', { name });
-  updateEquipment = (id: number, name: string) =>
-    this.put<Equipment>(`/equipments/${id}`, { name });
+  createEquipment = (name: string, settings: EquipmentSettingInput[] = []) =>
+    this.post<Equipment>('/equipments', { name, settings });
+  updateEquipment = (id: number, name: string, settings: EquipmentSettingInput[]) =>
+    this.put<Equipment>(`/equipments/${id}`, { name, settings });
   deleteEquipment = (id: number) => this.delete(`/equipments/${id}`);
 
   // ── workouts ──
@@ -148,6 +151,10 @@ export class WorkoutApi {
   setSessionEquipments = (rowId: number, equipmentIds: number[]) =>
     this.put<ExerciseEntry>(`/session/exercises/${rowId}/equipments`, {
       equipment_ids: equipmentIds,
+    });
+  setSessionSettings = (rowId: number, values: SettingValueInput[]) =>
+    this.put<ExerciseEntry>(`/session/exercises/${rowId}/settings`, {
+      setting_values: values,
     });
   addSessionCircuit = (body: {
     name: string | null;
