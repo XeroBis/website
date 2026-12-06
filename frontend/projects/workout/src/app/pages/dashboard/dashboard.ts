@@ -15,13 +15,12 @@ import {
   muscleShades,
   niceMax,
   presetRange,
+  progressionChart,
 } from '../../workout/dashboard';
 import { formatVolume, parseDate } from '../../workout/format';
 import { Viewing } from '../../workout/viewing';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-// Progression chart geometry (SVG units).
-const P = { left: 44, step: 44, top: 12, height: 150, right: 24 };
 
 /** Stats of a date range: totals, calendar, weekly charts, progression, top, weekdays, muscles. */
 @Component({
@@ -90,41 +89,32 @@ export class Dashboard {
   );
 
   // ── progression ──
+  // One line per exercise and equipment combination: the select picks the
+  // exercise, the chart draws its lines.
+  protected readonly progressionExercises = computed(() => {
+    const seen = new Map<number, string>();
+    for (const p of this.stats.value()?.progression ?? []) seen.set(p.exercise_id, p.name);
+    return [...seen].map(([exercise_id, name]) => ({ exercise_id, name }));
+  });
   // The picked exercise, kept when the range changes if it still has points.
   protected readonly progressionId = linkedSignal<{ exercise_id: number }[], number | null>({
-    source: () => this.stats.value()?.progression ?? [],
+    source: this.progressionExercises,
     computation: (list, previous) =>
       list.find((p) => p.exercise_id === previous?.value)?.exercise_id ??
       list[0]?.exercise_id ??
       null,
   });
-  protected readonly chart = computed(() => {
-    const series = this.stats
-      .value()
-      ?.progression.find((p) => p.exercise_id === this.progressionId());
-    const points = series?.points ?? [];
-    const max = niceMax(Math.max(1, ...points.map((p) => p.est_1rm_kg)));
-    const x = (i: number) => P.left + P.step / 2 + i * P.step;
-    const y = (v: number) => P.top + P.height - (v / max) * P.height;
-    const line = (key: 'max_weight_kg' | 'est_1rm_kg') =>
-      points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[key])}`).join(' ');
-    const every = Math.max(1, Math.ceil(points.length / 7));
-    return {
-      points: points.map((p, i) => ({
-        ...p,
-        x: x(i),
-        yWeight: y(p.max_weight_kg),
-        y1rm: y(p.est_1rm_kg),
-        label: i % every === 0 || i === points.length - 1,
-      })),
-      width: Math.max(320, P.left + P.step * Math.max(points.length, 6) + P.right),
-      height: P.top + P.height + 28,
-      baseline: P.top + P.height,
-      ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ value: max * f, y: y(max * f) })),
-      weightPath: line('max_weight_kg'),
-      oneRmPath: line('est_1rm_kg'),
-    };
+  /** The focused line (index), or null for all; reset when the exercise changes. */
+  protected readonly progressionFocus = linkedSignal<number | null, number | null>({
+    source: this.progressionId,
+    computation: () => null,
   });
+  protected readonly chart = computed(() =>
+    progressionChart(
+      (this.stats.value()?.progression ?? []).filter((p) => p.exercise_id === this.progressionId()),
+      this.progressionFocus(),
+    ),
+  );
   protected readonly hovered = signal<number | null>(null);
 
   protected readonly formatVolume = formatVolume;
@@ -155,6 +145,10 @@ export class Dashboard {
 
   protected weekDate(day: string): Date {
     return parseDate(day);
+  }
+
+  protected focusLine(i: number): void {
+    this.progressionFocus.set(this.progressionFocus() === i ? null : i);
   }
 
   /** Nearest progression point to the pointer, for the crosshair. */

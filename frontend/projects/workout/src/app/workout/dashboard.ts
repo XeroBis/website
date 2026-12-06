@@ -1,7 +1,7 @@
 // Dashboard layout helpers: ranges, calendar grid, chart scales. The numbers
 // themselves come from `GET /api/workout/stats`.
 
-import { isoDate, parseDate } from './format';
+import { equipmentLabel, isoDate, parseDate } from './format';
 import { MuscleIntensity, NameCount, Stats } from './models';
 
 export type Preset = '1m' | '3m' | '6m' | '1y' | 'all';
@@ -85,5 +85,67 @@ export function muscleShades(stats: Stats): {
       intensity: Math.max(1, Math.round((m.total / max) * 3)),
     })),
     exercises: Object.fromEntries(stats.muscles.map((m) => [m.name, m.exercises])),
+  };
+}
+
+type ProgressionLine = Stats['progression'][number];
+
+// Progression chart geometry (SVG units).
+const P = { left: 44, step: 44, top: 12, height: 150, right: 24 };
+/** Colours for equipment combinations; more, and those with none ticked, are neutral. */
+const SLOTS = 4;
+
+/**
+ * One exercise's progression lines (one per equipment combination) on a
+ * shared date axis. A single line keeps max weight + estimated 1RM (series 1
+ * and 2); with several, each line has its own colour and shows its 1RM only
+ * when focused, the others fading.
+ */
+export function progressionChart(lines: ProgressionLine[], focus: number | null) {
+  const single = lines.length === 1;
+  const dates = [...new Set(lines.flatMap((l) => l.points.map((p) => p.date)))].sort();
+  const column = new Map(dates.map((d, i) => [d, i]));
+  const max = niceMax(Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p.est_1rm_kg))));
+  const x = (i: number) => P.left + P.step / 2 + i * P.step;
+  const y = (v: number) => P.top + P.height - (v / max) * P.height;
+  let next = 1;
+  const series = lines.map((line, i) => {
+    const slot = single ? '1' : line.equipments.length && next <= SLOTS ? `c${next++}` : 'none';
+    const dots = line.points.map((p) => ({
+      x: x(column.get(p.date)!),
+      yWeight: y(p.max_weight_kg),
+      y1rm: y(p.est_1rm_kg),
+    }));
+    const path = (key: 'yWeight' | 'y1rm') =>
+      dots.map((d, j) => `${j ? 'L' : 'M'}${d.x},${d[key]}`).join(' ');
+    return {
+      key: line.equipments.map((eq) => eq.id).join('-') || 'none',
+      label: equipmentLabel(line.equipments),
+      slot,
+      oneRmSlot: single ? '2' : slot,
+      faded: focus !== null && focus !== i,
+      weightPath: path('yWeight'),
+      oneRmPath: single || focus === i ? path('y1rm') : null,
+      dots,
+    };
+  });
+  const every = Math.max(1, Math.ceil(dates.length / 7));
+  return {
+    series,
+    points: dates.map((date, i) => ({
+      date,
+      x: x(i),
+      label: i % every === 0 || i === dates.length - 1,
+      values: lines.flatMap((line, j) => {
+        const p = line.points.find((q) => q.date === date);
+        return p
+          ? [{ ...p, key: series[j].key, slot: series[j].slot, label: series[j].label }]
+          : [];
+      }),
+    })),
+    width: Math.max(320, P.left + P.step * Math.max(dates.length, 6) + P.right),
+    height: P.top + P.height + 28,
+    baseline: P.top + P.height,
+    ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ value: max * f, y: y(max * f) })),
   };
 }

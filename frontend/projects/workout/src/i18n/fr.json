@@ -83,6 +83,12 @@
   "history": {
     "empty": "Jamais fait pour l'instant."
   },
+  "equipment": {
+    "label": "Matériel",
+    "used": "Matériel utilisé",
+    "none": "Rien de coché = non précisé",
+    "noneLine": "Sans matériel coché"
+  },
   "editor": {
     "exercises": "Exercices",
     "exercise": "Exercice",
@@ -141,6 +147,9 @@
     "progression": "Progression en force",
     "progressionExercise": "Exercice",
     "progressionEmpty": "Il faut au moins deux dates avec une série lestée.",
+    "progressionLines": "Combinaisons de matériel",
+    "focusHint": "Une courbe par combinaison de matériel. Choisissez-en une pour voir son 1RM estimé.",
+    "focusedHint": "Son 1RM estimé est affiché ; choisissez-la à nouveau pour revoir toutes les courbes.",
     "maxWeight": "Poids max",
     "est1rm": "1RM estimé",
     "top": "Exercices les plus faits",

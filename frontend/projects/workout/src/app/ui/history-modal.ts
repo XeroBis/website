@@ -8,12 +8,13 @@ import { WorkoutApi } from '../workout/api';
 import { flatExercises } from '../workout/format';
 import { Exercise } from '../workout/models';
 import { Modal } from './modal';
+import { EquipmentLine } from './equipment-line';
 import { SetLines } from './set-lines';
 
 /** Every logged set of one exercise, newest workout first (for the viewed user). */
 @Component({
   selector: 'ab-history-modal',
-  imports: [DatePipe, Modal, SetLines, TranslatePipe],
+  imports: [DatePipe, EquipmentLine, Modal, SetLines, TranslatePipe],
   template: `
     <ab-modal [heading]="exercise().name" (closed)="closed.emit()">
       @if (history.isLoading()) {
@@ -24,8 +25,9 @@ import { SetLines } from './set-lines';
         @for (row of history.value(); track row.id) {
           <div class="history-row" data-testid="history-row">
             <div class="history-date">{{ row.date | date: 'mediumDate' : undefined : lang() }}</div>
-            @for (sets of row.sets; track $index) {
-              <ab-set-lines [sets]="sets" />
+            @for (entry of row.entries; track entry.id) {
+              <ab-equipment-line [equipments]="entry.equipments" />
+              <ab-set-lines [sets]="entry.sets" />
             }
           </div>
         } @empty {
@@ -55,9 +57,7 @@ export class HistoryModal {
       return workouts.map((w) => ({
         id: w.id,
         date: w.date,
-        sets: flatExercises(w.exercises)
-          .filter((e) => e.exercise_id === params.exercise)
-          .map((e) => e.sets),
+        entries: flatExercises(w.exercises).filter((e) => e.exercise_id === params.exercise),
       }));
     },
   });
