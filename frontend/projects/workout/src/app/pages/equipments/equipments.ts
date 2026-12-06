@@ -5,13 +5,17 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService, Icon } from '@shared';
 
 import { ConfirmButton } from '../../ui/confirm-button';
+import { SettingsEditor } from '../../ui/settings-editor';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { Equipment } from '../../workout/models';
+import { Equipment, EquipmentSettingInput } from '../../workout/models';
 
-/** The equipment list: anyone adds, admins rename and delete inline. */
+/**
+ * The equipment list: anyone adds one, with its settings (seat height,
+ * grip…); admins rename it, edit its settings and delete it inline.
+ */
 @Component({
   selector: 'ab-equipments',
-  imports: [ConfirmButton, FormsModule, Icon, TranslatePipe],
+  imports: [ConfirmButton, FormsModule, Icon, SettingsEditor, TranslatePipe],
   template: `
     <div class="toolbar">
       <input
@@ -21,19 +25,23 @@ import { Equipment } from '../../workout/models';
         [value]="q()"
         (input)="q.set($any($event.target).value)"
       />
-      <form class="inline push" (ngSubmit)="add()">
+    </div>
+    <form class="card new-equipment" (ngSubmit)="add()">
+      <div class="inline">
         <input
           type="text"
           name="name"
           maxlength="100"
+          [attr.aria-label]="'equipments.name' | translate"
           [placeholder]="'equipments.name' | translate"
           [(ngModel)]="newName"
         />
         <button type="submit" class="btn primary">
           <ab-icon name="plus" /> {{ 'equipments.new' | translate }}
         </button>
-      </form>
-    </div>
+      </div>
+      <ab-settings-editor [(settings)]="newSettings" [hint]="false" />
+    </form>
     @if (error(); as e) {
       <p class="error" data-testid="error">{{ e | translate }}</p>
     }
@@ -49,14 +57,20 @@ import { Equipment } from '../../workout/models';
                   [(ngModel)]="editName"
                   [attr.aria-label]="'equipments.name' | translate"
                 />
+                <ab-settings-editor [(settings)]="editSettings" />
               } @else {
                 {{ eq.name }}
+                @if (eq.settings.length) {
+                  <span class="settings-summary" data-testid="settings">{{
+                    settingNames().get(eq.id)
+                  }}</span>
+                }
               }
             </td>
             <td class="actions">
               @if (auth.isAdmin()) {
                 @if (editing() === eq.id) {
-                  <button type="button" class="btn primary sm" (click)="rename(eq)">
+                  <button type="button" class="btn primary sm" (click)="save(eq)">
                     {{ 'common.save' | translate }}
                   </button>
                   <button type="button" class="btn ghost sm" (click)="editing.set(null)">
@@ -89,6 +103,8 @@ export class Equipments {
   protected readonly q = signal('');
   protected readonly editing = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly newSettings = signal<EquipmentSettingInput[]>([]);
+  protected readonly editSettings = signal<EquipmentSettingInput[]>([]);
   protected newName = '';
   protected editName = '';
 
@@ -96,6 +112,17 @@ export class Equipments {
     const q = this.q().trim().toLowerCase();
     return (this.equipments.value() ?? []).filter((e) => e.name.toLowerCase().includes(q));
   });
+
+  /** `Seat · Grip`, per equipment id. */
+  protected readonly settingNames = computed(
+    () =>
+      new Map(
+        (this.equipments.value() ?? []).map((eq) => [
+          eq.id,
+          eq.settings.map((s) => s.name).join(' · '),
+        ]),
+      ),
+  );
 
   private async run(action: () => Promise<unknown>): Promise<void> {
     try {
@@ -107,23 +134,38 @@ export class Equipments {
     }
   }
 
+  /** The settings trimmed, or null (with the error shown) when a name is empty. */
+  private cleanSettings(settings: EquipmentSettingInput[]): EquipmentSettingInput[] | null {
+    const out = settings.map((s) => ({ ...s, name: s.name.trim() }));
+    if (out.some((s) => !s.name)) {
+      this.error.set('settings.errName');
+      return null;
+    }
+    return out;
+  }
+
   protected add(): Promise<void> {
     const name = this.newName.trim();
-    if (!name) return Promise.resolve();
+    const settings = this.cleanSettings(this.newSettings());
+    if (!name || !settings) return Promise.resolve();
     return this.run(async () => {
-      await this.api.createEquipment(name);
+      await this.api.createEquipment(name, settings);
       this.newName = '';
+      this.newSettings.set([]);
     });
   }
 
   protected startEdit(eq: Equipment): void {
     this.editName = eq.name;
+    this.editSettings.set(eq.settings.map((s) => ({ ...s })));
     this.editing.set(eq.id);
   }
 
-  protected rename(eq: Equipment): Promise<void> {
+  protected save(eq: Equipment): Promise<void> {
+    const settings = this.cleanSettings(this.editSettings());
+    if (!settings) return Promise.resolve();
     return this.run(async () => {
-      await this.api.updateEquipment(eq.id, this.editName.trim());
+      await this.api.updateEquipment(eq.id, this.editName.trim(), settings);
       this.editing.set(null);
     });
   }

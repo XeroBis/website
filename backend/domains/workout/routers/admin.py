@@ -170,18 +170,19 @@ def import_exercises(
     return result
 
 
-@router.get("/equipments/export", response_model=list[str])
+@router.get("/equipments/export", response_model=list[str | s.EquipmentFile])
 def export_equipments(_: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return db.scalars(
-        select(m.Equipment.name).order_by(func.lower(m.Equipment.name))
-    ).all()
+    equipments = db.scalars(select(m.Equipment).order_by(func.lower(m.Equipment.name)))
+    return [transfer.equipment_file(eq) for eq in equipments]
 
 
 @router.post("/equipments/import", response_model=s.ImportResult)
 def import_equipments(
-    names: list[str], _: User = Depends(require_admin), db: Session = Depends(get_db)
+    files: list[str | s.EquipmentFile],
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
 ):
-    result = transfer.import_equipments(db, names)
+    result = transfer.import_equipments(db, files)
     db.commit()
     return result
 

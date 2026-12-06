@@ -41,6 +41,10 @@ EquipmentIds = Annotated[
     AfterValidator(lambda ids: list(dict.fromkeys(ids))),
 ]
 Rounds = Annotated[int, Field(ge=1, le=1000)]
+# A setting value: a number, or text (trimmed; empty means no value).
+SettingNumber = Annotated[float, Field(ge=-1_000_000, le=1_000_000)]
+SettingText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+SettingValue = SettingNumber | SettingText
 
 
 class ORM(BaseModel):
@@ -67,13 +71,47 @@ class MuscleOut(ORM):
     intensity: int
 
 
+SettingType = Literal["text", "number"]
+SettingName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+]
+
+
+class EquipmentSettingIn(BaseModel):
+    """A setting to keep (`id`, renamed or retyped) or to create (no `id`)."""
+
+    id: int | None = None
+    name: SettingName
+    type: SettingType
+
+
 class EquipmentIn(BaseModel):
     name: Name
+    # In their order. Omitted on an update: left as they are.
+    settings: list[EquipmentSettingIn] | None = Field(default=None, max_length=10)
+
+    @model_validator(mode="after")
+    def _no_repeats(self):
+        settings = self.settings or []
+        names = [st.name.lower() for st in settings]
+        if len(names) != len(set(names)):
+            raise ValueError("A setting is listed twice")
+        ids = [st.id for st in settings if st.id is not None]
+        if len(ids) != len(set(ids)):
+            raise ValueError("A setting is listed twice")
+        return self
+
+
+class EquipmentSettingOut(ORM):
+    id: int
+    name: str
+    type: SettingType
 
 
 class EquipmentOut(ORM):
     id: int
     name: str
+    settings: list[EquipmentSettingOut]
 
 
 class ExerciseIn(BaseModel):
@@ -135,12 +173,41 @@ class SetOut(SetIn, ORM):
     id: int
 
 
+class SettingValueIn(BaseModel):
+    setting_id: int
+    value: SettingValue
+
+
+def _setting_values(values: list) -> list:
+    """Empty texts dropped; a setting given twice is refused."""
+    values = [v for v in values if v.value != ""]
+    ids = [v.setting_id for v in values]
+    if len(ids) != len(set(ids)):
+        raise ValueError("A setting is given twice")
+    return values
+
+
+# Values of the settings of the equipment ticked on an entry.
+SettingValues = Annotated[
+    list[SettingValueIn], Field(max_length=200), AfterValidator(_setting_values)
+]
+
+
+class SettingValueOut(BaseModel):
+    setting_id: int
+    equipment_id: int
+    name: str
+    type: SettingType
+    value: SettingValue
+
+
 class MemberIn(BaseModel):
     """An exercise with its sets (inside a circuit, or as a top-level entry)."""
 
     exercise_id: int
     sets: list[SetIn] = Field(min_length=1, max_length=100)
     equipment_ids: EquipmentIds = []
+    setting_values: SettingValues = []
 
 
 class ExerciseEntryIn(MemberIn):
@@ -169,6 +236,7 @@ class ExerciseEntryOut(BaseModel):
     exercise: ExerciseOut
     sets: list[SetOut]
     equipments: list[EquipmentOut]
+    setting_values: list[SettingValueOut]
 
 
 class CircuitEntryOut(BaseModel):
@@ -265,6 +333,10 @@ class EntryEquipmentsIn(BaseModel):
     equipment_ids: EquipmentIds
 
 
+class EntrySettingsIn(BaseModel):
+    setting_values: SettingValues
+
+
 class SessionFinish(BaseModel):
     checked_set_ids: list[int] = []
     # The browser's local date; else the start's UTC date.
@@ -328,12 +400,20 @@ class Stats(BaseModel):
 # ── import / export files (the old app's formats) ────────────────────────────
 
 
+class FileSettingValue(BaseModel):
+    equipment: Name
+    name: SettingName
+    value: SettingValue
+
+
 class FileMember(BaseModel):
     type: Literal["exercise"] = "exercise"
     exercise_name: str = Field(min_length=1, max_length=100)
     sets: list[SetIn] = Field(default=[], max_length=100)
     # Names, among the exercise's equipment. Missing in older files.
     equipments: list[Name] = Field(default=[], max_length=20)
+    # Values of those equipment's settings. Missing in older files.
+    settings: list[FileSettingValue] = Field(default=[], max_length=200)
 
 
 class FileExercise(FileMember):
@@ -420,6 +500,19 @@ class ExerciseFile(BaseModel):
     type: str
     muscles: list[_FileMuscle] = []
     equipments: list[str] = []
+
+
+class _FileSetting(BaseModel):
+    name: str
+    type: str
+
+
+class EquipmentFile(BaseModel):
+    """An `equipments.json` row with settings (a row without is a plain name).
+    Loosely typed: each row is checked as an `EquipmentIn` on import."""
+
+    name: str
+    settings: list[_FileSetting] = []
 
 
 class ImportResult(BaseModel):

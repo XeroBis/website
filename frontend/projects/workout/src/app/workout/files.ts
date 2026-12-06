@@ -91,6 +91,16 @@ function checkExercise(e: unknown, at: string): string | null {
   return null;
 }
 
+/** A plain name, or `{name, settings}` for an equipment with settings. */
+function checkEquipment(v: unknown, at: string): string | null {
+  if (typeof v === 'string') return null;
+  const err = checkNamed(v, at);
+  if (err) return `${at}: not a name or an equipment`;
+  const settings = (v as Obj)['settings'];
+  if (settings !== undefined && !Array.isArray(settings)) return `${at}: "settings" must be a list`;
+  return null;
+}
+
 function perUser(key: 'workouts' | 'templates' | 'circuits', check: typeof checkWorkout) {
   return (u: unknown, at: string): string | null => {
     if (!isObj(u)) return `${at}: not an object`;
@@ -120,7 +130,7 @@ const CHECKS: Record<FileShape, (item: unknown, at: string) => string | null> = 
   userTemplates: perUser('templates', checkTemplate),
   userCircuits: perUser('circuits', checkCircuit),
   exercises: checkExercise,
-  equipments: (v, at) => (typeof v === 'string' ? null : `${at}: not a name`),
+  equipments: checkEquipment,
 };
 
 /** The first problem of a parsed file (`[3].exercises[0]: missing "sets"`), or null. */

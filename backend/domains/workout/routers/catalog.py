@@ -13,6 +13,7 @@ from domains.workout import models as m
 from domains.workout import schemas as s
 from domains.workout.access import not_found, workout_user
 from domains.workout.catalog import (
+    apply_equipment_settings,
     apply_exercise,
     exercise_in_use,
     exercise_usage,
@@ -152,6 +153,11 @@ def create_equipment(
     body: s.EquipmentIn, _: User = Depends(workout_user), db: Session = Depends(get_db)
 ):
     equipment = m.Equipment(name=body.name)
+    apply_equipment_settings(
+        db,
+        equipment,
+        [st.model_copy(update={"id": None}) for st in body.settings or []],
+    )
     db.add(equipment)
     _commit_or_conflict(db, "equipment")
     db.refresh(equipment)
@@ -167,6 +173,8 @@ def update_equipment(
 ):
     equipment = _equipment_or_404(db, equipment_id)
     equipment.name = body.name
+    if body.settings is not None:
+        apply_equipment_settings(db, equipment, body.settings)
     _commit_or_conflict(db, "equipment")
     db.refresh(equipment)
     return equipment

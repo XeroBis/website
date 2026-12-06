@@ -9,6 +9,7 @@ import { ConfirmButton } from '../../ui/confirm-button';
 import { EquipmentChips } from '../../ui/equipment-chips';
 import { EquipmentLine } from '../../ui/equipment-line';
 import { ExercisePicker } from '../../ui/exercise-picker';
+import { SettingChange, SettingFields } from '../../ui/setting-fields';
 import { WorkoutApi, errorMessage } from '../../workout/api';
 import { defaultFields, formatClock, isoDate } from '../../workout/format';
 import {
@@ -53,6 +54,7 @@ function storedChecked(sessionId: number): Set<number> {
     FormsModule,
     Icon,
     RouterLink,
+    SettingFields,
     TranslatePipe,
   ],
   templateUrl: './session.html',
@@ -273,11 +275,26 @@ export class SessionPage {
     return this.attempt(async () => {
       this.busy.set(true);
       try {
-        ex.equipments = (await this.api.setSessionEquipments(ex.id, next)).equipments;
+        const saved = await this.api.setSessionEquipments(ex.id, next);
+        // Newly ticked equipment comes back with its latest setting values.
+        ex.equipments = saved.equipments;
+        ex.setting_values = saved.setting_values;
         this.touch();
       } finally {
         this.busy.set(false);
       }
+    });
+  }
+
+  /** Sets or clears a setting's value, saved at once. */
+  protected setSetting(ex: ExerciseEntry, change: SettingChange): Promise<void> {
+    const values = ex.setting_values
+      .filter((v) => v.setting_id !== change.settingId)
+      .map((v) => ({ setting_id: v.setting_id, value: v.value }));
+    if (change.value !== null) values.push({ setting_id: change.settingId, value: change.value });
+    return this.attempt(async () => {
+      ex.setting_values = (await this.api.setSessionSettings(ex.id, values)).setting_values;
+      this.touch();
     });
   }
 

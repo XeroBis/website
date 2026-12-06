@@ -116,7 +116,7 @@ def test_equipments(client, admin, ex):
         client.put(f"{URL}/equipments/{eq_id}", json={"name": "KB"}).status_code == 403
     )
     r = admin.put(f"{URL}/equipments/{eq_id}", json={"name": "KB"})
-    assert r.json() == {"id": eq_id, "name": "KB"}
+    assert r.json() == {"id": eq_id, "name": "KB", "settings": []}
     assert (
         admin.put(f"{URL}/equipments/{eq_id}", json={"name": "bench"}).status_code
         == 409

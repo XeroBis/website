@@ -281,6 +281,21 @@
     "name": "Equipment name",
     "empty": "No equipment."
   },
+  "settings": {
+    "title": "Settings",
+    "add": "Add a setting",
+    "name": "Setting name",
+    "type": "Type",
+    "types": {
+      "number": "Number",
+      "text": "Text"
+    },
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove the setting",
+    "empty": "No settings. Add one to record how the machine is set (seat height, grip…).",
+    "errName": "Every setting needs a name."
+  },
   "transfer": {
     "export": "Export",
     "import": "Import",
