@@ -57,7 +57,11 @@ export function sanitizeSvg(raw: string): string {
 const svgCache = new Map<string, Promise<string>>();
 
 /** Next intensity on click in edit mode: 1 → 2 → 3 → off. */
-export function cycle(muscles: MuscleIntensity[], name: string, toggle: boolean): MuscleIntensity[] {
+export function cycle(
+  muscles: MuscleIntensity[],
+  name: string,
+  toggle: boolean,
+): MuscleIntensity[] {
   const current = muscles.find((m) => m.name === name);
   if (!current) return [...muscles, { name, intensity: 1 }];
   if (toggle || current.intensity >= 3) return muscles.filter((m) => m.name !== name);
@@ -84,7 +88,12 @@ export function cycle(muscles: MuscleIntensity[], name: string, toggle: boolean)
       <div #body class="body" [innerHTML]="back()"></div>
     </div>
     @if (hovered(); as name) {
-      <div class="muscle-tip" [style.left.px]="tip().x" [style.top.px]="tip().y" data-testid="muscle-tip">
+      <div
+        class="muscle-tip"
+        [style.left.px]="tip().x"
+        [style.top.px]="tip().y"
+        data-testid="muscle-tip"
+      >
         <strong>{{ 'muscle.' + name | translate }}</strong>
         @for (e of exercises()[name] ?? []; track e.name) {
           <span>{{ e.name }} × {{ e.count }}</span>

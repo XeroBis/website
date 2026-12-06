@@ -23,9 +23,15 @@ export function applyTheme(document: Document, theme: Theme): void {
   const root = document.documentElement;
   if (theme === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', theme);
-  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-scheme]')) {
+  for (const meta of document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"][data-scheme]',
+  )) {
     const scheme = meta.dataset['scheme'];
     meta.media =
-      theme === 'system' ? `(prefers-color-scheme: ${scheme})` : scheme === theme ? 'all' : 'not all';
+      theme === 'system'
+        ? `(prefers-color-scheme: ${scheme})`
+        : scheme === theme
+          ? 'all'
+          : 'not all';
   }
 }

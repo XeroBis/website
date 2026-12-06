@@ -88,7 +88,9 @@ describe('ProjectForm', () => {
     await settle();
     await fixture.whenStable();
     expect(el.querySelector('h1')?.textContent).toBe('Modifier le projet');
-    expect((el.querySelector('[formControlName="tags"]') as HTMLInputElement).value).toBe('Angular, FastAPI');
+    expect((el.querySelector('[formControlName="tags"]') as HTMLInputElement).value).toBe(
+      'Angular, FastAPI',
+    );
 
     type('[formControlName="repo_url"]', '  ');
     await fixture.whenStable();
@@ -110,7 +112,9 @@ describe('ProjectForm', () => {
 
   it('shows an error for an unknown project', async () => {
     await render('404');
-    http.expectOne('/api/portfolio/projects/404').flush(null, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne('/api/portfolio/projects/404')
+      .flush(null, { status: 404, statusText: 'Not Found' });
     await settle();
     await fixture.whenStable();
     expect(el.querySelector('.error')?.textContent).toBe('Projet introuvable.');

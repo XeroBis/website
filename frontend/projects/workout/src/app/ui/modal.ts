@@ -20,7 +20,12 @@ import { Icon } from '@shared';
       >
         <header class="modal-head">
           <h2>{{ heading() }}</h2>
-          <button type="button" class="icon-btn" [attr.aria-label]="'common.close' | translate" (click)="closed.emit()">
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'common.close' | translate"
+            (click)="closed.emit()"
+          >
             <ab-icon name="x" />
           </button>
         </header>

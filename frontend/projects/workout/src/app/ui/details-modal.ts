@@ -60,7 +60,9 @@ export class DetailsModal {
 
   protected readonly exercises = computed(() => flatExercises(this.entries()));
   protected readonly selected = linkedSignal(() => new Set(this.exercises().map((e) => e.id)));
-  private readonly chosen = computed(() => this.exercises().filter((e) => this.selected().has(e.id)));
+  private readonly chosen = computed(() =>
+    this.exercises().filter((e) => this.selected().has(e.id)),
+  );
   protected readonly muscles = computed(() => aggregateMuscles(this.chosen()));
   protected readonly equipments = computed(() => aggregateEquipments(this.chosen()));
 

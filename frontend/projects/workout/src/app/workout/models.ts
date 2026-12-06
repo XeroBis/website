@@ -20,6 +20,13 @@ export interface Exercise {
   equipments: Equipment[];
 }
 
+/** How many workouts (live sessions included), templates and saved circuits use an exercise. */
+export interface ExerciseUsage {
+  workouts: number;
+  templates: number;
+  circuits: number;
+}
+
 export interface ExerciseInput {
   name: string;
   type: ExerciseType;

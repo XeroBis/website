@@ -161,7 +161,6 @@
       </div>
     </div>
 
-
     <app-set-card-grid
       [cards]="filteredCards()"
       [adapter]="gridAdapter"
@@ -224,29 +223,29 @@
           "
         />
       } @else {
-      <div class="checklist-stepper" [class.owned]="variantTileCountsAsOwned(card, variant)">
-        @if (variantTileOwnedQuantity(card, variant) > 0) {
+        <div class="checklist-stepper" [class.owned]="variantTileCountsAsOwned(card, variant)">
+          @if (variantTileOwnedQuantity(card, variant) > 0) {
+            <button
+              type="button"
+              class="qty-controls-btn"
+              [disabled]="isPending(card)"
+              (click)="stepVariantQuantity(card, variant, -1, $event)"
+              [attr.aria-label]="'sets.decreaseQuantity' | translate"
+            >
+              −
+            </button>
+          }
+          <span class="qty-controls-value">{{ variantTileOwnedQuantity(card, variant) }}</span>
           <button
             type="button"
             class="qty-controls-btn"
             [disabled]="isPending(card)"
-            (click)="stepVariantQuantity(card, variant, -1, $event)"
-            [attr.aria-label]="'sets.decreaseQuantity' | translate"
+            (click)="stepVariantQuantity(card, variant, 1, $event)"
+            [attr.aria-label]="'sets.increaseQuantity' | translate"
           >
-            −
+            +
           </button>
-        }
-        <span class="qty-controls-value">{{ variantTileOwnedQuantity(card, variant) }}</span>
-        <button
-          type="button"
-          class="qty-controls-btn"
-          [disabled]="isPending(card)"
-          (click)="stepVariantQuantity(card, variant, 1, $event)"
-          [attr.aria-label]="'sets.increaseQuantity' | translate"
-        >
-          +
-        </button>
-      </div>
+        </div>
       }
     </ng-template>
     <ng-template #gridControls let-card let-variant="variant">
@@ -336,9 +335,15 @@
     [class.expanded]="salePanelExpanded()"
     [attr.aria-label]="'sets.sale.toggle' | translate"
   >
-    <button type="button" class="sale-panel-header" (click)="salePanelExpanded.set(!salePanelExpanded())">
+    <button
+      type="button"
+      class="sale-panel-header"
+      (click)="salePanelExpanded.set(!salePanelExpanded())"
+    >
       <span>{{ 'sets.sale.toggle' | translate }}</span>
-      <span class="card-count">{{ 'sets.sale.trayCount' | translate: { count: saleTrayCopies() } }}</span>
+      <span class="card-count">{{
+        'sets.sale.trayCount' | translate: { count: saleTrayCopies() }
+      }}</span>
     </button>
 
     @if (saleTray().length === 0) {
@@ -358,7 +363,9 @@
                   [title]="variantLabels[line.variant]"
                 />
                 {{ cardNumberLabel(line.entry) }} ·
-                {{ 'sets.sale.sellable' | translate: { count: sellable(line.entry, line.variant) } }}
+                {{
+                  'sets.sale.sellable' | translate: { count: sellable(line.entry, line.variant) }
+                }}
               </div>
               <div class="stepper">
                 <button
@@ -396,7 +403,9 @@
     }
 
     <div class="sale-panel-footer">
-      <label class="sale-bar-label" for="sale-list-select">{{ 'sets.sale.target' | translate }}</label>
+      <label class="sale-bar-label" for="sale-list-select">{{
+        'sets.sale.target' | translate
+      }}</label>
       @if (newSaleListName() === null) {
         <select
           id="sale-list-select"
@@ -479,14 +488,20 @@
     <p>
       {{
         'sets.sale.extrasBody'
-          | translate: { count: extrasCopies(), prints: extrasConfirm()!.length, name: saleListName() }
+          | translate
+            : { count: extrasCopies(), prints: extrasConfirm()!.length, name: saleListName() }
       }}
     </p>
     <div class="modal-actions">
       <button type="button" class="btn btn-secondary" (click)="extrasConfirm.set(null)">
         {{ 'common.cancel' | translate }}
       </button>
-      <button type="button" class="btn btn-primary" [disabled]="saleBusy()" (click)="submitExtras()">
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="saleBusy()"
+        (click)="submitExtras()"
+      >
         {{ 'sets.sale.extrasConfirm' | translate: { count: extrasCopies() } }}
       </button>
     </div>

@@ -2,18 +2,34 @@
   <p class="muted">{{ 'common.loading' | translate }}</p>
 } @else if (session(); as s) {
   <div class="session-bar">
-    <span class="clock" data-testid="elapsed"><ab-icon name="timer" /> {{ formatClock(elapsed()) }}</span>
+    <span class="clock" data-testid="elapsed"
+      ><ab-icon name="timer" /> {{ formatClock(elapsed()) }}</span
+    >
     <span class="push"></span>
-    <ab-confirm-button label="session.discard" question="session.discardConfirm" tone="ghost" (confirmed)="discard()" />
-    <ab-confirm-button label="session.finish" question="session.finishConfirm" tone="primary" (confirmed)="finish()" />
+    <ab-confirm-button
+      label="session.discard"
+      question="session.discardConfirm"
+      tone="ghost"
+      (confirmed)="discard()"
+    />
+    <ab-confirm-button
+      label="session.finish"
+      question="session.finishConfirm"
+      tone="primary"
+      (confirmed)="finish()"
+    />
   </div>
 
   @if (rest() > 0) {
     <div class="rest" data-testid="rest">
       <span>{{ 'session.rest' | translate }}</span>
       <strong class="mono">{{ rest() }}s</strong>
-      <span class="rest-track"><span class="rest-fill" [style.width.%]="(rest() / restTotal) * 100"></span></span>
-      <button type="button" class="btn ghost sm" (click)="skipRest()">{{ 'session.skip' | translate }}</button>
+      <span class="rest-track"
+        ><span class="rest-fill" [style.width.%]="(rest() / restTotal) * 100"></span
+      ></span>
+      <button type="button" class="btn ghost sm" (click)="skipRest()">
+        {{ 'session.skip' | translate }}
+      </button>
     </div>
   }
   @if (error(); as e) {
@@ -37,9 +53,15 @@
             <h2>{{ entry.name }}</h2>
           }
           <span class="round mono" data-testid="round">
-            {{ 'session.round' | translate: { n: roundsDone(entry) + 1 } }}{{ entry.rounds ? ' / ' + entry.rounds : '' }}
+            {{ 'session.round' | translate: { n: roundsDone(entry) + 1 }
+            }}{{ entry.rounds ? ' / ' + entry.rounds : '' }}
           </span>
-          <button type="button" class="icon-btn push" [attr.aria-label]="'editor.removeCircuit' | translate" (click)="removeCircuit(entry)">
+          <button
+            type="button"
+            class="icon-btn push"
+            [attr.aria-label]="'editor.removeCircuit' | translate"
+            (click)="removeCircuit(entry)"
+          >
             <ab-icon name="trash" />
           </button>
         </div>
@@ -50,28 +72,44 @@
               @for (field of fields(m); track field) {
                 <label
                   >{{ 'field.' + field | translate }}
-                  <input type="number" inputmode="decimal" [value]="roundValue(m, field)" (change)="editRound(m, field, $any($event.target).value)" />
+                  <input
+                    type="number"
+                    inputmode="decimal"
+                    [value]="roundValue(m, field)"
+                    (change)="editRound(m, field, $any($event.target).value)"
+                  />
                 </label>
               }
             </div>
             <button type="button" class="btn ghost sm" (click)="toggleFields(m.id)">
               {{ (expanded().has(m.id) ? 'editor.fewerFields' : 'editor.moreFields') | translate }}
             </button>
-            <button type="button" class="btn primary big" [disabled]="busy()" (click)="logRound(entry, m)">
+            <button
+              type="button"
+              class="btn primary big"
+              [disabled]="busy()"
+              (click)="logRound(entry, m)"
+            >
               {{ 'session.roundDone' | translate }}
             </button>
             @if (m.sets.length) {
               <p class="muted">
                 {{ 'session.roundsLogged' | translate }}:
                 @for (set of m.sets; track set.id; let last = $last) {
-                  {{ set.reps ?? (set.duration_s ? set.duration_s + 's' : '—') }}{{ last ? '' : ', ' }}
+                  {{ set.reps ?? (set.duration_s ? set.duration_s + 's' : '—')
+                  }}{{ last ? '' : ', ' }}
                 }
               </p>
             }
           </div>
           <div class="pips">
             @for (ex of entry.exercises; track ex.id; let i = $index) {
-              <button type="button" class="pip" [class.active]="ex.id === m.id" (click)="jump(entry, i)">
+              <button
+                type="button"
+                class="pip"
+                [class.active]="ex.id === m.id"
+                (click)="jump(entry, i)"
+              >
                 {{ ex.exercise.name }} <span class="mono">{{ ex.sets.length }}</span>
               </button>
             }
@@ -83,11 +121,20 @@
       } @else {
         <div class="row-head">
           <h2>{{ entry.exercise.name }}</h2>
-          <span class="badge" [attr.data-type]="entry.exercise.type">{{ 'type.' + entry.exercise.type | translate }}</span>
+          <span class="badge" [attr.data-type]="entry.exercise.type">{{
+            'type.' + entry.exercise.type | translate
+          }}</span>
           <button type="button" class="btn ghost sm push" (click)="toggleFields(entry.id)">
-            {{ (expanded().has(entry.id) ? 'editor.fewerFields' : 'editor.moreFields') | translate }}
+            {{
+              (expanded().has(entry.id) ? 'editor.fewerFields' : 'editor.moreFields') | translate
+            }}
           </button>
-          <button type="button" class="icon-btn" [attr.aria-label]="'session.removeExercise' | translate" (click)="removeExercise(entry, null)">
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'session.removeExercise' | translate"
+            (click)="removeExercise(entry, null)"
+          >
             <ab-icon name="trash" />
           </button>
         </div>
@@ -132,7 +179,12 @@
                   </button>
                 </td>
                 <td>
-                  <button type="button" class="icon-btn" [attr.aria-label]="'editor.removeSet' | translate" (click)="removeSet(entry, set)">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    [attr.aria-label]="'editor.removeSet' | translate"
+                    (click)="removeSet(entry, set)"
+                  >
                     <ab-icon name="x" />
                   </button>
                 </td>
@@ -149,7 +201,13 @@
 
   <div class="mini-list">
     @for (e of otherEntries(); track e.id) {
-      <button type="button" class="mini" [class.done]="entryDone(e)" data-testid="mini" (click)="focus(e)">
+      <button
+        type="button"
+        class="mini"
+        [class.done]="entryDone(e)"
+        data-testid="mini"
+        (click)="focus(e)"
+      >
         @if (entryDone(e)) {
           <ab-icon name="check" />
         }
@@ -169,7 +227,12 @@
     <section class="card stack">
       <div class="row-head">
         <h3>{{ 'session.pickExercise' | translate }}</h3>
-        <button type="button" class="icon-btn push" [attr.aria-label]="'common.close' | translate" (click)="picker.set(null)">
+        <button
+          type="button"
+          class="icon-btn push"
+          [attr.aria-label]="'common.close' | translate"
+          (click)="picker.set(null)"
+        >
           <ab-icon name="x" />
         </button>
       </div>
@@ -179,7 +242,12 @@
     <section class="card stack">
       <div class="row-head">
         <h3>{{ 'editor.addCircuit' | translate }}</h3>
-        <button type="button" class="icon-btn push" [attr.aria-label]="'common.close' | translate" (click)="circuitForm.set(false)">
+        <button
+          type="button"
+          class="icon-btn push"
+          [attr.aria-label]="'common.close' | translate"
+          (click)="circuitForm.set(false)"
+        >
           <ab-icon name="x" />
         </button>
       </div>
@@ -208,7 +276,9 @@
           <input type="number" min="1" [(ngModel)]="newCircuit.rounds" />
         </label>
       </div>
-      <button type="button" class="btn primary" (click)="createCircuit()">{{ 'editor.addCircuit' | translate }}</button>
+      <button type="button" class="btn primary" (click)="createCircuit()">
+        {{ 'editor.addCircuit' | translate }}
+      </button>
     </section>
   } @else {
     <div class="editor-actions">
@@ -234,7 +304,9 @@
             (click)="startTemplate.set(t.id)"
           >
             <strong>{{ t.name }}</strong>
-            <span class="muted">{{ 'templates.entries' | translate: { n: t.exercises.length } }}</span>
+            <span class="muted">{{
+              'templates.entries' | translate: { n: t.exercises.length }
+            }}</span>
           </button>
         }
       </div>

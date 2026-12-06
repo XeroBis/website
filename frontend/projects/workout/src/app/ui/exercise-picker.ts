@@ -26,7 +26,10 @@ import { Exercise } from '../workout/models';
         <ul class="picker-list" role="listbox">
           @for (ex of matches(); track ex.id) {
             <li role="option" [attr.aria-selected]="ex.id === value()?.id" (mousedown)="pick(ex)">
-              {{ ex.name }} <span class="badge" [attr.data-type]="ex.type">{{ 'type.' + ex.type | translate }}</span>
+              {{ ex.name }}
+              <span class="badge" [attr.data-type]="ex.type">{{
+                'type.' + ex.type | translate
+              }}</span>
             </li>
           }
         </ul>

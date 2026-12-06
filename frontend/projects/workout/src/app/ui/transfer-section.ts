@@ -27,10 +27,20 @@ import { ConfirmButton } from './confirm-button';
         <label class="btn ghost" [class.disabled]="busy()">
           <ab-icon name="upload" />
           {{ (busy() ? 'transfer.importing' : 'transfer.import') | translate }}
-          <input type="file" accept=".json,application/json" hidden [disabled]="busy()" (change)="importFile($event)" />
+          <input
+            type="file"
+            accept=".json,application/json"
+            hidden
+            [disabled]="busy()"
+            (change)="importFile($event)"
+          />
         </label>
         @if (canDeleteAll()) {
-          <ab-confirm-button label="transfer.deleteAll" [disabled]="disabled()" (confirmed)="deleteAll.emit()" />
+          <ab-confirm-button
+            label="transfer.deleteAll"
+            [disabled]="disabled()"
+            (confirmed)="deleteAll.emit()"
+          />
         }
       </div>
       @if (result(); as r) {

@@ -8,7 +8,12 @@ import { CSRF_COOKIE, CSRF_HEADER, readCookie } from './cookies';
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 // A 401 from these means "wrong credentials" or "session gone", not
 // "access token expired": refreshing wouldn't help.
-const NO_REFRESH = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh', '/api/auth/logout'];
+const NO_REFRESH = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+];
 
 function withCsrf(req: HttpRequest<unknown>): HttpRequest<unknown> {
   const token = readCookie(CSRF_COOKIE);

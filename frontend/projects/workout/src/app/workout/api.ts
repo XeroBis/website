@@ -10,6 +10,7 @@ import {
   Exercise,
   ExerciseEntry,
   ExerciseInput,
+  ExerciseUsage,
   ImportResult,
   SavedCircuit,
   SavedCircuitInput,
@@ -82,11 +83,16 @@ export class WorkoutApi {
   exercises = () => this.get<Exercise[]>('/exercises');
   exercise = (id: number) => this.get<Exercise>(`/exercises/${id}`);
   createExercise = (body: ExerciseInput) => this.post<Exercise>('/exercises', body);
-  updateExercise = (id: number, body: ExerciseInput) => this.put<Exercise>(`/exercises/${id}`, body);
+  updateExercise = (id: number, body: ExerciseInput) =>
+    this.put<Exercise>(`/exercises/${id}`, body);
   deleteExercise = (id: number) => this.delete(`/exercises/${id}`);
+  exerciseUsage = (id: number) => this.get<ExerciseUsage>(`/exercises/${id}/usage`);
+  mergeExercise = (id: number, intoId: number) =>
+    this.post<Exercise>(`/exercises/${id}/merge`, { into_id: intoId });
   equipments = () => this.get<Equipment[]>('/equipments');
   createEquipment = (name: string) => this.post<Equipment>('/equipments', { name });
-  updateEquipment = (id: number, name: string) => this.put<Equipment>(`/equipments/${id}`, { name });
+  updateEquipment = (id: number, name: string) =>
+    this.put<Equipment>(`/equipments/${id}`, { name });
   deleteEquipment = (id: number) => this.delete(`/equipments/${id}`);
 
   // ── workouts ──
@@ -105,14 +111,18 @@ export class WorkoutApi {
       headers: csrf ? { [CSRF_HEADER]: csrf } : {},
     }).catch(() => undefined);
   };
-  stats = (query: { user_id?: number | null; date_from?: string | null; date_to?: string | null }) =>
-    this.get<Stats>('/stats', query);
+  stats = (query: {
+    user_id?: number | null;
+    date_from?: string | null;
+    date_to?: string | null;
+  }) => this.get<Stats>('/stats', query);
 
   // ── templates and saved circuits ──
   templates = (userId?: number | null) => this.get<Template[]>('/templates', { user_id: userId });
   template = (id: number) => this.get<Template>(`/templates/${id}`);
   createTemplate = (body: TemplateInput) => this.post<Template>('/templates', body);
-  updateTemplate = (id: number, body: TemplateInput) => this.put<Template>(`/templates/${id}`, body);
+  updateTemplate = (id: number, body: TemplateInput) =>
+    this.put<Template>(`/templates/${id}`, body);
   deleteTemplate = (id: number) => this.delete(`/templates/${id}`);
   copyTemplate = (id: number, userId: number) =>
     this.post<Template>(`/templates/${id}/copy`, {}, { user_id: userId });
@@ -130,7 +140,10 @@ export class WorkoutApi {
   finishSession = (checkedSetIds: number[], date: string) =>
     this.post<Workout>('/session/finish', { checked_set_ids: checkedSetIds, date });
   addSessionExercise = (exerciseId: number, circuitId: number | null = null) =>
-    this.post<ExerciseEntry>('/session/exercises', { exercise_id: exerciseId, circuit_id: circuitId });
+    this.post<ExerciseEntry>('/session/exercises', {
+      exercise_id: exerciseId,
+      circuit_id: circuitId,
+    });
   removeSessionExercise = (rowId: number) => this.delete(`/session/exercises/${rowId}`);
   addSessionCircuit = (body: {
     name: string | null;
@@ -141,7 +154,8 @@ export class WorkoutApi {
   removeSessionCircuit = (id: number) => this.delete(`/session/circuits/${id}`);
   addSet = (rowId: number, set: SetValues) =>
     this.post<WorkoutSet>(`/session/exercises/${rowId}/sets`, set);
-  updateSet = (setId: number, set: SetValues) => this.put<WorkoutSet>(`/session/sets/${setId}`, set);
+  updateSet = (setId: number, set: SetValues) =>
+    this.put<WorkoutSet>(`/session/sets/${setId}`, set);
   removeSet = (setId: number) => this.delete(`/session/sets/${setId}`);
 
   // ── import / export ──

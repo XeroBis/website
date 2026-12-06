@@ -13,14 +13,29 @@ describe('App', () => {
   it('shows the header with the workout links', async () => {
     localStorage.setItem('language', 'en');
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideI18n({ en, fr })],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideI18n({ en, fr }),
+      ],
     });
     const fixture = TestBed.createComponent(App);
-    TestBed.inject(HttpTestingController).expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/me')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
-    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('ab-header .links a')];
+    const links = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ab-header .links a'),
+    ];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '/dashboard', '/workouts', '/templates', '/circuits', '/exercises', '/equipments', '/data',
+      '/dashboard',
+      '/workouts',
+      '/templates',
+      '/circuits',
+      '/exercises',
+      '/equipments',
+      '/data',
     ]);
   });
 });

@@ -57,7 +57,11 @@ export class LanguageService {
   private readonly stored = signal(readStored());
 
   readonly current = computed(() =>
-    resolveLanguage(this.auth.user()?.language, this.stored(), this.document.defaultView?.navigator.language),
+    resolveLanguage(
+      this.auth.user()?.language,
+      this.stored(),
+      this.document.defaultView?.navigator.language,
+    ),
   );
 
   constructor() {

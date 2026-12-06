@@ -12,7 +12,12 @@ from core.models import User
 from domains.workout import models as m
 from domains.workout import schemas as s
 from domains.workout.access import not_found, workout_user
-from domains.workout.catalog import apply_exercise, exercise_in_use
+from domains.workout.catalog import (
+    apply_exercise,
+    exercise_in_use,
+    exercise_usage,
+    merge_exercise,
+)
 from domains.workout.muscles import MUSCLES
 
 router = APIRouter(tags=["workout"])
@@ -96,6 +101,33 @@ def delete_exercise(
     db.delete(exercise)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/exercises/{exercise_id}/usage", response_model=s.ExerciseUsage)
+def get_exercise_usage(
+    exercise_id: int, _: User = Depends(require_admin), db: Session = Depends(get_db)
+):
+    return exercise_usage(db, _exercise_or_404(db, exercise_id).id)
+
+
+@router.post("/exercises/{exercise_id}/merge", response_model=s.ExerciseOut)
+def merge_exercise_into(
+    exercise_id: int,
+    body: s.ExerciseMergeIn,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Move every entry using this exercise onto `into_id`, then delete it."""
+    if body.into_id == exercise_id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "An exercise can't be merged into itself",
+        )
+    source = _exercise_or_404(db, exercise_id)
+    target = _exercise_or_404(db, body.into_id)
+    merge_exercise(db, source.id, target.id)
+    db.commit()
+    return target
 
 
 # ── equipments ───────────────────────────────────────────────────────────────

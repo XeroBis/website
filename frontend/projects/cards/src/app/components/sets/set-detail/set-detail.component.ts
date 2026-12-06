@@ -174,9 +174,9 @@ export class SetDetailComponent implements OnInit, OnDestroy {
   saleBusy = signal(false);
   saleExitConfirmOpen = signal(false);
   /** The "sell the extras" confirmation, with what it would add. */
-  extrasConfirm = signal<{ catalog_id: number; variant_type: VariantType; quantity: number }[] | null>(
-    null,
-  );
+  extrasConfirm = signal<
+    { catalog_id: number; variant_type: VariantType; quantity: number }[] | null
+  >(null);
   /** Phones: the panel is a bottom bar, opened by its header. */
   salePanelExpanded = signal(false);
   shareDurationOptions = signal(SHARE_DURATION_OPTIONS);
@@ -218,7 +218,12 @@ export class SetDetailComponent implements OnInit, OnDestroy {
       this.cards.set(cards);
       const defaults = defaultSetRarities(cards[0]?.series);
       this.selectedRarities.set(new Set(defaults));
-      if (lacksDefaultRarities(cards.map((card) => card.rarity), defaults)) {
+      if (
+        lacksDefaultRarities(
+          cards.map((card) => card.rarity),
+          defaults,
+        )
+      ) {
         this.selectedRarities.set(new Set());
         this.selectedVariants.set([]);
         this.variantDisplayMode.set(printSelectionMode([]));
@@ -256,7 +261,9 @@ export class SetDetailComponent implements OnInit, OnDestroy {
     if (!card) {
       return 0;
     }
-    const allocated = !this.countDeckCards.enabled() ? this.allocatedVariantQuantity(card, 'standard') : 0;
+    const allocated = !this.countDeckCards.enabled()
+      ? this.allocatedVariantQuantity(card, 'standard')
+      : 0;
     return Math.max(0, this.variantQuantity(card, 'standard') - allocated);
   }
   toggleCountDeckCards(): void {
@@ -525,7 +532,9 @@ export class SetDetailComponent implements OnInit, OnDestroy {
           Math.max(
             0,
             v.quantity -
-              (!this.countDeckCards.enabled() ? this.allocatedVariantQuantity(card, v.variant_type) : 0),
+              (!this.countDeckCards.enabled()
+                ? this.allocatedVariantQuantity(card, v.variant_type)
+                : 0),
           ),
         0,
       );
@@ -723,7 +732,8 @@ export class SetDetailComponent implements OnInit, OnDestroy {
    * the tray; the checklist's names and the group headers still open the
    * details. Otherwise every click opens them. */
   private onCardClick(entry: CardCatalogEntry, variant?: CardCatalogVariant): void {
-    const onScan = this.view() !== 'checklist' && (!!variant || this.variantDisplayMode() === 'standard');
+    const onScan =
+      this.view() !== 'checklist' && (!!variant || this.variantDisplayMode() === 'standard');
     if (!this.saleMode() || !onScan) {
       this.openDetail(entry, variant);
       return;
@@ -774,8 +784,7 @@ export class SetDetailComponent implements OnInit, OnDestroy {
         }
         this.onSale.set(byCard);
       },
-      error: () =>
-        this.toastService.show(this.translate.instant('sets.sale.loadFailed'), 'error'),
+      error: () => this.toastService.show(this.translate.instant('sets.sale.loadFailed'), 'error'),
     });
   }
   selectSaleList(value: string): void {
@@ -844,11 +853,15 @@ export class SetDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.saleTray.update((tray) => {
-      const others = tray.filter((line) => !(line.entry.id === entry.id && line.variant === variant));
+      const others = tray.filter(
+        (line) => !(line.entry.id === entry.id && line.variant === variant),
+      );
       if (next === 0) {
         return others;
       }
-      const index = tray.findIndex((line) => line.entry.id === entry.id && line.variant === variant);
+      const index = tray.findIndex(
+        (line) => line.entry.id === entry.id && line.variant === variant,
+      );
       const line = { entry, variant, quantity: next };
       if (index < 0) {
         return [...tray, line];

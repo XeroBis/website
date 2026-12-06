@@ -109,7 +109,11 @@ export function setsVolume(sets: SetValues[]): number {
 }
 
 /** A workout card's header: exercises (circuit members included), sets and volume. */
-export function entryTotals(entries: Entry[]): { exercises: number; sets: number; volume: string | null } {
+export function entryTotals(entries: Entry[]): {
+  exercises: number;
+  sets: number;
+  volume: string | null;
+} {
   const exercises = flatExercises(entries);
   const volume = exercises.reduce((sum, ex) => sum + setsVolume(ex.sets), 0);
   return {

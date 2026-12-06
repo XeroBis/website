@@ -258,7 +258,13 @@
     "muscles": "Muscles",
     "equipments": "Equipment",
     "notFound": "Exercise not found.",
-    "errName": "Give the exercise a name."
+    "errName": "Give the exercise a name.",
+    "merge": "Merge into…",
+    "mergeTitle": "Merge “{{name}}” into…",
+    "mergeTarget": "Exercise to keep",
+    "mergeMoves": "{{workouts}} workout(s), {{templates}} template(s) and {{circuits}} saved circuit(s) will use “{{target}}”, with their sets unchanged. “{{name}}” will then be deleted.",
+    "mergeConfirm": "Merge",
+    "merging": "Merging…"
   },
   "equipments": {
     "search": "Search",

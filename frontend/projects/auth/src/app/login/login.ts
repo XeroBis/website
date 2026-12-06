@@ -17,11 +17,21 @@ import { redirectTarget } from '../redirect';
       <form [formGroup]="form" (ngSubmit)="submit()">
         <label>
           {{ 'LOGIN.EMAIL' | translate }}
-          <input type="email" formControlName="email" autocomplete="username" placeholder="you@example.com" />
+          <input
+            type="email"
+            formControlName="email"
+            autocomplete="username"
+            placeholder="you@example.com"
+          />
         </label>
         <label>
           {{ 'LOGIN.PASSWORD' | translate }}
-          <input type="password" formControlName="password" autocomplete="current-password" placeholder="••••••••" />
+          <input
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+          />
         </label>
         <button type="submit" [disabled]="form.invalid || submitting()">
           {{ 'LOGIN.SUBMIT' | translate }}
@@ -31,7 +41,9 @@ import { redirectTarget } from '../redirect';
         }
       </form>
       <p class="alt-action">
-        <a routerLink="/signup" queryParamsHandling="preserve">{{ 'LOGIN.SIGNUP_LINK' | translate }}</a>
+        <a routerLink="/signup" queryParamsHandling="preserve">{{
+          'LOGIN.SIGNUP_LINK' | translate
+        }}</a>
       </p>
     </main>
   `,

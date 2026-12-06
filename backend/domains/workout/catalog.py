@@ -1,6 +1,6 @@
 """Catalog writes shared by the exercise routes and the admin import."""
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from domains.workout import models as m
@@ -46,3 +46,35 @@ def exercise_in_use(exercise_id_column):
             for model in (m.WorkoutExercise, m.TemplateExercise, m.SavedCircuitExercise)
         )
     )
+
+
+# Each table pointing at an exercise, with the column of its container.
+_USES = (
+    (m.WorkoutExercise, m.WorkoutExercise.workout_id),
+    (m.TemplateExercise, m.TemplateExercise.template_id),
+    (m.SavedCircuitExercise, m.SavedCircuitExercise.circuit_id),
+)
+
+
+def exercise_usage(db: Session, exercise_id: int) -> s.ExerciseUsage:
+    workouts, templates, circuits = (
+        db.scalar(
+            select(func.count(func.distinct(container))).where(
+                model.exercise_id == exercise_id
+            )
+        )
+        for model, container in _USES
+    )
+    return s.ExerciseUsage(workouts=workouts, templates=templates, circuits=circuits)
+
+
+def merge_exercise(db: Session, source_id: int, target_id: int) -> None:
+    """Point every entry using `source_id` at `target_id` (sets untouched),
+    then delete `source_id`. The caller commits, so it's all or nothing."""
+    for model, _ in _USES:
+        db.execute(
+            update(model)
+            .where(model.exercise_id == source_id)
+            .values(exercise_id=target_id)
+        )
+    db.execute(delete(m.Exercise).where(m.Exercise.id == source_id))

@@ -96,6 +96,19 @@ class ExerciseOut(ORM):
     equipments: list[EquipmentOut]
 
 
+class ExerciseUsage(BaseModel):
+    """How many workouts (live sessions included), templates and saved
+    circuits use an exercise, across every user."""
+
+    workouts: int
+    templates: int
+    circuits: int
+
+
+class ExerciseMergeIn(BaseModel):
+    into_id: int
+
+
 # ── sets and entries ─────────────────────────────────────────────────────────
 
 

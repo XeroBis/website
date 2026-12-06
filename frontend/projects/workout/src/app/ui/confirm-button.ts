@@ -17,7 +17,13 @@ import { TranslatePipe } from '@ngx-translate/core';
         </button>
       </span>
     } @else {
-      <button type="button" class="btn sm" [class]="tone()" [disabled]="disabled()" (click)="asking.set(true)">
+      <button
+        type="button"
+        class="btn sm"
+        [class]="tone()"
+        [disabled]="disabled()"
+        (click)="asking.set(true)"
+      >
         {{ label() | translate }}
       </button>
     }

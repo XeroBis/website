@@ -9,7 +9,14 @@ describe('matchesTemplate', () => {
     name: 'Push day',
     exercises: [
       exercise('Bench press'),
-      { id: 2, type: 'circuit', name: 'Finisher', duration_minutes: null, rounds: 3, exercises: [exercise('Dips')] },
+      {
+        id: 2,
+        type: 'circuit',
+        name: 'Finisher',
+        duration_minutes: null,
+        rounds: 3,
+        exercises: [exercise('Dips')],
+      },
     ] as Entry[],
   };
 
@@ -26,7 +33,11 @@ describe('workout summary', () => {
   const ex = (id: number, name: string, sets: object[]) =>
     ({ id, type: 'exercise', exercise_id: id, exercise: { name }, sets }) as unknown as Entry;
   const entries = [
-    ex(1, 'Bench press', [{ reps: 10, weight_kg: 40 }, { reps: 8, weight_kg: 0 }, { reps: null, weight_kg: 50 }]),
+    ex(1, 'Bench press', [
+      { reps: 10, weight_kg: 40 },
+      { reps: 8, weight_kg: 0 },
+      { reps: null, weight_kg: 50 },
+    ]),
     {
       id: 9,
       type: 'circuit',
@@ -56,7 +67,11 @@ describe('summarizeSets', () => {
 
   it('merges identical sets', () => {
     const sets = Array.from({ length: 8 }, () => ({ reps: 12, weight_kg: 40, duration_s: null }));
-    expect(summarizeSets(sets, labels)).toEqual({ count: 8, same: true, parts: ['12 reps @ 40 kg'] });
+    expect(summarizeSets(sets, labels)).toEqual({
+      count: 8,
+      same: true,
+      parts: ['12 reps @ 40 kg'],
+    });
     expect(summarizeSets([], labels)).toEqual({ count: 0, same: true, parts: [] });
   });
 
@@ -81,6 +96,12 @@ describe('summarizeSets', () => {
 
 describe('setsVolume', () => {
   it('sums reps × weight over weighted sets only', () => {
-    expect(setsVolume([{ reps: 10, weight_kg: 40 }, { reps: 8, weight_kg: 0 }, { reps: null, weight_kg: 50 }])).toBe(400);
+    expect(
+      setsVolume([
+        { reps: 10, weight_kg: 40 },
+        { reps: 8, weight_kg: 0 },
+        { reps: null, weight_kg: 50 },
+      ]),
+    ).toBe(400);
   });
 });

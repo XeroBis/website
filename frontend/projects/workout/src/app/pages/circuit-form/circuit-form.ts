@@ -5,7 +5,15 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { EntriesEditor } from '../../ui/entries-editor';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { ExerciseRow, Row, RowError, blankExercise, isRowError, rowsFromSavedCircuit, toMembers } from '../../workout/rows';
+import {
+  ExerciseRow,
+  Row,
+  RowError,
+  blankExercise,
+  isRowError,
+  rowsFromSavedCircuit,
+  toMembers,
+} from '../../workout/rows';
 
 /** `/circuits/new` and `/circuits/:id`: name, duration, rounds, exercises. */
 @Component({

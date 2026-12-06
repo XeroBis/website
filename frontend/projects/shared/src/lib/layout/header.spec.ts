@@ -144,7 +144,9 @@ describe('Header', () => {
     await fixture.whenStable();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('header')?.classList).toContain('open');
-    el.querySelector<HTMLAnchorElement>('nav.links a')!.addEventListener('click', (e) => e.preventDefault());
+    el.querySelector<HTMLAnchorElement>('nav.links a')!.addEventListener('click', (e) =>
+      e.preventDefault(),
+    );
     el.querySelector<HTMLAnchorElement>('nav.links a')!.click();
     await fixture.whenStable();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');

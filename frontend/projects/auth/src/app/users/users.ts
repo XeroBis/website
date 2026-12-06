@@ -30,7 +30,9 @@ import { UsersService } from './users.service';
               <div class="user-identity">
                 <span class="pseudo">{{ user.pseudo }}</span>
                 <span class="email">{{ user.email }}</span>
-                <span class="since">{{ 'USERS.SINCE' | translate: { date: user.created_at.slice(0, 10) } }}</span>
+                <span class="since">{{
+                  'USERS.SINCE' | translate: { date: user.created_at.slice(0, 10) }
+                }}</span>
               </div>
               @if (user.is_admin) {
                 <p class="all-apps">{{ 'USERS.ALL_APPS' | translate }}</p>
@@ -57,7 +59,9 @@ import { UsersService } from './users.service';
         </ul>
       }
 
-      <p class="alt-action"><a routerLink="/">{{ 'USERS.BACK' | translate }}</a></p>
+      <p class="alt-action">
+        <a routerLink="/">{{ 'USERS.BACK' | translate }}</a>
+      </p>
     </main>
   `,
 })

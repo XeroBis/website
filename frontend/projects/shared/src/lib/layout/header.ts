@@ -265,7 +265,9 @@ export class Header {
   protected readonly busy = signal(false);
   protected readonly themeBusy = signal(false);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.current()]);
-  protected readonly themeName = computed(() => `SHARED.THEME_${this.theme.current().toUpperCase()}`);
+  protected readonly themeName = computed(
+    () => `SHARED.THEME_${this.theme.current().toUpperCase()}`,
+  );
   /** The phone menu. */
   protected readonly open = signal(false);
 
