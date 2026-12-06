@@ -17,7 +17,12 @@ import { AdminFileKind, WorkoutApi, errorMessage } from '../../workout/api';
       <h2>{{ 'admin.users' | translate }}</h2>
       <div class="checks">
         <label class="check-label">
-          <input type="checkbox" data-testid="all-users" [checked]="allChecked()" (change)="toggleAll()" />
+          <input
+            type="checkbox"
+            data-testid="all-users"
+            [checked]="allChecked()"
+            (change)="toggleAll()"
+          />
           {{ 'admin.allUsers' | translate }}
         </label>
         @for (u of users.value(); track u.id) {

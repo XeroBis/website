@@ -77,7 +77,11 @@ export class SessionPage {
   /** null: closed; 0: a top-level exercise; else the circuit to add into. */
   protected readonly picker = signal<number | null>(null);
   protected readonly circuitForm = signal(false);
-  protected newCircuit = { name: '', duration_minutes: null as number | null, rounds: null as number | null };
+  protected newCircuit = {
+    name: '',
+    duration_minutes: null as number | null,
+    rounds: null as number | null,
+  };
 
   protected readonly formatClock = formatClock;
 
@@ -118,7 +122,8 @@ export class SessionPage {
 
   private tick(): void {
     const started = this.session()?.started_at;
-    if (started) this.elapsed.set(Math.max(0, Math.floor((Date.now() - Date.parse(started)) / 1000)));
+    if (started)
+      this.elapsed.set(Math.max(0, Math.floor((Date.now() - Date.parse(started)) / 1000)));
     if (this.rest() > 0) this.rest.update((r) => r - 1);
   }
 
@@ -226,7 +231,12 @@ export class SessionPage {
   protected addSet(ex: ExerciseEntry): Promise<void> {
     return this.attempt(async () => {
       const last = ex.sets.at(-1);
-      ex.sets.push(await this.api.addSet(ex.id, last ? setValues(this.edits.get(last.id) ?? last) : { reps: 10 }));
+      ex.sets.push(
+        await this.api.addSet(
+          ex.id,
+          last ? setValues(this.edits.get(last.id) ?? last) : { reps: 10 },
+        ),
+      );
       this.touch();
     });
   }
@@ -306,7 +316,8 @@ export class SessionPage {
     return this.attempt(async () => {
       const row = await this.api.addSessionExercise(exercise.id, circuitId);
       const s = this.session()!;
-      if (circuitId) (s.exercises.find((e) => e.id === circuitId) as CircuitEntry).exercises.push(row);
+      if (circuitId)
+        (s.exercises.find((e) => e.id === circuitId) as CircuitEntry).exercises.push(row);
       else s.exercises.push(row);
       this.focusedId.set(circuitId ?? row.id);
       this.touch();

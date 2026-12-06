@@ -67,7 +67,12 @@ const notBlank = Validators.pattern(/\S/);
           <label>
             {{ 'FORM.REPO_URL' | translate }}
             <span class="hint">{{ 'FORM.REPO_URL_HINT' | translate }}</span>
-            <input type="url" formControlName="repo_url" maxlength="300" placeholder="https://github.com/…" />
+            <input
+              type="url"
+              formControlName="repo_url"
+              maxlength="300"
+              placeholder="https://github.com/…"
+            />
           </label>
           <label>
             {{ 'FORM.TAGS' | translate }}
@@ -98,7 +103,9 @@ const notBlank = Validators.pattern(/\S/);
             <p class="error" role="alert">{{ error() | translate }}</p>
           }
           <div class="row">
-            <button type="submit" [disabled]="form.invalid || saving()">{{ 'FORM.SAVE' | translate }}</button>
+            <button type="submit" [disabled]="form.invalid || saving()">
+              {{ 'FORM.SAVE' | translate }}
+            </button>
             <a routerLink="/">{{ 'FORM.CANCEL' | translate }}</a>
           </div>
         </form>
@@ -117,7 +124,10 @@ export class ProjectForm implements OnInit {
     name: ['', [Validators.required, Validators.maxLength(100), notBlank]],
     description_fr: ['', [Validators.required, Validators.maxLength(1000), notBlank]],
     description_en: ['', [Validators.required, Validators.maxLength(1000), notBlank]],
-    repo_url: ['', [Validators.maxLength(300), Validators.pattern(/^\s*(https:\/\/[^\s/]+\S*)?\s*$/)]],
+    repo_url: [
+      '',
+      [Validators.maxLength(300), Validators.pattern(/^\s*(https:\/\/[^\s/]+\S*)?\s*$/)],
+    ],
     tags: ['', tagsValidator],
     position: [0, [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)]],
     featured: [false],

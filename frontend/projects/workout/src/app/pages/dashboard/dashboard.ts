@@ -8,7 +8,14 @@ import { LanguageService } from '@shared';
 import { ViewingSelect } from '../../ui/viewing-select';
 import { MuscleMap } from '../../ui/muscle-map';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { PRESETS, Preset, calendar, muscleShades, niceMax, presetRange } from '../../workout/dashboard';
+import {
+  PRESETS,
+  Preset,
+  calendar,
+  muscleShades,
+  niceMax,
+  presetRange,
+} from '../../workout/dashboard';
 import { formatVolume, parseDate } from '../../workout/format';
 import { Viewing } from '../../workout/viewing';
 
@@ -36,12 +43,20 @@ export class Dashboard {
   protected readonly to = signal(presetRange('3m').to);
 
   protected readonly stats = resource({
-    params: () => ({ user_id: this.viewing.queryUserId(), date_from: this.from(), date_to: this.to() }),
+    params: () => ({
+      user_id: this.viewing.queryUserId(),
+      date_from: this.from(),
+      date_to: this.to(),
+    }),
     loader: ({ params }) => this.api.stats(params),
   });
-  protected readonly error = computed(() => (this.stats.error() ? errorMessage(this.stats.error()) : null));
+  protected readonly error = computed(() =>
+    this.stats.error() ? errorMessage(this.stats.error()) : null,
+  );
 
-  protected readonly months = computed(() => (this.stats.value() ? calendar(this.stats.value()!) : []));
+  protected readonly months = computed(() =>
+    this.stats.value() ? calendar(this.stats.value()!) : [],
+  );
   protected readonly weeks = computed(() => {
     const weeks = this.stats.value()?.weeks ?? [];
     const maxCount = niceMax(Math.max(4, ...weeks.map((w) => w.workouts)));
@@ -54,7 +69,10 @@ export class Dashboard {
         countPct: (w.workouts / maxCount) * 100,
         volumePct: (w.volume_kg / maxVolume) * 100,
         // A year label above the first week of each new year.
-        year: i > 0 && w.week_start.slice(0, 4) !== weeks[i - 1].week_start.slice(0, 4) ? w.week_start.slice(0, 4) : null,
+        year:
+          i > 0 && w.week_start.slice(0, 4) !== weeks[i - 1].week_start.slice(0, 4)
+            ? w.week_start.slice(0, 4)
+            : null,
       })),
     };
   });
@@ -73,10 +91,7 @@ export class Dashboard {
 
   // ── progression ──
   // The picked exercise, kept when the range changes if it still has points.
-  protected readonly progressionId = linkedSignal<
-    { exercise_id: number }[],
-    number | null
-  >({
+  protected readonly progressionId = linkedSignal<{ exercise_id: number }[], number | null>({
     source: () => this.stats.value()?.progression ?? [],
     computation: (list, previous) =>
       list.find((p) => p.exercise_id === previous?.value)?.exercise_id ??
@@ -84,7 +99,9 @@ export class Dashboard {
       null,
   });
   protected readonly chart = computed(() => {
-    const series = this.stats.value()?.progression.find((p) => p.exercise_id === this.progressionId());
+    const series = this.stats
+      .value()
+      ?.progression.find((p) => p.exercise_id === this.progressionId());
     const points = series?.points ?? [];
     const max = niceMax(Math.max(1, ...points.map((p) => p.est_1rm_kg)));
     const x = (i: number) => P.left + P.step / 2 + i * P.step;

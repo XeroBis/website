@@ -36,7 +36,13 @@ export interface CircuitRow {
 export type Row = ExerciseRow | CircuitRow;
 
 export function blankExercise(): ExerciseRow {
-  return { kind: 'exercise', key: nextKey++, exercise: null, sets: [{}], fields: defaultFields(null) };
+  return {
+    kind: 'exercise',
+    key: nextKey++,
+    exercise: null,
+    sets: [{}],
+    fields: defaultFields(null),
+  };
 }
 
 /** The type's default columns, plus any field a set already has. */
@@ -75,7 +81,13 @@ export function setValues(set: SetValues): SetValues {
 
 function exerciseRow(e: ExerciseEntry): ExerciseRow {
   const sets = e.sets.length ? e.sets.map(setValues) : [{}];
-  return { kind: 'exercise', key: nextKey++, exercise: e.exercise, sets, fields: initialFields(e.exercise.type, sets) };
+  return {
+    kind: 'exercise',
+    key: nextKey++,
+    exercise: e.exercise,
+    sets,
+    fields: initialFields(e.exercise.type, sets),
+  };
 }
 
 export function circuitRow(c: {

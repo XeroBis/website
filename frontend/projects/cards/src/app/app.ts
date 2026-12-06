@@ -1,11 +1,4 @@
-import {
-  Component,
-  computed,
-  inject,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, computed, inject, effect, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';

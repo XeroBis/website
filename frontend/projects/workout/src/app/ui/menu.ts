@@ -38,6 +38,7 @@ export class Menu {
   protected readonly open = signal(false);
 
   protected closeOutside(event: MouseEvent): void {
-    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.open.set(false);
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node))
+      this.open.set(false);
   }
 }

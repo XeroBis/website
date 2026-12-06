@@ -22,8 +22,16 @@ import { Equipment } from '../../workout/models';
         (input)="q.set($any($event.target).value)"
       />
       <form class="inline push" (ngSubmit)="add()">
-        <input type="text" name="name" maxlength="100" [placeholder]="'equipments.name' | translate" [(ngModel)]="newName" />
-        <button type="submit" class="btn primary"><ab-icon name="plus" /> {{ 'equipments.new' | translate }}</button>
+        <input
+          type="text"
+          name="name"
+          maxlength="100"
+          [placeholder]="'equipments.name' | translate"
+          [(ngModel)]="newName"
+        />
+        <button type="submit" class="btn primary">
+          <ab-icon name="plus" /> {{ 'equipments.new' | translate }}
+        </button>
       </form>
     </div>
     @if (error(); as e) {
@@ -35,7 +43,12 @@ import { Equipment } from '../../workout/models';
           <tr data-testid="equipment">
             <td>
               @if (editing() === eq.id) {
-                <input type="text" maxlength="100" [(ngModel)]="editName" [attr.aria-label]="'equipments.name' | translate" />
+                <input
+                  type="text"
+                  maxlength="100"
+                  [(ngModel)]="editName"
+                  [attr.aria-label]="'equipments.name' | translate"
+                />
               } @else {
                 {{ eq.name }}
               }
@@ -43,10 +56,16 @@ import { Equipment } from '../../workout/models';
             <td class="actions">
               @if (auth.isAdmin()) {
                 @if (editing() === eq.id) {
-                  <button type="button" class="btn primary sm" (click)="rename(eq)">{{ 'common.save' | translate }}</button>
-                  <button type="button" class="btn ghost sm" (click)="editing.set(null)">{{ 'common.cancel' | translate }}</button>
+                  <button type="button" class="btn primary sm" (click)="rename(eq)">
+                    {{ 'common.save' | translate }}
+                  </button>
+                  <button type="button" class="btn ghost sm" (click)="editing.set(null)">
+                    {{ 'common.cancel' | translate }}
+                  </button>
                 } @else {
-                  <button type="button" class="btn ghost sm" (click)="startEdit(eq)"><ab-icon name="pencil" /> {{ 'common.edit' | translate }}</button>
+                  <button type="button" class="btn ghost sm" (click)="startEdit(eq)">
+                    <ab-icon name="pencil" /> {{ 'common.edit' | translate }}
+                  </button>
                   <ab-confirm-button label="common.delete" (confirmed)="remove(eq)" />
                 }
               }
@@ -54,7 +73,9 @@ import { Equipment } from '../../workout/models';
           </tr>
         } @empty {
           @if (equipments.hasValue()) {
-            <tr><td class="empty">{{ 'equipments.empty' | translate }}</td></tr>
+            <tr>
+              <td class="empty">{{ 'equipments.empty' | translate }}</td>
+            </tr>
           }
         }
       </tbody>

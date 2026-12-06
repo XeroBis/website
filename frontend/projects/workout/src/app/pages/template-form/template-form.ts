@@ -5,7 +5,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { EntriesEditor } from '../../ui/entries-editor';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { Row, RowError, blankExercise, isRowError, rowsFromEntries, toEntries } from '../../workout/rows';
+import {
+  Row,
+  RowError,
+  blankExercise,
+  isRowError,
+  rowsFromEntries,
+  toEntries,
+} from '../../workout/rows';
 
 /** `/templates/new` and `/templates/:id`. */
 @Component({
@@ -25,7 +32,11 @@ import { Row, RowError, blankExercise, isRowError, rowsFromEntries, toEntries } 
           <input type="text" name="name" maxlength="100" required [(ngModel)]="name" />
         </label>
         <h2>{{ 'editor.exercises' | translate }}</h2>
-        <ab-entries-editor [(rows)]="rows" [exercises]="exercises.value() ?? []" [savedCircuits]="circuits.value() ?? []">
+        <ab-entries-editor
+          [(rows)]="rows"
+          [exercises]="exercises.value() ?? []"
+          [savedCircuits]="circuits.value() ?? []"
+        >
           <button type="submit" class="btn primary push" [disabled]="saving()">
             {{ (saving() ? 'common.saving' : 'common.save') | translate }}
           </button>

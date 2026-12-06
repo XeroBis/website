@@ -19,7 +19,11 @@ import { isRowError, rowsFromEntries, toEntries } from '../../workout/rows';
             <button type="button" [class.active]="mode() === 'create'" (click)="mode.set('create')">
               {{ 'saveTemplate.create' | translate }}
             </button>
-            <button type="button" [class.active]="mode() === 'replace'" (click)="mode.set('replace')">
+            <button
+              type="button"
+              [class.active]="mode() === 'replace'"
+              (click)="mode.set('replace')"
+            >
               {{ 'saveTemplate.replace' | translate }}
             </button>
           </div>
@@ -72,7 +76,8 @@ export class SaveTemplateModal {
     this.saving.set(true);
     this.error.set(null);
     try {
-      if (this.mode() === 'create') await this.api.createTemplate({ name: this.name.trim(), exercises });
+      if (this.mode() === 'create')
+        await this.api.createTemplate({ name: this.name.trim(), exercises });
       else await this.api.updateTemplate(existing!.id, { name: existing!.name, exercises });
       this.saved.emit();
     } catch (e) {

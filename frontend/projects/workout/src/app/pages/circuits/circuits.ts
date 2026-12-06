@@ -15,7 +15,9 @@ import { SavedCircuit } from '../../workout/models';
   imports: [ConfirmButton, EntryList, Icon, RouterLink, TranslatePipe],
   template: `
     <div class="toolbar">
-      <a class="btn primary push" routerLink="/circuits/new"><ab-icon name="plus" /> {{ 'circuits.new' | translate }}</a>
+      <a class="btn primary push" routerLink="/circuits/new"
+        ><ab-icon name="plus" /> {{ 'circuits.new' | translate }}</a
+      >
     </div>
     @if (error(); as e) {
       <p class="error">{{ e | translate }}</p>
@@ -25,13 +27,19 @@ import { SavedCircuit } from '../../workout/models';
         <header class="workout-head">
           <span class="workout-date">{{ c.name }}</span>
           @if (c.duration_minutes) {
-            <span class="workout-duration">{{ 'workouts.minutes' | translate: { n: c.duration_minutes } }}</span>
+            <span class="workout-duration">{{
+              'workouts.minutes' | translate: { n: c.duration_minutes }
+            }}</span>
           }
           @if (c.rounds) {
-            <span class="workout-duration">{{ 'workouts.rounds' | translate: { n: c.rounds } }}</span>
+            <span class="workout-duration">{{
+              'workouts.rounds' | translate: { n: c.rounds }
+            }}</span>
           }
           <span class="push"></span>
-          <a class="btn ghost sm" [routerLink]="['/circuits', c.id]"><ab-icon name="pencil" /> {{ 'common.edit' | translate }}</a>
+          <a class="btn ghost sm" [routerLink]="['/circuits', c.id]"
+            ><ab-icon name="pencil" /> {{ 'common.edit' | translate }}</a
+          >
           <ab-confirm-button label="common.delete" (confirmed)="remove(c)" />
         </header>
         <ab-entry-list [entries]="c.exercises" />

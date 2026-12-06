@@ -20,7 +20,16 @@ import { Viewing } from '../../workout/viewing';
  */
 @Component({
   selector: 'ab-templates',
-  imports: [ConfirmButton, DetailsModal, EntryList, HistoryModal, Icon, RouterLink, TranslatePipe, ViewingSelect],
+  imports: [
+    ConfirmButton,
+    DetailsModal,
+    EntryList,
+    HistoryModal,
+    Icon,
+    RouterLink,
+    TranslatePipe,
+    ViewingSelect,
+  ],
   providers: [Viewing],
   template: `
     <div class="toolbar">
@@ -36,11 +45,15 @@ import { Viewing } from '../../workout/viewing';
         (input)="query.set($any($event.target).value)"
       />
       @if (viewing.isOwn()) {
-        <a class="btn primary push" routerLink="/templates/new"><ab-icon name="plus" /> {{ 'templates.new' | translate }}</a>
+        <a class="btn primary push" routerLink="/templates/new"
+          ><ab-icon name="plus" /> {{ 'templates.new' | translate }}</a
+        >
       }
     </div>
     @if (message(); as m) {
-      <p [class]="m.ok ? 'success' : 'error'" data-testid="message">{{ m.text | translate: m.params }}</p>
+      <p [class]="m.ok ? 'success' : 'error'" data-testid="message">
+        {{ m.text | translate: m.params }}
+      </p>
     }
     @for (t of shown(); track t.id) {
       @let isOpen = expanded().has(t.id);
@@ -56,12 +69,20 @@ import { Viewing } from '../../workout/viewing';
             <ab-icon [name]="isOpen ? 'chevron-down' : 'chevron-right'" />
             <span class="workout-date">{{ t.name }}</span>
           </button>
-          <span class="workout-duration">{{ 'templates.entries' | translate: { n: t.exercises.length } }}</span>
+          <span class="workout-duration">{{
+            'templates.entries' | translate: { n: t.exercises.length }
+          }}</span>
           <span class="push"></span>
-          <button type="button" class="btn ghost sm" (click)="details.set(t)"><ab-icon name="info" /> {{ 'common.details' | translate }}</button>
+          <button type="button" class="btn ghost sm" (click)="details.set(t)">
+            <ab-icon name="info" /> {{ 'common.details' | translate }}
+          </button>
           @if (viewing.isOwn()) {
-            <button type="button" class="btn accent sm" (click)="start(t)"><ab-icon name="play" /> {{ 'templates.start' | translate }}</button>
-            <a class="btn ghost sm" [routerLink]="['/templates', t.id]"><ab-icon name="pencil" /> {{ 'common.edit' | translate }}</a>
+            <button type="button" class="btn accent sm" (click)="start(t)">
+              <ab-icon name="play" /> {{ 'templates.start' | translate }}
+            </button>
+            <a class="btn ghost sm" [routerLink]="['/templates', t.id]"
+              ><ab-icon name="pencil" /> {{ 'common.edit' | translate }}</a
+            >
             <ab-confirm-button label="common.delete" (confirmed)="remove(t)" />
           } @else {
             <button type="button" class="btn primary sm" data-testid="copy" (click)="copy(t)">
@@ -87,7 +108,11 @@ import { Viewing } from '../../workout/viewing';
       <ab-details-modal [heading]="t.name" [entries]="t.exercises" (closed)="details.set(null)" />
     }
     @if (history(); as ex) {
-      <ab-history-modal [exercise]="ex" [userId]="viewing.queryUserId()" (closed)="history.set(null)" />
+      <ab-history-modal
+        [exercise]="ex"
+        [userId]="viewing.queryUserId()"
+        (closed)="history.set(null)"
+      />
     }
   `,
 })

@@ -37,7 +37,11 @@ export function calendar(stats: Stats): CalendarMonth[] {
   const to = parseDate(stats.date_to);
   const ids = new Map(stats.days.map((d) => [d.date, d.workout_ids]));
   const months: CalendarMonth[] = [];
-  for (let m = new Date(from.getFullYear(), from.getMonth(), 1); m <= to; m.setMonth(m.getMonth() + 1)) {
+  for (
+    let m = new Date(from.getFullYear(), from.getMonth(), 1);
+    m <= to;
+    m.setMonth(m.getMonth() + 1)
+  ) {
     const year = m.getFullYear();
     const month = m.getMonth();
     const offset = (new Date(year, month, 1).getDay() + 6) % 7; // Monday = 0

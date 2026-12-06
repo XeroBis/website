@@ -25,11 +25,21 @@ const ERRORS: Record<number, string> = {
       <form [formGroup]="form" (ngSubmit)="submit()">
         <label>
           {{ 'SIGNUP.EMAIL' | translate }}
-          <input type="email" formControlName="email" autocomplete="username" placeholder="you@example.com" />
+          <input
+            type="email"
+            formControlName="email"
+            autocomplete="username"
+            placeholder="you@example.com"
+          />
         </label>
         <label>
           {{ 'SIGNUP.PASSWORD' | translate }}
-          <input type="password" formControlName="password" autocomplete="new-password" placeholder="••••••••••••" />
+          <input
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            placeholder="••••••••••••"
+          />
           <span class="hint">{{ 'SIGNUP.PASSWORD_HINT' | translate }}</span>
         </label>
         <label>
@@ -59,7 +69,9 @@ const ERRORS: Record<number, string> = {
         }
       </form>
       <p class="alt-action">
-        <a routerLink="/login" queryParamsHandling="preserve">{{ 'SIGNUP.LOGIN_LINK' | translate }}</a>
+        <a routerLink="/login" queryParamsHandling="preserve">{{
+          'SIGNUP.LOGIN_LINK' | translate
+        }}</a>
       </p>
     </main>
   `,

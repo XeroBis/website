@@ -70,7 +70,14 @@ export function listRows(
     }
     for (const [key, g] of groups) {
       const isCollapsed = collapsed.has(key);
-      rows.push({ kind: 'group', key, label: g.label, depth, count: g.items.length, collapsed: isCollapsed });
+      rows.push({
+        kind: 'group',
+        key,
+        label: g.label,
+        depth,
+        count: g.items.length,
+        collapsed: isCollapsed,
+      });
       if (!isCollapsed) walk(g.items, depth + 1, `${key}/`);
     }
   };

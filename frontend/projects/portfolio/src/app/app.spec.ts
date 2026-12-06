@@ -20,7 +20,10 @@ describe('App', () => {
     const el = await render(null);
     expect(el.querySelector('ab-header .title')?.textContent).toBe('Alan Bignon');
     const links = [...el.querySelectorAll('.site-footer a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['https://github.com/XeroBis', 'https://www.linkedin.com/in/alan-bignon/']);
+    expect(links).toEqual([
+      'https://github.com/XeroBis',
+      'https://www.linkedin.com/in/alan-bignon/',
+    ]);
   });
 
   it('shows the new-project link to editors only', async () => {

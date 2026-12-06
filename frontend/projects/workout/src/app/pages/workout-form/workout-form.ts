@@ -9,7 +9,15 @@ import { Icon, LanguageService } from '@shared';
 import { EntriesEditor } from '../../ui/entries-editor';
 import { WorkoutApi, errorMessage } from '../../workout/api';
 import { isoDate } from '../../workout/format';
-import { RowError, Row, blankExercise, isRowError, rowTotals, rowsFromEntries, toEntries } from '../../workout/rows';
+import {
+  RowError,
+  Row,
+  blankExercise,
+  isRowError,
+  rowTotals,
+  rowsFromEntries,
+  toEntries,
+} from '../../workout/rows';
 
 /** `/workouts/new` and `/workouts/:id/edit`. */
 @Component({
@@ -29,11 +37,19 @@ import { RowError, Row, blankExercise, isRowError, rowTotals, rowsFromEntries, t
             <button
               type="button"
               class="date-btn"
-              [attr.aria-label]="('workoutForm.date' | translate) + ' : ' + (date | date: 'fullDate' : undefined : lang())"
+              [attr.aria-label]="
+                ('workoutForm.date' | translate) +
+                ' : ' +
+                (date | date: 'fullDate' : undefined : lang())
+              "
               (click)="openPicker(dateInput)"
             >
               <ab-icon name="calendar" />
-              {{ date ? (date | date: 'EEE d MMM y' : undefined : lang()) : ('workoutForm.errDate' | translate) }}
+              {{
+                date
+                  ? (date | date: 'EEE d MMM y' : undefined : lang())
+                  : ('workoutForm.errDate' | translate)
+              }}
             </button>
             <input
               #dateInput

@@ -26,7 +26,10 @@ describe('ProjectList', () => {
   beforeEach(() => (http = setup()));
   afterEach(() => http.verify());
 
-  async function render({ user = null as User | null, tag = undefined as string | undefined } = {}) {
+  async function render({
+    user = null as User | null,
+    tag = undefined as string | undefined,
+  } = {}) {
     const fixture = TestBed.createComponent(ProjectList);
     if (tag) fixture.componentRef.setInput('tag', tag);
     flushMe(http, user);
@@ -35,7 +38,8 @@ describe('ProjectList', () => {
     return fixture;
   }
 
-  const cards = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="project"]')] as HTMLElement[];
+  const cards = (el: HTMLElement) =>
+    [...el.querySelectorAll('[data-testid="project"]')] as HTMLElement[];
   const names = (el: HTMLElement) => cards(el).map((c) => c.querySelector('h3')?.textContent);
 
   it('lists the projects with the description in the current language', async () => {
@@ -45,7 +49,9 @@ describe('ProjectList', () => {
     expect(cards(el)[0].querySelector('.description')?.textContent).toBe('Collection de cartes');
     expect(cards(el)[0].classList).toContain('featured');
     expect(cards(el)[0].querySelector('.badge')?.textContent).toBe('À la une');
-    expect(cards(el)[0].querySelector('a[target="_blank"]')?.getAttribute('href')).toBe(PROJECT.repo_url);
+    expect(cards(el)[0].querySelector('a[target="_blank"]')?.getAttribute('href')).toBe(
+      PROJECT.repo_url,
+    );
     expect(cards(el)[1].querySelector('a[target="_blank"]')).toBeNull();
 
     TestBed.inject(LanguageService).set('en');
@@ -73,7 +79,9 @@ describe('ProjectList', () => {
     fixture.componentRef.setInput('tag', 'rust');
     await fixture.whenStable();
     expect(names(el)).toEqual([]);
-    expect(el.querySelector('[data-testid="empty"]')?.textContent?.trim()).toBe('Aucun projet avec ce tag.');
+    expect(el.querySelector('[data-testid="empty"]')?.textContent?.trim()).toBe(
+      'Aucun projet avec ce tag.',
+    );
   });
 
   it('hides editor actions from visitors', async () => {
@@ -84,7 +92,9 @@ describe('ProjectList', () => {
   it('lets an editor edit and delete', async () => {
     const fixture = await render({ user: EDITOR });
     const el = fixture.nativeElement as HTMLElement;
-    expect(cards(el)[1].querySelector('.admin-actions a')?.getAttribute('href')).toBe('/admin/projects/2');
+    expect(cards(el)[1].querySelector('.admin-actions a')?.getAttribute('href')).toBe(
+      '/admin/projects/2',
+    );
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     (cards(el)[1].querySelector('button.danger') as HTMLButtonElement).click();
@@ -103,9 +113,13 @@ describe('ProjectList', () => {
   it('shows an error when the list fails to load', async () => {
     const fixture = TestBed.createComponent(ProjectList);
     flushMe(http, null);
-    http.expectOne('/api/portfolio/projects').flush('down', { status: 502, statusText: 'Bad Gateway' });
+    http
+      .expectOne('/api/portfolio/projects')
+      .flush('down', { status: 502, statusText: 'Bad Gateway' });
     await settle();
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.error')?.textContent).toBe('Échec du chargement des projets.');
+    expect(fixture.nativeElement.querySelector('.error')?.textContent).toBe(
+      'Échec du chargement des projets.',
+    );
   });
 });

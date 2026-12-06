@@ -14,7 +14,11 @@ const prod: Environment = {
     auth: 'https://auth.alanbignon.com',
   },
 };
-const dev: Environment = { ...prod, production: false, appUrls: { ...prod.appUrls, portfolio: 'http://localhost:4600' } };
+const dev: Environment = {
+  ...prod,
+  production: false,
+  appUrls: { ...prod.appUrls, portfolio: 'http://localhost:4600' },
+};
 
 describe('redirectTarget', () => {
   describe('in prod', () => {

@@ -15,15 +15,21 @@ export const CONTACT_LINKS = {
   template: `
     <ab-header title="Alan Bignon">
       @if (auth.canUse('portfolio')) {
-        <a routerLink="/admin/projects/new" data-testid="new-project">{{ 'NAV.NEW_PROJECT' | translate }}</a>
+        <a routerLink="/admin/projects/new" data-testid="new-project">{{
+          'NAV.NEW_PROJECT' | translate
+        }}</a>
       }
     </ab-header>
     <div class="page">
       <router-outlet />
     </div>
     <footer class="site-footer">
-      <a [href]="contact.github" target="_blank" rel="noopener">{{ 'FOOTER.GITHUB' | translate }}</a>
-      <a [href]="contact.linkedin" target="_blank" rel="noopener">{{ 'FOOTER.LINKEDIN' | translate }}</a>
+      <a [href]="contact.github" target="_blank" rel="noopener">{{
+        'FOOTER.GITHUB' | translate
+      }}</a>
+      <a [href]="contact.linkedin" target="_blank" rel="noopener">{{
+        'FOOTER.LINKEDIN' | translate
+      }}</a>
     </footer>
   `,
 })

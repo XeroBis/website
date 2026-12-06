@@ -31,9 +31,13 @@ const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
       @if (allTags().length) {
         <nav class="tag-filter">
-          <a class="tag" routerLink="/" [class.active]="!tag()">{{ 'HOME.ALL_TAGS' | translate }}</a>
+          <a class="tag" routerLink="/" [class.active]="!tag()">{{
+            'HOME.ALL_TAGS' | translate
+          }}</a>
           @for (t of allTags(); track t) {
-            <a class="tag" routerLink="/" [queryParams]="{ tag: t }" [class.active]="isActive(t)">{{ t }}</a>
+            <a class="tag" routerLink="/" [queryParams]="{ tag: t }" [class.active]="isActive(t)">{{
+              t
+            }}</a>
           }
         </nav>
       }
@@ -55,7 +59,9 @@ const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
           @for (project of visible(); track project.id) {
             <article class="card" [class.featured]="project.featured" data-testid="project">
               <header>
-                <span class="index" aria-hidden="true">{{ ($index + 1).toString().padStart(2, '0') }}</span>
+                <span class="index" aria-hidden="true">{{
+                  ($index + 1).toString().padStart(2, '0')
+                }}</span>
                 <h3>{{ project.name }}</h3>
                 @if (project.featured) {
                   <span class="badge">{{ 'HOME.FEATURED' | translate }}</span>
@@ -71,11 +77,15 @@ const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
               }
               <footer>
                 @if (project.repo_url) {
-                  <a class="source" [href]="project.repo_url" target="_blank" rel="noopener">{{ 'HOME.SOURCE' | translate }} ↗</a>
+                  <a class="source" [href]="project.repo_url" target="_blank" rel="noopener"
+                    >{{ 'HOME.SOURCE' | translate }} ↗</a
+                  >
                 }
                 @if (auth.canUse('portfolio')) {
                   <span class="admin-actions">
-                    <a [routerLink]="['/admin/projects', project.id]">{{ 'HOME.EDIT' | translate }}</a>
+                    <a [routerLink]="['/admin/projects', project.id]">{{
+                      'HOME.EDIT' | translate
+                    }}</a>
                     <button type="button" class="link-btn danger" (click)="remove(project)">
                       {{ 'HOME.DELETE' | translate }}
                     </button>
@@ -107,7 +117,9 @@ export class ProjectList {
     for (const t of (this.projects() ?? []).flatMap((p) => p.tags)) {
       if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
     }
-    return [...tags.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    return [...tags.values()].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    );
   });
 
   protected readonly visible = computed(() => {

@@ -53,9 +53,12 @@ describe('Users', () => {
     return fixture;
   }
 
-  const row = (el: HTMLElement, id: number) => el.querySelector(`[data-testid="user-${id}"]`) as HTMLElement;
-  const boxes = (row: HTMLElement) => [...row.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
-  const flushLanguageCheck = () => http.match('/api/auth/me').forEach((r) => r.flush(null, { status: 401, statusText: '' }));
+  const row = (el: HTMLElement, id: number) =>
+    el.querySelector(`[data-testid="user-${id}"]`) as HTMLElement;
+  const boxes = (row: HTMLElement) =>
+    [...row.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
+  const flushLanguageCheck = () =>
+    http.match('/api/auth/me').forEach((r) => r.flush(null, { status: 401, statusText: '' }));
 
   it('lists every user, with checkboxes for non-admins only', async () => {
     const el = (await render()).nativeElement as HTMLElement;
@@ -77,7 +80,13 @@ describe('Users', () => {
     expect(req.request.body).toEqual({ apps: ['cards', 'workout'] });
     req.flush({ ...BOB, apps: ['workout', 'cards'] });
     await fixture.whenStable();
-    expect(boxes(row(fixture.nativeElement, 2)).map((b) => b.checked)).toEqual([false, true, true, false, false]);
+    expect(boxes(row(fixture.nativeElement, 2)).map((b) => b.checked)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('reverts the checkbox and shows an error when saving fails', async () => {
@@ -90,6 +99,8 @@ describe('Users', () => {
     req.flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(cards.checked).toBe(true);
-    expect(row(fixture.nativeElement, 2).querySelector('.error')?.textContent).toContain('Could not save access.');
+    expect(row(fixture.nativeElement, 2).querySelector('.error')?.textContent).toContain(
+      'Could not save access.',
+    );
   });
 });

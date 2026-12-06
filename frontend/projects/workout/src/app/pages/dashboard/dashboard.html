@@ -44,7 +44,9 @@
         <div class="calendar scroll-x">
           @for (m of months(); track m.year * 12 + m.month) {
             <div class="month">
-              <div class="month-name">{{ monthDate(m.year, m.month) | date: 'MMMM y' : undefined : lang() }}</div>
+              <div class="month-name">
+                {{ monthDate(m.year, m.month) | date: 'MMMM y' : undefined : lang() }}
+              </div>
               <div class="month-grid">
                 @for (d of weekdays; track d) {
                   <span class="dow">{{ 'days.' + d | translate }}</span>
@@ -78,7 +80,11 @@
             @for (w of weeks().bars; track w.week_start) {
               <div
                 class="bar-col"
-                [title]="(weekDate(w.week_start) | date: 'd MMM y' : undefined : lang()) + ' · ' + w.workouts"
+                [title]="
+                  (weekDate(w.week_start) | date: 'd MMM y' : undefined : lang()) +
+                  ' · ' +
+                  w.workouts
+                "
               >
                 @if (w.year) {
                   <span class="year-mark">{{ w.year }}</span>
@@ -93,15 +99,23 @@
             @for (w of weeks().bars; track w.week_start) {
               <div
                 class="bar-col"
-                [title]="(weekDate(w.week_start) | date: 'd MMM y' : undefined : lang()) + ' · ' + formatVolume(w.volume_kg)"
+                [title]="
+                  (weekDate(w.week_start) | date: 'd MMM y' : undefined : lang()) +
+                  ' · ' +
+                  formatVolume(w.volume_kg)
+                "
               >
                 <div class="bar" data-series="1" [style.height.%]="w.volumePct"></div>
-                <span class="bar-label">{{ weekDate(w.week_start) | date: 'd MMM' : undefined : lang() }}</span>
+                <span class="bar-label">{{
+                  weekDate(w.week_start) | date: 'd MMM' : undefined : lang()
+                }}</span>
               </div>
             }
           </div>
         </div>
-        <p class="axis-note">{{ 'dashboard.volumeMax' | translate: { max: formatVolume(weeks().maxVolume) } }}</p>
+        <p class="axis-note">
+          {{ 'dashboard.volumeMax' | translate: { max: formatVolume(weeks().maxVolume) } }}
+        </p>
       </section>
 
       @if (s.progression.length) {
@@ -114,7 +128,9 @@
               (change)="progressionId.set(+$any($event.target).value)"
             >
               @for (p of s.progression; track p.exercise_id) {
-                <option [value]="p.exercise_id" [selected]="p.exercise_id === progressionId()">{{ p.name }}</option>
+                <option [value]="p.exercise_id" [selected]="p.exercise_id === progressionId()">
+                  {{ p.name }}
+                </option>
               }
             </select>
           </div>
@@ -122,8 +138,13 @@
             <p class="muted">{{ 'dashboard.progressionEmpty' | translate }}</p>
           } @else {
             <div class="legend">
-              <span><i class="swatch" data-series="1"></i>{{ 'dashboard.maxWeight' | translate }}</span>
-              <span><i class="swatch dashed" data-series="2"></i>{{ 'dashboard.est1rm' | translate }}</span>
+              <span
+                ><i class="swatch" data-series="1"></i>{{ 'dashboard.maxWeight' | translate }}</span
+              >
+              <span
+                ><i class="swatch dashed" data-series="2"></i
+                >{{ 'dashboard.est1rm' | translate }}</span
+              >
             </div>
             <div class="scroll-x progression">
               <svg
@@ -137,8 +158,16 @@
                 (mouseleave)="hovered.set(null)"
               >
                 @for (t of chart().ticks; track t.value) {
-                  <line class="grid" x1="44" [attr.x2]="chart().width" [attr.y1]="t.y" [attr.y2]="t.y" />
-                  <text class="tick" x="38" [attr.y]="t.y + 4">{{ t.value | number: '1.0-0' : lang() }}</text>
+                  <line
+                    class="grid"
+                    x1="44"
+                    [attr.x2]="chart().width"
+                    [attr.y1]="t.y"
+                    [attr.y2]="t.y"
+                  />
+                  <text class="tick" x="38" [attr.y]="t.y + 4">
+                    {{ t.value | number: '1.0-0' : lang() }}
+                  </text>
                 }
                 <path class="line" data-series="1" [attr.d]="chart().weightPath" />
                 <path class="line dashed" data-series="2" [attr.d]="chart().oneRmPath" />
@@ -166,8 +195,10 @@
               @let p = chart().points[hovered()!];
               <p class="chart-tip" data-testid="progression-tip">
                 <strong>{{ weekDate(p.date) | date: 'mediumDate' : undefined : lang() }}</strong>
-                · {{ 'dashboard.maxWeight' | translate }} {{ p.max_weight_kg | number: '1.0-1' : lang() }} kg
-                · {{ 'dashboard.est1rm' | translate }} {{ p.est_1rm_kg | number: '1.0-1' : lang() }} kg
+                · {{ 'dashboard.maxWeight' | translate }}
+                {{ p.max_weight_kg | number: '1.0-1' : lang() }} kg ·
+                {{ 'dashboard.est1rm' | translate }}
+                {{ p.est_1rm_kg | number: '1.0-1' : lang() }} kg
               </p>
             }
           }
