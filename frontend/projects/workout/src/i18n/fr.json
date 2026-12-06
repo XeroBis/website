@@ -258,7 +258,13 @@
     "muscles": "Muscles",
     "equipments": "Matériel",
     "notFound": "Exercice introuvable.",
-    "errName": "Donnez un nom à l'exercice."
+    "errName": "Donnez un nom à l'exercice.",
+    "merge": "Fusionner dans…",
+    "mergeTitle": "Fusionner « {{name}} » dans…",
+    "mergeTarget": "Exercice à garder",
+    "mergeMoves": "{{workouts}} séance(s), {{templates}} modèle(s) et {{circuits}} circuit(s) enregistré(s) utiliseront « {{target}} », avec leurs séries inchangées. « {{name}} » sera ensuite supprimé.",
+    "mergeConfirm": "Fusionner",
+    "merging": "Fusion…"
   },
   "equipments": {
     "search": "Rechercher",

@@ -10,6 +10,7 @@ import {
   Exercise,
   ExerciseEntry,
   ExerciseInput,
+  ExerciseUsage,
   ImportResult,
   SavedCircuit,
   SavedCircuitInput,
@@ -84,6 +85,9 @@ export class WorkoutApi {
   createExercise = (body: ExerciseInput) => this.post<Exercise>('/exercises', body);
   updateExercise = (id: number, body: ExerciseInput) => this.put<Exercise>(`/exercises/${id}`, body);
   deleteExercise = (id: number) => this.delete(`/exercises/${id}`);
+  exerciseUsage = (id: number) => this.get<ExerciseUsage>(`/exercises/${id}/usage`);
+  mergeExercise = (id: number, intoId: number) =>
+    this.post<Exercise>(`/exercises/${id}/merge`, { into_id: intoId });
   equipments = () => this.get<Equipment[]>('/equipments');
   createEquipment = (name: string) => this.post<Equipment>('/equipments', { name });
   updateEquipment = (id: number, name: string) => this.put<Equipment>(`/equipments/${id}`, { name });
