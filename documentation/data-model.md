@@ -158,7 +158,7 @@ Every field is optional, so one set shape covers strength (reps × weight), card
 
 #### `workout.workout_exercise_equipments`
 
-The equipment used on an exercise entry (migration `0020`): `(workout_exercise_id, equipment_id)` PK, both FKs `ON DELETE CASCADE`. Zero, one or several per entry, each one of the entry's exercise's equipment (`exercise_equipments`); none = not specified.
+The equipment used on an exercise entry (migration `0020`): `(workout_exercise_id, equipment_id)` PK, both FKs `ON DELETE CASCADE`. Zero, one or several per entry, each one of the entry's exercise's equipment (`exercise_equipments`); none = not specified. Migration `0021` backfilled the entries that existed before (workouts, templates and saved circuits, none ticked yet) with all of their exercise's equipment.
 
 ### Templates and saved circuits
 
