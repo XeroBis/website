@@ -70,7 +70,7 @@ website/
 │                               #   guard, format on edit, ruff before each reply, issue context at session start),
 │                               #   rules/ (per-path coding rules), skills/ (issue, issues, branch, commit, pr, review-pr…)
 ├── .github/workflows/ci.yml    # lint + backend + frontend tests; on main, then SSH deploy
-├── .github/workflows/audit.yml # pip-audit + npm audit of runtime deps (push, PR, weekly)
+├── .github/workflows/audit.yml # pip-audit + npm audit of runtime deps (push to main, weekly)
 ├── .github/dependabot.yml      # weekly actions/Docker PRs; security-only for uv/npm
 ├── docker-compose.yml          # dev
 ├── docker-compose.prod.yml     # prod

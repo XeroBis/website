@@ -52,8 +52,9 @@ set-divider: ## A set's binder divider in documentation/docx/set_dividers: make 
 hooks: ## Enable the git pre-commit hook (ruff + black on staged backend files)
 	git config core.hooksPath .githooks
 
-lint: ## ruff --fix + black on the backend
+lint: ## ruff --fix + black on the backend, Prettier on the frontend (in the frontend container)
 	cd backend && uv run ruff check --fix . && uv run black .
+	docker compose run --rm --no-deps frontend node_modules/.bin/prettier --write --log-level warn .
 
 b-test: ## Backend pytest (needs the dev db on :5440)
 	cd backend && uv run pytest
