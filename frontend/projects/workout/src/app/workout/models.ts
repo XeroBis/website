@@ -55,6 +55,8 @@ export interface ExerciseEntry {
   exercise_id: number;
   exercise: Exercise;
   sets: WorkoutSet[];
+  /** Ticked among the exercise's equipment, by name; empty = not specified. */
+  equipments: Equipment[];
 }
 
 export interface CircuitEntry {
@@ -98,6 +100,7 @@ export interface SavedCircuit {
 export interface MemberInput {
   exercise_id: number;
   sets: SetValues[];
+  equipment_ids: number[];
 }
 
 export type EntryInput =
@@ -156,9 +159,11 @@ export interface Stats {
   weekdays: number[];
   top_exercises: NameCount[];
   muscles: { name: string; total: number; exercises: NameCount[] }[];
+  /** One line per exercise and equipment combination (none ticked is one). */
   progression: {
     exercise_id: number;
     name: string;
+    equipments: Equipment[];
     points: { date: string; max_weight_kg: number; est_1rm_kg: number }[];
   }[];
 }

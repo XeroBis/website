@@ -145,6 +145,10 @@ export class WorkoutApi {
       circuit_id: circuitId,
     });
   removeSessionExercise = (rowId: number) => this.delete(`/session/exercises/${rowId}`);
+  setSessionEquipments = (rowId: number, equipmentIds: number[]) =>
+    this.put<ExerciseEntry>(`/session/exercises/${rowId}/equipments`, {
+      equipment_ids: equipmentIds,
+    });
   addSessionCircuit = (body: {
     name: string | null;
     duration_minutes: number | null;

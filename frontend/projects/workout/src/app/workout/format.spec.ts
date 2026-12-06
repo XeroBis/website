@@ -1,4 +1,11 @@
-import { entryNames, entryTotals, matchesTemplate, setsVolume, summarizeSets } from './format';
+import {
+  entryNames,
+  entryTotals,
+  equipmentLabel,
+  matchesTemplate,
+  setsVolume,
+  summarizeSets,
+} from './format';
 import { Entry } from './models';
 
 const exercise = (name: string) =>
@@ -103,5 +110,12 @@ describe('setsVolume', () => {
         { reps: null, weight_kg: 50 },
       ]),
     ).toBe(400);
+  });
+});
+
+describe('equipmentLabel', () => {
+  it('joins the names, empty when none', () => {
+    expect(equipmentLabel([{ name: 'Barbell' }, { name: 'Bench' }])).toBe('Barbell + Bench');
+    expect(equipmentLabel([])).toBe('');
   });
 });

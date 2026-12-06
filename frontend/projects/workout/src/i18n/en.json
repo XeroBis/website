@@ -83,6 +83,12 @@
   "history": {
     "empty": "Never done yet."
   },
+  "equipment": {
+    "label": "Equipment",
+    "used": "Equipment used",
+    "none": "None ticked = not specified",
+    "noneLine": "No equipment ticked"
+  },
   "editor": {
     "exercises": "Exercises",
     "exercise": "Exercise",
@@ -141,6 +147,9 @@
     "progression": "Strength progression",
     "progressionExercise": "Exercise",
     "progressionEmpty": "Needs at least two dates with a weighted set.",
+    "progressionLines": "Equipment combinations",
+    "focusHint": "One line per equipment combination. Pick one to see its estimated 1RM.",
+    "focusedHint": "Showing its estimated 1RM; pick it again to show every line.",
     "maxWeight": "Max weight",
     "est1rm": "Estimated 1RM",
     "top": "Most done exercises",

@@ -1,10 +1,13 @@
-import { Exercise } from './models';
+import { Exercise, ExerciseEntry } from './models';
 import {
   ExerciseRow,
   blankCircuit,
   blankExercise,
   initialFields,
   rowTotals,
+  rowsFromEntries,
+  toEntries,
+  toggleEquipment,
   toggleField,
 } from './rows';
 
@@ -58,5 +61,40 @@ describe('rowTotals', () => {
     };
     expect(rowTotals([bench, circuit])).toEqual({ exercises: 2, sets: 3, volume: '850 kg' });
     expect(rowTotals([blankExercise()]).volume).toBeNull();
+  });
+});
+
+describe('equipment', () => {
+  const bench = {
+    id: 7,
+    name: 'Bench press',
+    type: 'strength',
+    muscles: [],
+    equipments: [
+      { id: 1, name: 'Barbell' },
+      { id: 2, name: 'Bench' },
+    ],
+  } as Exercise;
+
+  it('loads the ticked equipment and sends it back as ids', () => {
+    const entry = {
+      id: 3,
+      type: 'exercise',
+      exercise_id: 7,
+      exercise: bench,
+      sets: [{ id: 9, reps: 5, weight_kg: 80 }],
+      equipments: [{ id: 2, name: 'Bench' }],
+    } as unknown as ExerciseEntry;
+    const [r] = rowsFromEntries([entry]) as ExerciseRow[];
+    expect(r.equipmentIds).toEqual([2]);
+    toggleEquipment(r, 1);
+    toggleEquipment(r, 2);
+    expect(toEntries([r])).toEqual([
+      { type: 'exercise', exercise_id: 7, sets: [{ reps: 5, weight_kg: 80 }], equipment_ids: [1] },
+    ]);
+  });
+
+  it('a blank row ticks nothing', () => {
+    expect(blankExercise().equipmentIds).toEqual([]);
   });
 });

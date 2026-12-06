@@ -14,6 +14,7 @@ import { Icon, LanguageService } from '@shared';
 
 import { formatVolume, SetSummary, setParts, setsVolume, summarizeSets } from '../workout/format';
 import { CircuitEntry, Entry, Exercise, ExerciseEntry } from '../workout/models';
+import { EquipmentLine } from './equipment-line';
 
 interface ExerciseRow {
   entry: ExerciseEntry;
@@ -36,7 +37,7 @@ type Block =
 @Component({
   selector: 'ab-entry-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, NgTemplateOutlet, TranslatePipe],
+  imports: [EquipmentLine, Icon, NgTemplateOutlet, TranslatePipe],
   template: `
     <div class="entry-heads" aria-hidden="true">
       <span>{{ 'entries.exercise' | translate }}</span>
@@ -79,6 +80,7 @@ type Block =
           <span class="badge" [attr.data-type]="r.entry.exercise.type">{{
             'type.' + r.entry.exercise.type | translate
           }}</span>
+          <ab-equipment-line [equipments]="r.entry.equipments" />
         </span>
         <span class="entry-sets">
           @if (!r.summary.same) {
