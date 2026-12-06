@@ -238,7 +238,7 @@ Fixed by serving a safety worker at `/ngsw-worker.js` on those two hosts, as Ang
 
 ## Supply chain: pinned actions and uv, dependency audit, Dependabot (2026-10-26)
 
-- **What**: GitHub Actions pinned by commit SHA, uv pinned to one version in `backend/Dockerfile` and CI; a separate `audit` workflow (`pip-audit`, `npm audit --omit=dev --audit-level=high`) on push, PR and weekly; Dependabot for actions and Docker images weekly, security-only for uv and npm.
+- **What**: GitHub Actions pinned by commit SHA, uv pinned to one version in `backend/Dockerfile` and CI; a separate `audit` workflow (`pip-audit`, `npm audit --omit=dev --audit-level=high`) on push to `main` and weekly (not on PRs); Dependabot for actions and Docker images weekly, security-only for uv and npm.
 - **Over**: tags (`@v4`, `uv:latest`), which whoever controls the upstream repo or image can move to new code that then runs in CI with the deploy SSH key, or in the backend image; and over no audit at all.
 - **The audit doesn't gate deploy**: a CVE with no fix yet, often in a transitive package, would otherwise block every deploy; the red commit and the weekly run make it visible.
 - **Only runtime deps, high and above, for npm**: the build toolchain (Angular CLI, test runners) never reaches the browser, and its low/moderate findings are mostly noise.
@@ -381,3 +381,9 @@ The rules live in `.claude/` and are enforced by hooks rather than only written 
 ## Workout entries editor: list + selected entry, CDK drag-drop to reorder (2026-12-05)
 
 The entries editor (workout, template and circuit forms) became a list of entries on the left and the selected entry on the right (a table of its sets), over one tall card per exercise with a grid of spinner inputs, which made an 8-set exercise a screen long. Picked from mockups (option "E" of five). Entries reorder with `@angular/cdk` drag-drop (already used by tools and cards) instead of ▲▼ buttons, with a long-press start on touch and Alt + ↑ / ↓ as the keyboard path, since CDK drag has none. The fields shown per exercise moved from an all-or-default ⋯ toggle to one chip per field.
+
+## Prettier in lint, audit off pull requests (2026-12-06)
+
+- **What**: `make lint` also runs `prettier --write` on the frontend (in the `frontend` container, the host's Node being too old), and CI's `lint` job runs `prettier --check`; the whole frontend was reformatted once. The `audit` workflow no longer runs on pull requests, only on push to `main`, weekly and by hand.
+- **Over**: Prettier only from the on-edit hook, which skips files edited while the container is down or outside Claude, so 60 files had drifted; and the audit on every PR.
+- **Why**: formatting is now enforced like black on the backend. The audit's findings are about dependencies, not the PR's change, so on a PR they only added a red check unrelated to the work; the push to `main` and the weekly run still catch them.

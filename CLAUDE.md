@@ -33,7 +33,7 @@ Conventional commits, scoped by app: `feat(cards): …`, `fix(workout): …`, `s
 
 **Always use `uv` inside `backend/`** (`uv run`, `uv add`, `uv sync`), never `pip`/`python` directly.
 
-- Tests / lint: `make b-test`, `make lint` (tests need the dev `db` up, on `localhost:5440`: `docker compose up -d db`)
+- Tests / lint: `make b-test`, `make lint` (ruff + black on the backend, Prettier on the frontend) (tests need the dev `db` up, on `localhost:5440`: `docker compose up -d db`)
 - New migration: `cd backend && uv run alembic revision --autogenerate -m "..."` (dev `db` up). Every model must set `__table_args__ = {"schema": ...}` and be imported in `alembic/env.py`.
 
 The app itself runs in Docker (`make up`). The backend container runs `alembic upgrade head` and then `uvicorn --reload` on every start.

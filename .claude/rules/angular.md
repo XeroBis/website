@@ -44,7 +44,7 @@ paths:
 ## Check
 - Don't run `ng build` to check: read the `ng serve` log (`docker compose logs frontend --since 5m`: "Application bundle generation complete" or `✘ [ERROR]`).
 - Vitest specs next to the code (`x.ts` + `x.spec.ts`). Every service and every page with logic has a test. `make f-test` runs all projects in a throwaway container; for one project while iterating: `docker compose exec frontend npx ng test <app> --watch=false`.
-- Prettier (`frontend/.prettierrc`) runs from a hook after each edit when the `frontend` container is up.
+- Prettier (`frontend/.prettierrc`) runs from a hook after each edit when the `frontend` container is up; `make lint` formats the whole frontend, and CI's `lint` job fails on any unformatted file (`prettier --check`).
 
 ## Learned from official docs
 <!-- Filled by the learn-doc skill: one line per rule, with source link and date. -->
