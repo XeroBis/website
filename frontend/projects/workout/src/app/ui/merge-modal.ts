@@ -25,7 +25,7 @@ import { Modal } from './modal';
       [heading]="'exercises.mergeTitle' | translate: { name: source().name }"
       (closed)="closed.emit()"
     >
-      <div class="stack">
+      <div class="stack merge-form">
         <label>
           <span>{{ 'exercises.mergeTarget' | translate }}</span>
           <ab-exercise-picker
