@@ -616,6 +616,15 @@ form.inline {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The scrolling modal body clips the picker's floating list: reserve its
+   height (label + input + 16rem list) so it overlays without being cut, with
+   the buttons kept at the bottom so nothing jumps when the list opens. */
+.merge-form {
+  min-height: 22rem;
+  > .fields:last-child {
+    margin-top: auto;
+  }
+}
 .details {
   display: grid;
   gap: 1rem;
