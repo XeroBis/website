@@ -1,8 +1,8 @@
 """Import/export in the old app's JSON formats (see features.md "File formats").
 
 Exercises and equipment are referenced by name, matched case-insensitively.
-Imports skip (and report) items naming an unknown exercise or an equipment its
-exercise doesn't have, workouts identical to one the user already has, and
+Imports skip (and report) items naming an unknown exercise, an equipment its
+exercise doesn't have, or a setting value its equipment doesn't fit, workouts identical to one the user already has, and
 templates/circuits whose name the user already uses.
 """
 
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from domains.workout import entries
 from domains.workout import models as m
 from domains.workout import schemas as s
-from domains.workout.catalog import apply_exercise
+from domains.workout.catalog import apply_equipment_settings, apply_exercise
 
 # ── export ───────────────────────────────────────────────────────────────────
 
@@ -37,7 +37,18 @@ def _member_file(row) -> dict:
     }
     # Only when ticked, so files without equipment keep their old shape.
     if row.equipment_links:
-        result["equipments"] = [eq.name for eq in entries.equipments_out(row)]
+        equipments = entries.equipments_out(row)
+        result["equipments"] = [eq.name for eq in equipments]
+        names = {eq.id: eq.name for eq in equipments}
+        if row.setting_values:
+            result["settings"] = [
+                {
+                    "equipment": names[v.equipment_id],
+                    "name": v.name,
+                    "value": v.value,
+                }
+                for v in entries.setting_values_out(row)
+            ]
     return result
 
 
@@ -113,17 +124,37 @@ def equipment_ids_by_name(
     return {(exercise_id, name): eq_id for exercise_id, name, eq_id in rows}
 
 
+def settings_by_name(
+    db: Session, equipment_ids: Iterable[int]
+) -> dict[tuple[int, str], m.EquipmentSetting]:
+    """(equipment id, lowercased setting name) -> setting."""
+    rows = db.scalars(
+        select(m.EquipmentSetting).where(
+            m.EquipmentSetting.equipment_id.in_(set(equipment_ids))
+        )
+    )
+    return {(st.equipment_id, st.name.lower()): st for st in rows}
+
+
 @dataclass(frozen=True, slots=True)
 class Lookup:
-    """Names in a file -> ids, for the exercises and equipment that exist."""
+    """Names in a file -> ids, for the exercises, equipment and settings that
+    exist."""
 
     exercises: dict[str, int]
     equipments: dict[tuple[int, str], int]
+    settings: dict[tuple[int, str], m.EquipmentSetting]
 
     @classmethod
     def load(cls, db: Session, names: set[str]) -> Lookup:
         exercises = exercise_ids_by_name(db, names)
-        return cls(exercises, equipment_ids_by_name(db, exercises.values()))
+        equipments = equipment_ids_by_name(db, exercises.values())
+        return cls(exercises, equipments, settings_by_name(db, equipments.values()))
+
+    def setting(self, exercise_id: int, value) -> m.EquipmentSetting | None:
+        """The setting a file value names, if its equipment is the exercise's."""
+        equipment_id = self.equipments.get((exercise_id, value.equipment.lower()))
+        return self.settings.get((equipment_id, value.name.lower()))
 
 
 def _missing(file_entries, ids: Lookup) -> str | None:
@@ -143,6 +174,14 @@ def _missing(file_entries, ids: Lookup) -> str | None:
         for name in e.equipments:
             if (exercise_id, name.lower()) not in ids.equipments:
                 return f"unknown equipment for {e.exercise_name}: {name}"
+        ticked = {name.lower() for name in e.equipments}
+        for value in e.settings:
+            label = f"{e.exercise_name}: {value.equipment} {value.name}"
+            setting = ids.setting(exercise_id, value)
+            if setting is None or value.equipment.lower() not in ticked:
+                return f"unknown setting for {label}"
+            if (setting.type == "number") == isinstance(value.value, str):
+                return f"{setting.type} expected for {label}"
     return None
 
 
@@ -156,6 +195,13 @@ def _resolved(file_entries, ids: Lookup) -> list:
             sets=f.sets,
             equipment_ids=[
                 ids.equipments[(exercise_id, name.lower())] for name in f.equipments
+            ],
+            setting_values=[
+                SimpleNamespace(
+                    setting_id=ids.setting(exercise_id, v).id, value=v.value
+                )
+                for v in f.settings
+                if v.value != ""
             ],
         )
 
@@ -187,6 +233,7 @@ def _member_key(member) -> tuple:
         member.exercise_id,
         tuple(_set_key(st) for st in member.sets),
         tuple(sorted(entries.equipment_ids(member))),
+        tuple(sorted(entries.setting_values(member).items())),
     )
 
 
@@ -353,21 +400,45 @@ def import_exercises(db: Session, files: list[s.ExerciseFile]) -> s.ImportResult
     return result
 
 
-def import_equipments(db: Session, names: list[str]) -> s.ImportResult:
+def equipment_file(equipment: m.Equipment) -> str | dict:
+    """A plain name, or `{name, settings}` when it has some."""
+    if not equipment.settings:
+        return equipment.name
+    return {
+        "name": equipment.name,
+        "settings": [{"name": st.name, "type": st.type} for st in equipment.settings],
+    }
+
+
+def import_equipments(
+    db: Session, files: list[str | s.EquipmentFile]
+) -> s.ImportResult:
+    """Creates the equipments not there yet; a row failing validation is
+    skipped."""
     result = s.ImportResult()
     taken = {name.lower() for name in db.scalars(select(m.Equipment.name))}
-    for raw in names:
-        name = raw.strip()
-        if not name:
+    for f in files:
+        raw = f if isinstance(f, str) else f.model_dump()
+        if isinstance(f, str) and not f.strip():
             continue
-        if len(name) > 100:
+        try:
+            body = s.EquipmentIn.model_validate(
+                {"name": raw} if isinstance(raw, str) else raw
+            )
+        except ValidationError as exc:
             result.skipped += 1
-            result.ignored.append(f"{name[:40]}… (name too long)")
-        elif name.lower() in taken:
+            label = (raw if isinstance(raw, str) else raw["name"]).strip()
+            label = label if len(label) <= 40 else f"{label[:40]}…"
+            reason = exc.errors()[0]["msg"].removeprefix("Value error, ")
+            result.ignored.append(f"{label} ({reason})")
+            continue
+        if body.name.lower() in taken:
             result.skipped += 1
-            result.ignored.append(f"{name} (already there)")
-        else:
-            taken.add(name.lower())
-            db.add(m.Equipment(name=name))
-            result.created += 1
+            result.ignored.append(f"{body.name} (already there)")
+            continue
+        taken.add(body.name.lower())
+        equipment = m.Equipment(name=body.name)
+        apply_equipment_settings(db, equipment, body.settings or [])
+        db.add(equipment)
+        result.created += 1
     return result

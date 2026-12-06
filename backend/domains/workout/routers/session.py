@@ -108,6 +108,10 @@ def start_session(
         entries.build(session, entries.WORKOUT, planned)
     db.add(session)
     try:
+        # Equipment copied without values gets the latest ones (this
+        # flushes, hence inside the try).
+        for row in session.exercises:
+            entries.prefill_settings(db, user.id, row, entries.equipment_ids(row))
         db.commit()
     except IntegrityError:
         # Started concurrently (uq_workouts_one_in_progress).
@@ -190,7 +194,8 @@ def set_equipments(
     user: User = Depends(workout_user),
     db: Session = Depends(get_db),
 ):
-    """Tick the equipment used, among the exercise's (empty: not specified)."""
+    """Tick the equipment used, among the exercise's (empty: not specified).
+    Newly ticked equipment gets its settings' latest values."""
     row = _session_row(db, user, row_id)
     entries.check_equipments(
         db,
@@ -200,7 +205,34 @@ def set_equipments(
             )
         ],
     )
+    before = set(entries.equipment_ids(row))
     entries.set_equipments(row, entries.WORKOUT, body.equipment_ids)
+    added = [i for i in body.equipment_ids if i not in before]
+    entries.prefill_settings(db, user.id, row, added)
+    db.commit()
+    db.refresh(row)
+    return entries.exercise_out(row)
+
+
+@router.put("/exercises/{row_id}/settings", response_model=s.ExerciseEntryOut)
+def set_setting_values(
+    row_id: int,
+    body: s.EntrySettingsIn,
+    user: User = Depends(workout_user),
+    db: Session = Depends(get_db),
+):
+    """Replace the setting values of the equipment ticked on the entry."""
+    row = _session_row(db, user, row_id)
+    entries.check_settings(
+        db,
+        [
+            SimpleNamespace(
+                equipment_ids=entries.equipment_ids(row),
+                setting_values=body.setting_values,
+            )
+        ],
+    )
+    entries.set_setting_values(row, entries.WORKOUT, entries.setting_values(body))
     db.commit()
     db.refresh(row)
     return entries.exercise_out(row)

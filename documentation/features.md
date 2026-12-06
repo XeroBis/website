@@ -129,9 +129,9 @@ A workout log: workouts made of exercises with their sets (and circuits), a shar
 ### File formats
 
 Same as the old app, so its exports import as-is:
-- `workouts.json`: `[{date, duration_minutes, exercises: [entry]}]`; an entry is `{type: "exercise", exercise_name, sets: [set], equipments?: [name]}` or `{type: "circuit", name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?}]}`. `equipments` (new) is the equipment ticked on the entry, among its exercise's; written only when some is ticked, and optional on import, so older files still import. Older exports' `"strength"` / `"cardio"` entries (and very old cardio entries with `intervals` / `duration_s` / `distance_m` instead of `sets`) are read too. A set has any of `reps, weight_kg, duration_s, distance_m, speed_kmh, difficulty`.
-- `templates.json`: `[{name, exercises: [entry]}]`. `circuits.json` (new): `[{name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?}]}]`.
-- Admin files: the same lists wrapped as `[{user_email, workouts}]` / `[{user_email, templates}]`; `exercises.json`: `[{name, type, muscles: [{name, intensity}], equipments: [name]}]`; `equipments.json`: `[name]`.
+- `workouts.json`: `[{date, duration_minutes, exercises: [entry]}]`; an entry is `{type: "exercise", exercise_name, sets: [set], equipments?: [name]}` or `{type: "circuit", name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?, settings?}]}`. `equipments` (new) is the equipment ticked on the entry, among its exercise's; written only when some is ticked, and optional on import, so older files still import. `settings` (new) is `[{equipment, name, value}]`, the values of those equipment's settings (number or text); written only when there are some, optional on import. Older exports' `"strength"` / `"cardio"` entries (and very old cardio entries with `intervals` / `duration_s` / `distance_m` instead of `sets`) are read too. A set has any of `reps, weight_kg, duration_s, distance_m, speed_kmh, difficulty`.
+- `templates.json`: `[{name, exercises: [entry]}]`. `circuits.json` (new): `[{name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?, settings?}]}]`.
+- Admin files: the same lists wrapped as `[{user_email, workouts}]` / `[{user_email, templates}]`; `exercises.json`: `[{name, type, muscles: [{name, intensity}], equipments: [name]}]`; `equipments.json`: `[name | {name, settings: [{name, type}]}]` (an object only for an equipment with settings, so older files still import).
 - The catalog is loaded from the admin page (the old repo's `data/exercises.json` and `data/equipments.json`, or a prod export); nothing seeds it automatically.
 
 ### API (`/api/workout`)
@@ -142,15 +142,15 @@ Every route needs a session (401) and the `workout` app (403); unsafe ones also 
 |---|---|---|
 | `GET /users` | → workout users `{id, pseudo}`, current user first, then by pseudo | |
 | `GET /muscles` | → the 16 muscle names | |
-| `GET /exercises` | → every exercise `{id, name, type, muscles: [{name, intensity}], equipments: [{id, name}]}` by name | |
+| `GET /exercises` | → every exercise `{id, name, type, muscles: [{name, intensity}], equipments: [equipment]}` by name | |
 | `GET /exercises/{id}` | → exercise | 404 |
 | `POST /exercises` | `{name, type, muscles, equipments: [name]}` (unknown equipment names are created) → 201 exercise | 409 name taken, 422 |
 | `PUT /exercises/{id}` | admin; same body → exercise | 403, 404, 409, 422 |
 | `DELETE /exercises/{id}` | admin → 204 | 403, 404, 409 in use |
 | `GET /exercises/{id}/usage` | admin → `{workouts, templates, circuits}`: how many of each use it, every user, live sessions counted as workouts | 403, 404 |
 | `POST /exercises/{id}/merge` | admin; `{into_id}` → the kept exercise: every entry using `{id}` (workouts, live sessions, templates, saved circuits) now uses `into_id`, sets untouched, then `{id}` is deleted; one transaction | 403, 404 either id unknown, 422 into itself |
-| `GET /equipments` · `POST /equipments` | → `[{id, name}]` · `{name}` → 201 | 409, 422 |
-| `PUT /equipments/{id}` · `DELETE /equipments/{id}` | admin; `{name}` → equipment · → 204 (unlinked from exercises) | 403, 404, 409, 422 |
+| `GET /equipments` · `POST /equipments` | → `[{id, name, settings: [{id, name, type}]}]` · `{name, settings?: [{name, type}]}` → 201 | 409, 422 |
+| `PUT /equipments/{id}` · `DELETE /equipments/{id}` | admin; `{name, settings?: [{id?, name, type}]}` (`settings` omitted: unchanged; else the new list in order: with `id` kept, without created, left out deleted with their values) → equipment · → 204 (unlinked from exercises) | 403, 404, 409 name taken or type change of a setting with values, 422 (unknown setting id too) |
 | `GET /workouts?user_id&date_from&date_to&exercise_id&limit&offset` | → completed workouts, newest first (`limit` 1–100, default 20) | 404, 422 |
 | `GET /workouts/{id}?user_id` | → workout | 404 |
 | `POST /workouts` | `{date, duration_minutes, exercises: [entry]}` → 201 workout | 404 unknown exercise, 422 (equipment not the exercise's too) |
@@ -165,7 +165,8 @@ Every route needs a session (401) and the `workout` app (403); unsafe ones also 
 | `DELETE /session` | discard → 204 | 404 none |
 | `POST /session/finish` | `{checked_set_ids, date?}` → completed workout | 404 |
 | `POST /session/exercises` · `DELETE /session/exercises/{id}` | `{exercise_id, circuit_id?}` → 201 entry · → 204 | 404 |
-| `PUT /session/exercises/{id}/equipments` | `{equipment_ids}` (among the exercise's; `[]` = not specified) → entry | 404, 422 |
+| `PUT /session/exercises/{id}/equipments` | `{equipment_ids}` (among the exercise's; `[]` = not specified; newly ticked ones get their latest setting values, unticked ones lose theirs) → entry | 404, 422 |
+| `PUT /session/exercises/{id}/settings` | `{setting_values: [{setting_id, value}]}` (replaces the entry's values) → entry | 404, 422 |
 | `POST /session/circuits` · `DELETE /session/circuits/{id}` | `{name?, duration_minutes?, rounds?, exercise_ids}` → 201 circuit · → 204 | 404 |
 | `POST /session/exercises/{id}/sets` · `PUT /session/sets/{id}` · `DELETE /session/sets/{id}` | set → 201 set · set → set · → 204 | 404, 422 |
 | `GET /workouts/export` · `POST /workouts/import` | your workouts file · file → `{created, skipped, ignored: [reason]}` | 422 |
@@ -175,11 +176,11 @@ Every route needs a session (401) and the `workout` app (403); unsafe ones also 
 | `GET /admin/templates/export?user_ids` · `POST /admin/templates/import` | admin; same | 403, 422 |
 | `GET /admin/circuits/export?user_ids` · `POST /admin/circuits/import` | admin; same for saved circuits | 403, 422 |
 | `GET /admin/exercises/export` · `POST /admin/exercises/import` | admin; creates or updates by name → `{created, updated, skipped, ignored}` | 403, 422 |
-| `GET /admin/equipments/export` · `POST /admin/equipments/import` | admin; existing names skipped | 403, 422 |
+| `GET /admin/equipments/export` · `POST /admin/equipments/import` | admin; with their settings; existing names skipped, invalid rows skipped and listed | 403, 422 |
 | `DELETE /admin/workouts?user_ids` · `DELETE /admin/templates?user_ids` · `DELETE /admin/circuits?user_ids` | admin → 204 | 403 |
 | `DELETE /admin/exercises` · `DELETE /admin/equipments` | admin → 204 | 403, 409 an exercise is used |
 
-A workout is `{id, user_id, status, date, duration_minutes, started_at, ended_at, exercises: [entry]}`; an entry is `{id, type: "exercise", exercise_id, exercise, sets: [{id, …set}], equipments: [{id, name}]}` (sent as `equipment_ids: [id]`, optional) or `{id, type: "circuit", name, duration_minutes, rounds, exercises: [exercise entry]}`. Templates are `{id, user_id, name, exercises}`, saved circuits `{id, name, duration_minutes, rounds, exercises}`.
+A workout is `{id, user_id, status, date, duration_minutes, started_at, ended_at, exercises: [entry]}`; an entry is `{id, type: "exercise", exercise_id, exercise, sets: [{id, …set}], equipments: [equipment], setting_values: [{setting_id, equipment_id, name, type, value}]}` (sent as `equipment_ids: [id]` and `setting_values: [{setting_id, value}]`, both optional; values by equipment name, then setting order; an equipment is `{id, name, settings: [{id, name, type}]}`) or `{id, type: "circuit", name, duration_minutes, rounds, exercises: [exercise entry]}`. Templates are `{id, user_id, name, exercises}`, saved circuits `{id, name, duration_minutes, rounds, exercises}`.
 
 Stats: `{date_from, date_to` (the range used: the query's, else first and last workout), `workouts, exercises, volume_kg, days: [{date, workout_ids}], weeks: [{week_start, workouts, volume_kg}]` (every week of the range, Monday first, zeros included), `weekdays: [7 counts, Monday first], top_exercises: [{name, count}], muscles: [{name, total, exercises: [{name, count}]}], progression: [{exercise_id, name, equipments: [{id, name}], points: [{date, max_weight_kg, est_1rm_kg}]}]}` (one line per exercise and equipment combination with at least one weighted set, none ticked being its own line; by name, then equipment names).
 
@@ -189,7 +190,9 @@ Stats: `{date_from, date_to` (the range used: the query's, else first and last w
 - Exercise: type `strength` or `cardio`; muscles from the list, intensity 1–3, no repeats; at most 30 muscles and 20 equipments.
 - Workout: date required, duration ≥ 1 minute; 1–100 entries; an exercise entry has 1–100 sets; a circuit 1–50 exercises, duration 1–1440 minutes, rounds 1–1000, name ≤ 100. Templates the same without date/duration. Sets: see the ranges in data-model.md. The forms check the same before sending.
 - Entry equipment: at most 20, repeats dropped, each one of the entry's exercise's equipment (422 otherwise).
-- Import: a file must be a JSON list of the expected shape (422 otherwise); items failing per-item checks (unknown exercise, equipment its exercise doesn't have, duplicate, unknown email, unknown muscle) are skipped and listed rather than failing the whole file.
+- Equipment settings: at most 10, name trimmed 1–50 chars and unique per equipment case-insensitively, type `text` or `number` (422).
+- Setting values: a number between −1 000 000 and 1 000 000, or a text trimmed to ≤ 100 chars (empty = no value); at most one per setting; each for a setting of an equipment ticked on the entry, of its type (422).
+- Import: a file must be a JSON list of the expected shape (422 otherwise); items failing per-item checks (unknown exercise, equipment its exercise doesn't have, unknown or mistyped setting, duplicate, unknown email, unknown muscle) are skipped and listed rather than failing the whole file.
 
 ## Cards — `cards.alanbignon.com`
 

@@ -30,6 +30,7 @@ from domains.workout.muscles import MUSCLES
 SCHEMA = {"schema": "workout"}
 EXERCISE_TYPES = ("strength", "cardio")
 WORKOUT_STATUSES = ("in_progress", "completed")
+SETTING_TYPES = ("text", "number")
 
 
 # ── catalog ──────────────────────────────────────────────────────────────────
@@ -51,12 +52,46 @@ exercise_equipments = Table(
 )
 
 
+class EquipmentSetting(Base):
+    """A setting of an equipment (seat height, back angle…), whose value is
+    recorded on each entry that ticks the equipment."""
+
+    __tablename__ = "equipment_settings"
+    __table_args__ = (
+        CheckConstraint(f"type IN {SETTING_TYPES}", name="type"),
+        SCHEMA,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    equipment_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.equipments.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
+    position: Mapped[int]
+
+
+Index(
+    "uq_equipment_settings_equipment_id_name_lower",
+    EquipmentSetting.equipment_id,
+    func.lower(EquipmentSetting.name),
+    unique=True,
+)
+
+
 class Equipment(Base):
     __tablename__ = "equipments"
     __table_args__ = SCHEMA
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text)
+
+    settings: Mapped[list[EquipmentSetting]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+        order_by=EquipmentSetting.position,
+    )
 
 
 class ExerciseMuscle(Base):
@@ -169,10 +204,36 @@ class EquipmentLink:
         return relationship(Equipment, lazy="selectin")
 
 
-def _equipment_links(model: str):
+def _entry_rows(model: str):
     return relationship(
         model, cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
     )
+
+
+class SettingValue:
+    """The value of an equipment setting on an exercise entry: text or number
+    as the setting's type says. The setting's equipment is ticked on the entry
+    (checked on write; values go when it is unticked)."""
+
+    setting_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.equipment_settings.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    value_text: Mapped[str | None] = mapped_column(Text)
+    value_number: Mapped[float | None] = mapped_column(Double)
+
+    @declared_attr
+    def setting(cls) -> Mapped[EquipmentSetting]:
+        return relationship(EquipmentSetting, lazy="selectin")
+
+    @property
+    def value(self) -> str | float:
+        return self.value_text if self.value_number is None else self.value_number
+
+
+def _one_value():
+    return CheckConstraint("num_nonnulls(value_text, value_number) = 1", name="value")
 
 
 # ── workouts ─────────────────────────────────────────────────────────────────
@@ -241,8 +302,11 @@ class WorkoutExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[WorkoutSet]] = _sets("WorkoutSet")
-    equipment_links: Mapped[list[WorkoutExerciseEquipment]] = _equipment_links(
+    equipment_links: Mapped[list[WorkoutExerciseEquipment]] = _entry_rows(
         "WorkoutExerciseEquipment"
+    )
+    setting_values: Mapped[list[WorkoutExerciseSetting]] = _entry_rows(
+        "WorkoutExerciseSetting"
     )
 
 
@@ -258,6 +322,16 @@ class WorkoutSet(SetValues, Base):
 class WorkoutExerciseEquipment(EquipmentLink, Base):
     __tablename__ = "workout_exercise_equipments"
     __table_args__ = SCHEMA
+
+    workout_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.workout_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+
+class WorkoutExerciseSetting(SettingValue, Base):
+    __tablename__ = "workout_exercise_settings"
+    __table_args__ = (_one_value(), SCHEMA)
 
     workout_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.workout_exercises.id", ondelete="CASCADE"),
@@ -311,8 +385,11 @@ class TemplateExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[TemplateSet]] = _sets("TemplateSet")
-    equipment_links: Mapped[list[TemplateExerciseEquipment]] = _equipment_links(
+    equipment_links: Mapped[list[TemplateExerciseEquipment]] = _entry_rows(
         "TemplateExerciseEquipment"
+    )
+    setting_values: Mapped[list[TemplateExerciseSetting]] = _entry_rows(
+        "TemplateExerciseSetting"
     )
 
 
@@ -328,6 +405,16 @@ class TemplateSet(SetValues, Base):
 class TemplateExerciseEquipment(EquipmentLink, Base):
     __tablename__ = "template_exercise_equipments"
     __table_args__ = SCHEMA
+
+    template_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.template_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+
+class TemplateExerciseSetting(SettingValue, Base):
+    __tablename__ = "template_exercise_settings"
+    __table_args__ = (_one_value(), SCHEMA)
 
     template_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.template_exercises.id", ondelete="CASCADE"),
@@ -365,8 +452,11 @@ class SavedCircuitExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[SavedCircuitSet]] = _sets("SavedCircuitSet")
-    equipment_links: Mapped[list[SavedCircuitExerciseEquipment]] = _equipment_links(
+    equipment_links: Mapped[list[SavedCircuitExerciseEquipment]] = _entry_rows(
         "SavedCircuitExerciseEquipment"
+    )
+    setting_values: Mapped[list[SavedCircuitExerciseSetting]] = _entry_rows(
+        "SavedCircuitExerciseSetting"
     )
 
 
@@ -383,6 +473,16 @@ class SavedCircuitSet(SetValues, Base):
 class SavedCircuitExerciseEquipment(EquipmentLink, Base):
     __tablename__ = "saved_circuit_exercise_equipments"
     __table_args__ = SCHEMA
+
+    circuit_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.saved_circuit_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+
+class SavedCircuitExerciseSetting(SettingValue, Base):
+    __tablename__ = "saved_circuit_exercise_settings"
+    __table_args__ = (_one_value(), SCHEMA)
 
     circuit_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.saved_circuit_exercises.id", ondelete="CASCADE"),
