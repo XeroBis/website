@@ -4,6 +4,7 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
+from domains.workout import entries
 from domains.workout import models as m
 from domains.workout import schemas as s
 
@@ -42,9 +43,10 @@ def compute(
     times_done: Counter[str] = Counter()
     muscle_totals: Counter[str] = Counter()
     muscle_exercises: defaultdict[str, Counter[str]] = defaultdict(Counter)
-    # exercise id -> date -> (max weight, max estimated 1RM)
-    best: defaultdict[int, dict[date, tuple[float, float]]] = defaultdict(dict)
-    names: dict[int, str] = {}
+    # (exercise id, equipment ids) -> date -> (max weight, max estimated 1RM):
+    # one line per equipment combination, as their weights don't compare.
+    best: defaultdict[tuple, dict[date, tuple[float, float]]] = defaultdict(dict)
+    lines: dict[tuple, tuple[str, list[s.EquipmentOut]]] = {}
 
     for workout in workouts:
         week = monday(workout.date)
@@ -63,11 +65,12 @@ def compute(
             volume += row_volume
             week_volume[week] += row_volume
             if weighted:
-                names[exercise.id] = exercise.name
+                line = (exercise.id, tuple(sorted(entries.equipment_ids(row))))
+                lines[line] = (exercise.name, entries.equipments_out(row))
                 top = max(set_.weight_kg for set_ in weighted)
                 top_1rm = max(est_1rm(st.weight_kg, st.reps) for st in weighted)
-                previous = best[exercise.id].get(workout.date, (0.0, 0.0))
-                best[exercise.id][workout.date] = (
+                previous = best[line].get(workout.date, (0.0, 0.0))
+                best[line][workout.date] = (
                     max(previous[0], top),
                     max(previous[1], top_1rm),
                 )
@@ -106,8 +109,9 @@ def compute(
         ],
         progression=[
             s.Progression(
-                exercise_id=exercise_id,
-                name=names[exercise_id],
+                exercise_id=line[0],
+                name=lines[line][0],
+                equipments=lines[line][1],
                 points=[
                     s.ProgressPoint(
                         date=day, max_weight_kg=weight, est_1rm_kg=round(one_rm, 1)
@@ -115,11 +119,17 @@ def compute(
                     for day, (weight, one_rm) in sorted(points.items())
                 ],
             )
-            for exercise_id, points in sorted(
-                best.items(), key=lambda item: names[item[0]].lower()
+            for line, points in sorted(
+                best.items(), key=lambda i: _line_key(lines[i[0]])
             )
         ],
     )
+
+
+def _line_key(line: tuple[str, list[s.EquipmentOut]]) -> tuple:
+    """By exercise name, then equipment names (none ticked first)."""
+    name, equipments = line
+    return (name.lower(), [eq.name.lower() for eq in equipments])
 
 
 def _by_count(counter: Counter[str]) -> list[s.NameCount]:

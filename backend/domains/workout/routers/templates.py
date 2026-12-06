@@ -62,7 +62,7 @@ def get_template(
 def _save(db: Session, user: User, template: m.Template, body: s.TemplateIn):
     if entries.name_taken(db, m.Template, user.id, body.name, template.id):
         raise HTTPException(status.HTTP_409_CONFLICT, NAME_TAKEN)
-    entries.check_exercises_exist(db, entries.exercise_ids(body.exercises))
+    entries.check_entries(db, body.exercises)
     template.name = body.name
     entries.build(template, entries.TEMPLATE, body.exercises)
     db.add(template)

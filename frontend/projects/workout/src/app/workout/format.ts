@@ -160,6 +160,11 @@ export function aggregateEquipments(exercises: ExerciseEntry[]): Equipment[] {
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The equipment ticked on an entry, as one line (`Barbell + Bench`); '' when none. */
+export function equipmentLabel(equipments: { name: string }[]): string {
+  return equipments.map((eq) => eq.name).join(' + ');
+}
+
 /** Fields shown by default: reps + weight for strength, duration + distance for cardio. */
 export function defaultFields(type: 'strength' | 'cardio' | null | undefined): SetField[] {
   return type === 'cardio' ? ['duration_s', 'distance_m'] : ['reps', 'weight_kg'];

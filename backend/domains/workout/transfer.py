@@ -1,10 +1,13 @@
 """Import/export in the old app's JSON formats (see features.md "File formats").
 
-Exercises are referenced by name, matched case-insensitively. Imports skip
-(and report) items naming an unknown exercise, workouts identical to one the
-user already has, and templates/circuits whose name the user already uses.
+Exercises and equipment are referenced by name, matched case-insensitively.
+Imports skip (and report) items naming an unknown exercise or an equipment its
+exercise doesn't have, workouts identical to one the user already has, and
+templates/circuits whose name the user already uses.
 """
 
+from collections.abc import Iterable
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 from pydantic import ValidationError
@@ -27,11 +30,15 @@ def _sets_file(row) -> list[dict]:
 
 
 def _member_file(row) -> dict:
-    return {
+    result = {
         "type": "exercise",
         "exercise_name": row.exercise.name,
         "sets": _sets_file(row),
     }
+    # Only when ticked, so files without equipment keep their old shape.
+    if row.equipment_links:
+        result["equipments"] = [eq.name for eq in entries.equipments_out(row)]
+    return result
 
 
 def _circuit_fields(circuit) -> dict:
@@ -77,13 +84,7 @@ def circuit_file(circuit: m.SavedCircuit) -> dict:
 
 
 def _names(file_entries) -> set[str]:
-    names: set[str] = set()
-    for entry in file_entries:
-        if entry.type == "circuit":
-            names.update(member.exercise_name for member in entry.exercises)
-        else:
-            names.add(entry.exercise_name)
-    return names
+    return {member.exercise_name for member in entries.members(file_entries)}
 
 
 def exercise_ids_by_name(db: Session, names: set[str]) -> dict[str, int]:
@@ -98,16 +99,65 @@ def exercise_ids_by_name(db: Session, names: set[str]) -> dict[str, int]:
     return dict(rows.all())
 
 
-def _missing(file_entries, ids: dict[str, int]) -> str | None:
-    missing = sorted(n for n in _names(file_entries) if n.lower() not in ids)
-    return missing[0] if missing else None
+def equipment_ids_by_name(
+    db: Session, exercise_ids: Iterable[int]
+) -> dict[tuple[int, str], int]:
+    """(exercise id, lowercased equipment name) -> equipment id, for each
+    equipment of these exercises."""
+    links = m.exercise_equipments.c
+    rows = db.execute(
+        select(links.exercise_id, func.lower(m.Equipment.name), m.Equipment.id)
+        .join(m.Equipment, m.Equipment.id == links.equipment_id)
+        .where(links.exercise_id.in_(set(exercise_ids)))
+    )
+    return {(exercise_id, name): eq_id for exercise_id, name, eq_id in rows}
 
 
-def _resolved(file_entries, ids: dict[str, int]) -> list:
+@dataclass(frozen=True, slots=True)
+class Lookup:
+    """Names in a file -> ids, for the exercises and equipment that exist."""
+
+    exercises: dict[str, int]
+    equipments: dict[tuple[int, str], int]
+
+    @classmethod
+    def load(cls, db: Session, names: set[str]) -> Lookup:
+        exercises = exercise_ids_by_name(db, names)
+        return cls(exercises, equipment_ids_by_name(db, exercises.values()))
+
+
+def _missing(file_entries, ids: Lookup) -> str | None:
+    """Why the entries can't be imported (the first unknown name), if so."""
+    exercises = entries.members(file_entries)
+    missing = sorted(
+        {
+            e.exercise_name
+            for e in exercises
+            if e.exercise_name.lower() not in ids.exercises
+        }
+    )
+    if missing:
+        return f"unknown exercise: {missing[0]}"
+    for e in exercises:
+        exercise_id = ids.exercises[e.exercise_name.lower()]
+        for name in e.equipments:
+            if (exercise_id, name.lower()) not in ids.equipments:
+                return f"unknown equipment for {e.exercise_name}: {name}"
+    return None
+
+
+def _resolved(file_entries, ids: Lookup) -> list:
     """File entries -> objects `entries.build` accepts (exercise ids)."""
 
     def member(f):
-        return SimpleNamespace(exercise_id=ids[f.exercise_name.lower()], sets=f.sets)
+        exercise_id = ids.exercises[f.exercise_name.lower()]
+        return SimpleNamespace(
+            exercise_id=exercise_id,
+            sets=f.sets,
+            equipment_ids=[
+                ids.equipments[(exercise_id, name.lower())] for name in f.equipments
+            ],
+        )
 
     result = []
     for entry in file_entries:
@@ -133,7 +183,11 @@ def _set_key(set_) -> tuple:
 
 
 def _member_key(member) -> tuple:
-    return (member.exercise_id, tuple(_set_key(st) for st in member.sets))
+    return (
+        member.exercise_id,
+        tuple(_set_key(st) for st in member.sets),
+        tuple(sorted(entries.equipment_ids(member))),
+    )
 
 
 def _entries_key(items) -> tuple:
@@ -178,12 +232,12 @@ def import_workouts(
             )
         )
     }
-    ids = exercise_ids_by_name(db, {n for f in files for n in _names(f.exercises)})
+    ids = Lookup.load(db, {n for f in files for n in _names(f.exercises)})
     for f in files:
         missing = _missing(f.exercises, ids)
         if missing:
             result.skipped += 1
-            result.ignored.append(f"{f.date} (unknown exercise: {missing})")
+            result.ignored.append(f"{f.date} ({missing})")
             continue
         resolved = _resolved(f.exercises, ids)
         key = _workout_key(f.date, f.duration_minutes, resolved)
@@ -214,12 +268,12 @@ def import_templates(
     db: Session, user_id: int, files: list[s.TemplateFile], result: s.ImportResult
 ) -> None:
     taken = _taken_names(db, m.Template, user_id)
-    ids = exercise_ids_by_name(db, {n for f in files for n in _names(f.exercises)})
+    ids = Lookup.load(db, {n for f in files for n in _names(f.exercises)})
     for f in files:
         missing = _missing(f.exercises, ids)
         if missing:
             result.skipped += 1
-            result.ignored.append(f"{f.name} (unknown exercise: {missing})")
+            result.ignored.append(f"{f.name} ({missing})")
         elif f.name.lower() in taken:
             result.skipped += 1
             result.ignored.append(f"{f.name} (name already used)")
@@ -235,16 +289,12 @@ def import_circuits(
     db: Session, user_id: int, files: list[s.SavedCircuitFile], result: s.ImportResult
 ) -> None:
     taken = _taken_names(db, m.SavedCircuit, user_id)
-    ids = exercise_ids_by_name(
-        db, {e.exercise_name for f in files for e in f.exercises}
-    )
+    ids = Lookup.load(db, {n for f in files for n in _names(f.exercises)})
     for f in files:
-        missing = sorted(
-            e.exercise_name for e in f.exercises if e.exercise_name.lower() not in ids
-        )
+        missing = _missing(f.exercises, ids)
         if missing:
             result.skipped += 1
-            result.ignored.append(f"{f.name} (unknown exercise: {missing[0]})")
+            result.ignored.append(f"{f.name} ({missing})")
         elif f.name.lower() in taken:
             result.skipped += 1
             result.ignored.append(f"{f.name} (name already used)")
@@ -257,14 +307,7 @@ def import_circuits(
                 rounds=f.rounds,
             )
             entries.build_members(
-                circuit,
-                entries.SAVED_CIRCUIT,
-                [
-                    SimpleNamespace(
-                        exercise_id=ids[e.exercise_name.lower()], sets=e.sets
-                    )
-                    for e in f.exercises
-                ],
+                circuit, entries.SAVED_CIRCUIT, _resolved(f.exercises, ids)
             )
             db.add(circuit)
             result.created += 1

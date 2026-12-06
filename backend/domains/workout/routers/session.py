@@ -3,6 +3,7 @@ from a template or a past workout), edited set by set, then finished
 (keeping only checked sets) or discarded."""
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
@@ -177,6 +178,29 @@ def add_exercise(
     else:
         row.position = _next_position(session)
     session.exercises.append(row)
+    db.commit()
+    db.refresh(row)
+    return entries.exercise_out(row)
+
+
+@router.put("/exercises/{row_id}/equipments", response_model=s.ExerciseEntryOut)
+def set_equipments(
+    row_id: int,
+    body: s.EntryEquipmentsIn,
+    user: User = Depends(workout_user),
+    db: Session = Depends(get_db),
+):
+    """Tick the equipment used, among the exercise's (empty: not specified)."""
+    row = _session_row(db, user, row_id)
+    entries.check_equipments(
+        db,
+        [
+            SimpleNamespace(
+                exercise_id=row.exercise_id, equipment_ids=body.equipment_ids
+            )
+        ],
+    )
+    entries.set_equipments(row, entries.WORKOUT, body.equipment_ids)
     db.commit()
     db.refresh(row)
     return entries.exercise_out(row)

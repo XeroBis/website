@@ -22,7 +22,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from core.database import Base
 from domains.workout.muscles import MUSCLES
@@ -155,6 +155,26 @@ def _exercise():
     return relationship(Exercise, lazy="selectin")
 
 
+class EquipmentLink:
+    """An equipment used on an exercise entry, one of its exercise's (checked
+    on write; links go when the equipment is deleted or taken off the
+    exercise)."""
+
+    equipment_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.equipments.id", ondelete="CASCADE"), primary_key=True
+    )
+
+    @declared_attr
+    def equipment(cls) -> Mapped[Equipment]:
+        return relationship(Equipment, lazy="selectin")
+
+
+def _equipment_links(model: str):
+    return relationship(
+        model, cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
 # ── workouts ─────────────────────────────────────────────────────────────────
 
 
@@ -221,6 +241,9 @@ class WorkoutExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[WorkoutSet]] = _sets("WorkoutSet")
+    equipment_links: Mapped[list[WorkoutExerciseEquipment]] = _equipment_links(
+        "WorkoutExerciseEquipment"
+    )
 
 
 class WorkoutSet(SetValues, Base):
@@ -229,6 +252,16 @@ class WorkoutSet(SetValues, Base):
 
     workout_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.workout_exercises.id", ondelete="CASCADE"), index=True
+    )
+
+
+class WorkoutExerciseEquipment(EquipmentLink, Base):
+    __tablename__ = "workout_exercise_equipments"
+    __table_args__ = SCHEMA
+
+    workout_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.workout_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
     )
 
 
@@ -278,6 +311,9 @@ class TemplateExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[TemplateSet]] = _sets("TemplateSet")
+    equipment_links: Mapped[list[TemplateExerciseEquipment]] = _equipment_links(
+        "TemplateExerciseEquipment"
+    )
 
 
 class TemplateSet(SetValues, Base):
@@ -286,6 +322,16 @@ class TemplateSet(SetValues, Base):
 
     template_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.template_exercises.id", ondelete="CASCADE"), index=True
+    )
+
+
+class TemplateExerciseEquipment(EquipmentLink, Base):
+    __tablename__ = "template_exercise_equipments"
+    __table_args__ = SCHEMA
+
+    template_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.template_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
     )
 
 
@@ -319,6 +365,9 @@ class SavedCircuitExercise(Base):
 
     exercise: Mapped[Exercise] = _exercise()
     sets: Mapped[list[SavedCircuitSet]] = _sets("SavedCircuitSet")
+    equipment_links: Mapped[list[SavedCircuitExerciseEquipment]] = _equipment_links(
+        "SavedCircuitExerciseEquipment"
+    )
 
 
 class SavedCircuitSet(SetValues, Base):
@@ -328,6 +377,16 @@ class SavedCircuitSet(SetValues, Base):
     circuit_exercise_id: Mapped[int] = mapped_column(
         ForeignKey("workout.saved_circuit_exercises.id", ondelete="CASCADE"),
         index=True,
+    )
+
+
+class SavedCircuitExerciseEquipment(EquipmentLink, Base):
+    __tablename__ = "saved_circuit_exercise_equipments"
+    __table_args__ = SCHEMA
+
+    circuit_exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("workout.saved_circuit_exercises.id", ondelete="CASCADE"),
+        primary_key=True,
     )
 
 

@@ -125,7 +125,7 @@ def merge_exercise_into(
         )
     source = _exercise_or_404(db, exercise_id)
     target = _exercise_or_404(db, body.into_id)
-    merge_exercise(db, source.id, target.id)
+    merge_exercise(db, source, target)
     db.commit()
     return target
 

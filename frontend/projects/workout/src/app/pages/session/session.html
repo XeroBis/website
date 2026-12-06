@@ -68,6 +68,12 @@
         @if (member(entry); as m) {
           <div class="member">
             <h3>{{ m.exercise.name }}</h3>
+            <ab-equipment-chips
+              [options]="m.exercise.equipments"
+              [selected]="m.equipments"
+              [disabled]="busy()"
+              (toggled)="toggleEquipment(m, $event)"
+            />
             <div class="fields">
               @for (field of fields(m); track field) {
                 <label
@@ -138,6 +144,12 @@
             <ab-icon name="trash" />
           </button>
         </div>
+        <ab-equipment-chips
+          [options]="entry.exercise.equipments"
+          [selected]="entry.equipments"
+          [disabled]="busy()"
+          (toggled)="toggleEquipment(entry, $event)"
+        />
         <table class="sets-table">
           <thead>
             <tr>
@@ -217,6 +229,7 @@
           <span class="mono push">{{ 'session.round' | translate: { n: roundsDone(e) + 1 } }}</span>
         } @else {
           <span>{{ e.exercise.name }}</span>
+          <ab-equipment-line [equipments]="e.equipments" />
           <span class="mono push">{{ doneCount(e) }}/{{ e.sets.length }}</span>
         }
       </button>

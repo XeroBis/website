@@ -15,7 +15,14 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Icon, LanguageService } from '@shared';
 
 import { summarizeSets } from '../workout/format';
-import { Exercise, SET_FIELDS, SavedCircuit, SetField, SetValues } from '../workout/models';
+import {
+  Equipment,
+  Exercise,
+  SET_FIELDS,
+  SavedCircuit,
+  SetField,
+  SetValues,
+} from '../workout/models';
 import {
   CircuitRow,
   ExerciseRow,
@@ -26,8 +33,11 @@ import {
   initialFields,
   move,
   rowsFromSavedCircuit,
+  toggleEquipment,
   toggleField,
 } from '../workout/rows';
+import { EquipmentChips } from './equipment-chips';
+import { EquipmentLine } from './equipment-line';
 import { ExercisePicker } from './exercise-picker';
 
 /** Input step and minimum of each set field (− / + always change it by 1). */
@@ -56,7 +66,16 @@ interface Item {
 @Component({
   selector: 'ab-entries-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkDrag, CdkDropList, ExercisePicker, FormsModule, Icon, TranslatePipe],
+  imports: [
+    CdkDrag,
+    CdkDropList,
+    EquipmentChips,
+    EquipmentLine,
+    ExercisePicker,
+    FormsModule,
+    Icon,
+    TranslatePipe,
+  ],
   template: `
     <div class="editor" [attr.data-view]="view()">
       <nav class="editor-list" [attr.aria-label]="'editor.exercises' | translate">
@@ -98,6 +117,10 @@ interface Item {
                       }}</span>
                     }
                   </span>
+                  <ab-equipment-line
+                    class="item-equip"
+                    [equipments]="ticked().get(row.key) ?? []"
+                  />
                   <span class="item-sum">{{ summaries().get(row.key) }}</span>
                 }
               </button>
@@ -127,6 +150,10 @@ interface Item {
                           m.exercise?.name ?? ('editor.pickExercise' | translate)
                         }}</span>
                       </span>
+                      <ab-equipment-line
+                        class="item-equip"
+                        [equipments]="ticked().get(m.key) ?? []"
+                      />
                       <span class="item-sum">{{ summaries().get(m.key) }}</span>
                     </button>
                   }
@@ -234,6 +261,13 @@ interface Item {
                 </button>
               }
             </div>
+            @if (r.exercise) {
+              <ab-equipment-chips
+                [options]="r.exercise.equipments"
+                [selected]="ticked().get(r.key) ?? []"
+                (toggled)="toggleEquipment(r, $event)"
+              />
+            }
             <div class="field-chips" role="group" [attr.aria-label]="'editor.columns' | translate">
               <span class="muted">{{ 'editor.columns' | translate }}</span>
               @for (field of allFields; track field) {
@@ -422,6 +456,19 @@ export class EntriesEditor {
     return out;
   });
 
+  /** Each exercise row's ticked equipment, for the list. */
+  protected readonly ticked = computed(() => {
+    const out = new Map<number, Equipment[]>();
+    for (const { row } of this.items()) {
+      if (row.kind !== 'exercise' || !row.exercise) continue;
+      out.set(
+        row.key,
+        row.exercise.equipments.filter((eq) => row.equipmentIds.includes(eq.id)),
+      );
+    }
+    return out;
+  });
+
   /** Rows are edited in place; this publishes the change (summaries, totals, the form). */
   protected touch(): void {
     this.rows.set([...this.rows()]);
@@ -470,12 +517,19 @@ export class EntriesEditor {
 
   protected pickExercise(row: ExerciseRow, ex: Exercise): void {
     const changedType = row.exercise?.type !== ex.type;
+    // Equipment ticked belongs to the exercise picked before.
+    if (row.exercise?.id !== ex.id) row.equipmentIds = [];
     row.exercise = ex;
     // A fresh row gets sensible starting values and columns for its type.
     if (changedType && row.sets.length === 1 && !Object.keys(row.sets[0]).length) {
       row.sets = [ex.type === 'cardio' ? { duration_s: 60 } : { reps: 10, weight_kg: 0 }];
       row.fields = initialFields(ex.type, row.sets);
     }
+    this.touch();
+  }
+
+  protected toggleEquipment(row: ExerciseRow, id: number): void {
+    toggleEquipment(row, id);
     this.touch();
   }
 

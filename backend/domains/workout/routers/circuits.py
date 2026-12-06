@@ -40,7 +40,7 @@ def get_circuit(
 def _save(db: Session, user: User, circuit: m.SavedCircuit, body: s.SavedCircuitIn):
     if entries.name_taken(db, m.SavedCircuit, user.id, body.name, circuit.id):
         raise HTTPException(status.HTTP_409_CONFLICT, NAME_TAKEN)
-    entries.check_exercises_exist(db, {e.exercise_id for e in body.exercises})
+    entries.check_entries(db, body.exercises)
     circuit.name = body.name
     circuit.duration_minutes = body.duration_minutes
     circuit.rounds = body.rounds

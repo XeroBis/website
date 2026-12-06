@@ -6,6 +6,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Icon } from '@shared';
 
 import { ConfirmButton } from '../../ui/confirm-button';
+import { EquipmentChips } from '../../ui/equipment-chips';
+import { EquipmentLine } from '../../ui/equipment-line';
 import { ExercisePicker } from '../../ui/exercise-picker';
 import { WorkoutApi, errorMessage } from '../../workout/api';
 import { defaultFields, formatClock, isoDate } from '../../workout/format';
@@ -43,7 +45,16 @@ function storedChecked(sessionId: number): Set<number> {
 /** The live session: start, log sets with a rest timer, circuit rounds, finish or discard. */
 @Component({
   selector: 'ab-session',
-  imports: [ConfirmButton, ExercisePicker, FormsModule, Icon, RouterLink, TranslatePipe],
+  imports: [
+    ConfirmButton,
+    EquipmentChips,
+    EquipmentLine,
+    ExercisePicker,
+    FormsModule,
+    Icon,
+    RouterLink,
+    TranslatePipe,
+  ],
   templateUrl: './session.html',
 })
 export class SessionPage {
@@ -250,6 +261,23 @@ export class SessionPage {
       next.delete(set.id);
       this.setChecked(next);
       this.touch();
+    });
+  }
+
+  // ── equipment ──
+
+  /** Ticks or unticks an equipment, saved at once. */
+  protected toggleEquipment(ex: ExerciseEntry, id: number): Promise<void> {
+    const ids = ex.equipments.map((eq) => eq.id);
+    const next = ids.includes(id) ? ids.filter((e) => e !== id) : [...ids, id];
+    return this.attempt(async () => {
+      this.busy.set(true);
+      try {
+        ex.equipments = (await this.api.setSessionEquipments(ex.id, next)).equipments;
+        this.touch();
+      } finally {
+        this.busy.set(false);
+      }
     });
   }
 

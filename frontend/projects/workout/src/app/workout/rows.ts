@@ -22,6 +22,8 @@ export interface ExerciseRow {
   sets: SetValues[];
   /** Columns shown in the sets table, in `SET_FIELDS` order. */
   fields: SetField[];
+  /** Equipment ticked, among the exercise's. */
+  equipmentIds: number[];
 }
 
 export interface CircuitRow {
@@ -42,6 +44,7 @@ export function blankExercise(): ExerciseRow {
     exercise: null,
     sets: [{}],
     fields: defaultFields(null),
+    equipmentIds: [],
   };
 }
 
@@ -87,6 +90,7 @@ function exerciseRow(e: ExerciseEntry): ExerciseRow {
     exercise: e.exercise,
     sets,
     fields: initialFields(e.exercise.type, sets),
+    equipmentIds: e.equipments.map((eq) => eq.id),
   };
 }
 
@@ -136,7 +140,11 @@ function members(rows: ExerciseRow[], counter: { n: number }): MemberInput[] | R
     counter.n++;
     if (!row.exercise) return { key: 'editor.errPick', params: { n: counter.n } };
     if (!row.sets.length) return { key: 'editor.errSets', params: { n: counter.n } };
-    out.push({ exercise_id: row.exercise.id, sets: row.sets.map(cleanSet) });
+    out.push({
+      exercise_id: row.exercise.id,
+      sets: row.sets.map(cleanSet),
+      equipment_ids: row.equipmentIds,
+    });
   }
   return out;
 }
@@ -191,6 +199,13 @@ export function rowTotals(rows: Row[]): { exercises: number; sets: number; volum
 
 export function isRowError(v: unknown): v is RowError {
   return !Array.isArray(v);
+}
+
+/** Ticks or unticks an equipment on a row. */
+export function toggleEquipment(row: ExerciseRow, id: number): void {
+  row.equipmentIds = row.equipmentIds.includes(id)
+    ? row.equipmentIds.filter((e) => e !== id)
+    : [...row.equipmentIds, id];
 }
 
 export function move<T>(list: T[], i: number, by: -1 | 1): T[] {
