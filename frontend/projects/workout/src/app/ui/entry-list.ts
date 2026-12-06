@@ -80,7 +80,7 @@ type Block =
           <span class="badge" [attr.data-type]="r.entry.exercise.type">{{
             'type.' + r.entry.exercise.type | translate
           }}</span>
-          <ab-equipment-line [equipments]="r.entry.equipments" />
+          <ab-equipment-line [equipments]="r.entry.equipments" [values]="r.entry.setting_values" />
         </span>
         <span class="entry-sets">
           @if (!r.summary.same) {

@@ -26,7 +26,7 @@ import { SetLines } from './set-lines';
           <div class="history-row" data-testid="history-row">
             <div class="history-date">{{ row.date | date: 'mediumDate' : undefined : lang() }}</div>
             @for (entry of row.entries; track entry.id) {
-              <ab-equipment-line [equipments]="entry.equipments" />
+              <ab-equipment-line [equipments]="entry.equipments" [values]="entry.setting_values" />
               <ab-set-lines [sets]="entry.sets" />
             }
           </div>
