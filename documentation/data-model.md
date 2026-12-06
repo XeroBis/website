@@ -156,11 +156,16 @@ Index `ix_workouts_user_id_date` on `(user_id, date)`. Partial unique index `uq_
 
 Every field is optional, so one set shape covers strength (reps × weight), cardio (duration, distance, speed) and anything in between.
 
+#### `workout.workout_exercise_equipments`
+
+The equipment used on an exercise entry (migration `0020`): `(workout_exercise_id, equipment_id)` PK, both FKs `ON DELETE CASCADE`. Zero, one or several per entry, each one of the entry's exercise's equipment (`exercise_equipments`); none = not specified.
+
 ### Templates and saved circuits
 
 Same shape as workouts, per user:
 - `workout.templates` (`id`, `user_id` FK `ON DELETE CASCADE`, `name`), `template_circuits`, `template_exercises`, `template_sets`: the same columns as their `workout_*` counterparts, with `template_id`.
 - `workout.saved_circuits` (`id`, `user_id`, `name`, `duration_minutes`, `rounds`): one reusable circuit; `saved_circuit_exercises` (`circuit_id`, `exercise_id`, `position`) and `saved_circuit_sets`.
+- Entry equipment: `template_exercise_equipments` (`template_exercise_id`, `equipment_id`) and `saved_circuit_exercise_equipments` (`circuit_exercise_id`, `equipment_id`), like `workout_exercise_equipments`.
 
 `name` is 1–100 chars, trimmed, unique per user case-insensitively (`uq_templates_user_id_name_lower`, `uq_saved_circuits_user_id_name_lower`).
 
@@ -168,10 +173,11 @@ Same shape as workouts, per user:
 
 - **Scoping**: every route needs the `workout` app (grant or admin). Writes only ever touch the current user's rows; anyone else's workout, template, circuit or set is a 404.
 - **Read-only sharing**: any workout user can read another workout user's completed workouts, stats and templates (not their saved circuits or live session), by passing `user_id`. A `user_id` who can't use workout is a 404.
-- **Catalog**: shared by every workout user. Any workout user can add an exercise or equipment; only admins edit or delete them. An exercise used by a workout, template or saved circuit can't be deleted (409). An admin can instead **merge** it into another exercise: every `workout_exercises`, `template_exercises` and `saved_circuit_exercises` row pointing at it is repointed to the kept exercise (sets untouched), then it is deleted, in one transaction. The kept exercise's name, type, muscles and equipment don't change.
-- **Live session**: starting one creates an `in_progress` workout (409 if one exists). From a template, or from a completed workout (your own or a workout user's you can read, "Repeat"): its top-level exercises are copied with their sets (planned, or the logged ones as the plan); circuits are copied with their exercises but no sets (the round counter starts at round 1). **Finish** keeps only the sets the user checked, then removes exercises left without sets and circuits left without exercises, and sets `ended_at`, `date` (the browser's local date, else `started_at`'s UTC date), `duration_minutes` (elapsed, rounded, at least 1) and `status = completed`. **Discard** deletes it.
-- **Volume** = Σ reps × weight over sets with both and weight > 0. **Estimated 1RM** = weight × (1 + reps / 30) (Epley).
-- **Import** matches exercises by name case-insensitively. A workout identical to one the user already has (same date, duration and entries, including within the same file) is skipped, as is a template or saved circuit whose name the user already uses. An item naming an unknown exercise is skipped and reported.
+- **Catalog**: shared by every workout user. Any workout user can add an exercise or equipment; only admins edit or delete them. An exercise used by a workout, template or saved circuit can't be deleted (409). An admin can instead **merge** it into another exercise: every `workout_exercises`, `template_exercises` and `saved_circuit_exercises` row pointing at it is repointed to the kept exercise (sets untouched), then it is deleted, in one transaction. The kept exercise's name, type and muscles don't change; it gains the merged exercise's equipment, so the moved entries keep theirs.
+- **Entry equipment**: an entry's equipment must be among its exercise's (else 422). Taking an equipment off an exercise (admin edit) unticks it on that exercise's entries; deleting an equipment unticks it everywhere. Sets are untouched either way.
+- **Live session**: starting one creates an `in_progress` workout (409 if one exists). From a template, or from a completed workout (your own or a workout user's you can read, "Repeat"): its top-level exercises are copied with their sets (planned, or the logged ones as the plan) and equipment; circuits are copied with their exercises but no sets (the round counter starts at round 1). **Finish** keeps only the sets the user checked, then removes exercises left without sets and circuits left without exercises, and sets `ended_at`, `date` (the browser's local date, else `started_at`'s UTC date), `duration_minutes` (elapsed, rounded, at least 1) and `status = completed`. **Discard** deletes it.
+- **Volume** = Σ reps × weight over sets with both and weight > 0. **Estimated 1RM** = weight × (1 + reps / 30) (Epley). **Progression** has one line per exercise and equipment combination (entries with none ticked form their own line): weights on a machine and with dumbbells don't compare.
+- **Import** matches exercises, and each entry's equipment among its exercise's, by name case-insensitively. A workout identical to one the user already has (same date, duration and entries with their equipment, including within the same file) is skipped, as is a template or saved circuit whose name the user already uses. An item naming an unknown exercise, or an equipment its exercise doesn't have, is skipped and reported.
 
 ## `cards`
 

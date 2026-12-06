@@ -36,6 +36,33 @@ def apply_exercise(db: Session, exercise: m.Exercise, body: s.ExerciseIn) -> Non
         m.ExerciseMuscle(muscle=mu.name, intensity=mu.intensity) for mu in body.muscles
     ]
     exercise.equipments = equipments_by_name(db, body.equipments)
+    if exercise.id is not None:
+        _drop_entry_equipments(
+            db, exercise.id, [eq.id for eq in exercise.equipments if eq.id is not None]
+        )
+
+
+# Each entry-equipment link table, with its entry column and entry table.
+_ENTRY_EQUIPMENTS = (
+    (m.WorkoutExerciseEquipment.workout_exercise_id, m.WorkoutExercise),
+    (m.TemplateExerciseEquipment.template_exercise_id, m.TemplateExercise),
+    (m.SavedCircuitExerciseEquipment.circuit_exercise_id, m.SavedCircuitExercise),
+)
+
+
+def _drop_entry_equipments(db: Session, exercise_id: int, kept: list[int]) -> None:
+    """Entries of the exercise lose the equipment it no longer has; their sets
+    stay readable."""
+    for entry_column, entry in _ENTRY_EQUIPMENTS:
+        link = entry_column.class_
+        db.execute(
+            delete(link).where(
+                link.equipment_id.not_in(kept),
+                entry_column.in_(
+                    select(entry.id).where(entry.exercise_id == exercise_id)
+                ),
+            )
+        )
 
 
 def exercise_in_use(exercise_id_column):
@@ -68,9 +95,14 @@ def exercise_usage(db: Session, exercise_id: int) -> s.ExerciseUsage:
     return s.ExerciseUsage(workouts=workouts, templates=templates, circuits=circuits)
 
 
-def merge_exercise(db: Session, source_id: int, target_id: int) -> None:
-    """Point every entry using `source_id` at `target_id` (sets untouched),
-    then delete `source_id`. The caller commits, so it's all or nothing."""
+def merge_exercise(db: Session, source: m.Exercise, target: m.Exercise) -> None:
+    """Point every entry using `source` at `target` (sets and ticked equipment
+    untouched), then delete `source`. `target` gains the source's equipment,
+    so the moved entries' equipment stays among its own. The caller commits,
+    so it's all or nothing."""
+    target.equipments += [eq for eq in source.equipments if eq not in target.equipments]
+    db.flush()
+    source_id, target_id = source.id, target.id
     for model, _ in _USES:
         db.execute(
             update(model)

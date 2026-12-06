@@ -121,7 +121,7 @@ A workout log: workouts made of exercises with their sets (and circuits), a shar
   - Finish keeps only checked sets (see data-model.md) and opens `/workouts`. Checked sets are remembered in the browser, so reloading the page during a session keeps them.
 - `/templates`: the viewed user's templates by name, collapsed by default (name, entry count and buttons; click the name to show or hide its entries), with a search box above them (every word must appear in the template's name, a circuit's name or an exercise's name). Each has **Details**, and for your own **Start session**, **Edit**, **Delete**; for someone else's, **Copy to my templates** (named like the original, with " (2)", " (3)"… if you already use that name). **New template** → `/templates/new`. `/templates/new`, `/templates/:id`: name + entries editor.
 - `/circuits`: your saved circuits (name, duration, rounds, exercises with planned sets), **Edit**, **Delete**. `/circuits/new`, `/circuits/:id`: name (required), duration, rounds, exercise rows.
-- `/exercises`: the catalog, filtered in the browser by name, type and muscles (map in toggle mode). Each row: name (opens its history), type badge, **Details** (muscle map and equipment). **New exercise** (any workout user, `/exercises/new`): name, type, muscles with intensity, equipment checkboxes. Admins also get **Edit** (`/exercises/:id`, same form), **Merge into…** and **Delete** (refused with a message while the exercise is used). **Merge into…** opens a dialog: pick the exercise to keep (the exercise picker, without the one being merged), then it states how many workouts (live sessions included), templates and saved circuits will move to it, sets unchanged, before **Merge**; the merged exercise is then deleted and the kept one's name, type, muscles and equipment stay as they were. Used to clean up duplicates ("Rowing barbell" into "Bent over row").
+- `/exercises`: the catalog, filtered in the browser by name, type and muscles (map in toggle mode). Each row: name (opens its history), type badge, **Details** (muscle map and equipment). **New exercise** (any workout user, `/exercises/new`): name, type, muscles with intensity, equipment checkboxes. Admins also get **Edit** (`/exercises/:id`, same form), **Merge into…** and **Delete** (refused with a message while the exercise is used). **Merge into…** opens a dialog: pick the exercise to keep (the exercise picker, without the one being merged), then it states how many workouts (live sessions included), templates and saved circuits will move to it, sets unchanged, before **Merge**; the merged exercise is then deleted and the kept one's name, type and muscles stay as they were, while it gains the merged one's equipment (the moved entries keep the equipment ticked on them). Used to clean up duplicates ("Rowing barbell" into "Bent over row").
 - `/equipments`: the equipment list with a name filter; **New equipment** for everyone, inline **Edit** and **Delete** (confirmed) for admins.
 - `/data`: your own import/export, one section each for workouts, templates and saved circuits: **Export** downloads `workouts.json` / `templates.json` / `circuits.json`; **Import** reads such a file (checked in the browser first, with the path of the first problem), then shows "N imported, M skipped" and the list of skipped items with the reason.
 - `/admin` (admins; others → `/`): catalog import/export (`exercises.json`, `equipments.json`); workouts, templates and saved circuits import/export for the users ticked in a checklist (multi-user files, the old app's `[{user_email, workouts}]` / `[{user_email, templates}]`, and `[{user_email, circuits}]` (new)); **Delete all** workouts / templates / saved circuits of the ticked users, all exercises, all equipments (each confirmed).
@@ -129,8 +129,8 @@ A workout log: workouts made of exercises with their sets (and circuits), a shar
 ### File formats
 
 Same as the old app, so its exports import as-is:
-- `workouts.json`: `[{date, duration_minutes, exercises: [entry]}]`; an entry is `{type: "exercise", exercise_name, sets: [set]}` or `{type: "circuit", name, duration_minutes, rounds, exercises: [{exercise_name, sets}]}`. Older exports' `"strength"` / `"cardio"` entries (and very old cardio entries with `intervals` / `duration_s` / `distance_m` instead of `sets`) are read too. A set has any of `reps, weight_kg, duration_s, distance_m, speed_kmh, difficulty`.
-- `templates.json`: `[{name, exercises: [entry]}]`. `circuits.json` (new): `[{name, duration_minutes, rounds, exercises: [{exercise_name, sets}]}]`.
+- `workouts.json`: `[{date, duration_minutes, exercises: [entry]}]`; an entry is `{type: "exercise", exercise_name, sets: [set], equipments?: [name]}` or `{type: "circuit", name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?}]}`. `equipments` (new) is the equipment ticked on the entry, among its exercise's; written only when some is ticked, and optional on import, so older files still import. Older exports' `"strength"` / `"cardio"` entries (and very old cardio entries with `intervals` / `duration_s` / `distance_m` instead of `sets`) are read too. A set has any of `reps, weight_kg, duration_s, distance_m, speed_kmh, difficulty`.
+- `templates.json`: `[{name, exercises: [entry]}]`. `circuits.json` (new): `[{name, duration_minutes, rounds, exercises: [{exercise_name, sets, equipments?}]}]`.
 - Admin files: the same lists wrapped as `[{user_email, workouts}]` / `[{user_email, templates}]`; `exercises.json`: `[{name, type, muscles: [{name, intensity}], equipments: [name]}]`; `equipments.json`: `[name]`.
 - The catalog is loaded from the admin page (the old repo's `data/exercises.json` and `data/equipments.json`, or a prod export); nothing seeds it automatically.
 
@@ -153,18 +153,19 @@ Every route needs a session (401) and the `workout` app (403); unsafe ones also 
 | `PUT /equipments/{id}` · `DELETE /equipments/{id}` | admin; `{name}` → equipment · → 204 (unlinked from exercises) | 403, 404, 409, 422 |
 | `GET /workouts?user_id&date_from&date_to&exercise_id&limit&offset` | → completed workouts, newest first (`limit` 1–100, default 20) | 404, 422 |
 | `GET /workouts/{id}?user_id` | → workout | 404 |
-| `POST /workouts` | `{date, duration_minutes, exercises: [entry]}` → 201 workout | 404 unknown exercise, 422 |
+| `POST /workouts` | `{date, duration_minutes, exercises: [entry]}` → 201 workout | 404 unknown exercise, 422 (equipment not the exercise's too) |
 | `PUT /workouts/{id}` · `DELETE /workouts/{id}` | full replace → workout · → 204 | 404, 422 |
 | `GET /stats?user_id&date_from&date_to` | → dashboard aggregates (below) | 404, 422 |
 | `GET /templates?user_id` · `GET /templates/{id}?user_id` | → templates by name · template | 404 |
 | `POST /templates` · `PUT /templates/{id}` · `DELETE /templates/{id}` | `{name, exercises}` → 201 / template / 204 | 404, 409 name taken, 422 |
 | `POST /templates/{id}/copy?user_id` | → 201 your copy | 404 |
-| `GET /circuits` · `GET /circuits/{id}` · `POST` · `PUT /{id}` · `DELETE /{id}` | your saved circuits; `{name, duration_minutes, rounds, exercises: [{exercise_id, sets}]}` | 404, 409, 422 |
+| `GET /circuits` · `GET /circuits/{id}` · `POST` · `PUT /{id}` · `DELETE /{id}` | your saved circuits; `{name, duration_minutes, rounds, exercises: [{exercise_id, sets, equipment_ids?}]}` | 404, 409, 422 |
 | `GET /session` | → your live session, or `null` | |
 | `POST /session` | `{template_id?}` or `{workout_id?, user_id?}` (a completed workout, yours or `user_id`'s) → 201 session | 404 template / workout, 409 one running, 422 both given |
 | `DELETE /session` | discard → 204 | 404 none |
 | `POST /session/finish` | `{checked_set_ids, date?}` → completed workout | 404 |
 | `POST /session/exercises` · `DELETE /session/exercises/{id}` | `{exercise_id, circuit_id?}` → 201 entry · → 204 | 404 |
+| `PUT /session/exercises/{id}/equipments` | `{equipment_ids}` (among the exercise's; `[]` = not specified) → entry | 404, 422 |
 | `POST /session/circuits` · `DELETE /session/circuits/{id}` | `{name?, duration_minutes?, rounds?, exercise_ids}` → 201 circuit · → 204 | 404 |
 | `POST /session/exercises/{id}/sets` · `PUT /session/sets/{id}` · `DELETE /session/sets/{id}` | set → 201 set · set → set · → 204 | 404, 422 |
 | `GET /workouts/export` · `POST /workouts/import` | your workouts file · file → `{created, skipped, ignored: [reason]}` | 422 |
@@ -178,16 +179,17 @@ Every route needs a session (401) and the `workout` app (403); unsafe ones also 
 | `DELETE /admin/workouts?user_ids` · `DELETE /admin/templates?user_ids` · `DELETE /admin/circuits?user_ids` | admin → 204 | 403 |
 | `DELETE /admin/exercises` · `DELETE /admin/equipments` | admin → 204 | 403, 409 an exercise is used |
 
-A workout is `{id, user_id, status, date, duration_minutes, started_at, ended_at, exercises: [entry]}`; an entry is `{id, type: "exercise", exercise_id, exercise, sets: [{id, …set}]}` or `{id, type: "circuit", name, duration_minutes, rounds, exercises: [exercise entry]}`. Templates are `{id, user_id, name, exercises}`, saved circuits `{id, name, duration_minutes, rounds, exercises}`.
+A workout is `{id, user_id, status, date, duration_minutes, started_at, ended_at, exercises: [entry]}`; an entry is `{id, type: "exercise", exercise_id, exercise, sets: [{id, …set}], equipments: [{id, name}]}` (sent as `equipment_ids: [id]`, optional) or `{id, type: "circuit", name, duration_minutes, rounds, exercises: [exercise entry]}`. Templates are `{id, user_id, name, exercises}`, saved circuits `{id, name, duration_minutes, rounds, exercises}`.
 
-Stats: `{date_from, date_to` (the range used: the query's, else first and last workout), `workouts, exercises, volume_kg, days: [{date, workout_ids}], weeks: [{week_start, workouts, volume_kg}]` (every week of the range, Monday first, zeros included), `weekdays: [7 counts, Monday first], top_exercises: [{name, count}], muscles: [{name, total, exercises: [{name, count}]}], progression: [{exercise_id, name, points: [{date, max_weight_kg, est_1rm_kg}]}]}` (exercises with at least one weighted set, by name).
+Stats: `{date_from, date_to` (the range used: the query's, else first and last workout), `workouts, exercises, volume_kg, days: [{date, workout_ids}], weeks: [{week_start, workouts, volume_kg}]` (every week of the range, Monday first, zeros included), `weekdays: [7 counts, Monday first], top_exercises: [{name, count}], muscles: [{name, total, exercises: [{name, count}]}], progression: [{exercise_id, name, equipments: [{id, name}], points: [{date, max_weight_kg, est_1rm_kg}]}]}` (one line per exercise and equipment combination with at least one weighted set, none ticked being its own line; by name, then equipment names).
 
 ### Validation
 
 - Exercise / equipment / template / circuit name: trimmed, 1–100 chars; exercise and equipment names unique case-insensitively, template and saved-circuit names per user (409).
 - Exercise: type `strength` or `cardio`; muscles from the list, intensity 1–3, no repeats; at most 30 muscles and 20 equipments.
 - Workout: date required, duration ≥ 1 minute; 1–100 entries; an exercise entry has 1–100 sets; a circuit 1–50 exercises, duration 1–1440 minutes, rounds 1–1000, name ≤ 100. Templates the same without date/duration. Sets: see the ranges in data-model.md. The forms check the same before sending.
-- Import: a file must be a JSON list of the expected shape (422 otherwise); items failing per-item checks (unknown exercise, duplicate, unknown email, unknown muscle) are skipped and listed rather than failing the whole file.
+- Entry equipment: at most 20, repeats dropped, each one of the entry's exercise's equipment (422 otherwise).
+- Import: a file must be a JSON list of the expected shape (422 otherwise); items failing per-item checks (unknown exercise, equipment its exercise doesn't have, duplicate, unknown email, unknown muscle) are skipped and listed rather than failing the whole file.
 
 ## Cards — `cards.alanbignon.com`
 

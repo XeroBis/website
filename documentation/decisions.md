@@ -387,3 +387,11 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **What**: `make lint` also runs `prettier --write` on the frontend (in the `frontend` container, the host's Node being too old), and CI's `lint` job runs `prettier --check`; the whole frontend was reformatted once. The `audit` workflow no longer runs on pull requests, only on push to `main`, weekly and by hand.
 - **Over**: Prettier only from the on-edit hook, which skips files edited while the container is down or outside Claude, so 60 files had drifted; and the audit on every PR.
 - **Why**: formatting is now enforced like black on the backend. The audit's findings are about dependencies, not the PR's change, so on a PR they only added a red check unrelated to the work; the push to `main` and the weekly run still catch them.
+
+## Workout: equipment ticked on each logged exercise (2026-12-06)
+
+- **What**: every exercise entry (workouts, live session, templates, saved circuits) records zero, one or several equipments, among its exercise's (link tables `workout_exercise_equipments`, `template_exercise_equipments`, `saved_circuit_exercise_equipments`, migration `0020`). Strength progression has one line per exercise and equipment combination.
+- **Over**: grouping separate exercises under a parent movement, or merging near-duplicates ("Chest press" on a Basic Fit machine vs with dumbbells at home) while ignoring equipment.
+- **Why**: one exercise per movement keeps the catalog and the stats together, and the entry says what was used, so machine and dumbbell weights are never mixed in one progression line.
+- **Link tables per entry kind, checked in the API, over a composite FK to `exercise_equipments`**: a composite FK would need the exercise id copied on each link and kept in step on merge. Instead writes are checked (422), taking an equipment off an exercise unticks it on that exercise's entries, deleting an equipment cascades, and a merge gives the kept exercise the merged one's equipment so moved entries keep theirs.
+- **Exports write `equipments` only when some is ticked**: files without equipment keep the old shape, and older files import unchanged.

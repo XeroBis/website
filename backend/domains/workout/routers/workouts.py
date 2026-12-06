@@ -72,7 +72,7 @@ def get_workout(
 
 
 def _save(db: Session, workout: m.Workout, body: s.WorkoutIn) -> s.WorkoutOut:
-    entries.check_exercises_exist(db, entries.exercise_ids(body.exercises))
+    entries.check_entries(db, body.exercises)
     workout.date = body.date
     workout.duration_minutes = body.duration_minutes
     entries.build(workout, entries.WORKOUT, body.exercises)

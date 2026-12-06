@@ -4,6 +4,7 @@ import datetime as dt
 from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -33,6 +34,12 @@ OptionalName = Annotated[
     BeforeValidator(_blank_to_none),
 ]
 CircuitMinutes = Annotated[int, Field(ge=1, le=1440)]
+# Equipment ticked on an entry, among its exercise's; repeats are dropped.
+EquipmentIds = Annotated[
+    list[int],
+    Field(max_length=20),
+    AfterValidator(lambda ids: list(dict.fromkeys(ids))),
+]
 Rounds = Annotated[int, Field(ge=1, le=1000)]
 
 
@@ -133,6 +140,7 @@ class MemberIn(BaseModel):
 
     exercise_id: int
     sets: list[SetIn] = Field(min_length=1, max_length=100)
+    equipment_ids: EquipmentIds = []
 
 
 class ExerciseEntryIn(MemberIn):
@@ -160,6 +168,7 @@ class ExerciseEntryOut(BaseModel):
     exercise_id: int
     exercise: ExerciseOut
     sets: list[SetOut]
+    equipments: list[EquipmentOut]
 
 
 class CircuitEntryOut(BaseModel):
@@ -252,6 +261,10 @@ class SessionAddCircuit(CircuitFields):
     exercise_ids: list[int] = Field(default=[], max_length=50)
 
 
+class EntryEquipmentsIn(BaseModel):
+    equipment_ids: EquipmentIds
+
+
 class SessionFinish(BaseModel):
     checked_set_ids: list[int] = []
     # The browser's local date; else the start's UTC date.
@@ -290,8 +303,11 @@ class ProgressPoint(BaseModel):
 
 
 class Progression(BaseModel):
+    """One line per exercise and equipment combination (none ticked is one)."""
+
     exercise_id: int
     name: str
+    equipments: list[EquipmentOut]
     points: list[ProgressPoint]
 
 
@@ -316,6 +332,8 @@ class FileMember(BaseModel):
     type: Literal["exercise"] = "exercise"
     exercise_name: str = Field(min_length=1, max_length=100)
     sets: list[SetIn] = Field(default=[], max_length=100)
+    # Names, among the exercise's equipment. Missing in older files.
+    equipments: list[Name] = Field(default=[], max_length=20)
 
 
 class FileExercise(FileMember):

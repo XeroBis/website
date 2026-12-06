@@ -47,6 +47,7 @@ WRITES = [
     ("DELETE", "/session", None),
     ("POST", "/session/finish", {}),
     ("POST", "/session/exercises", {"exercise_id": 1}),
+    ("PUT", "/session/exercises/1/equipments", {"equipment_ids": []}),
     ("DELETE", "/session/exercises/1", None),
     ("POST", "/session/circuits", {}),
     ("DELETE", "/session/circuits/1", None),
