@@ -442,8 +442,9 @@ def export_sets_missing_text(
     """The cards of these sets the user owns no copy of (shopping list), in
     lists of up to 150 headed `<Prints> i/n` (see `MISSING_BLOCK_SIZE`), as a
     TCGplayer/PTCGL or Cardmarket list: names in `language` (moves and sets
-    English). Standard lines and the Cardmarket lines naming an Additionals
-    product share the main list; every other print has its own."""
+    English). The standard print has the first list to itself, every reverse
+    print (plain or ball) shares the next one, and any other print has its
+    own."""
     prints = _selected_prints(variant_type)
     card = m.CardCatalog
     # The Sets page's order: newest first, World Championships last.
@@ -461,10 +462,9 @@ def export_sets_missing_text(
     if unknown:
         raise not_found(f"Set {', '.join(unknown)}")
     set_rank = {code: i for i, code in enumerate(known)}
-    # Standard lines and the prints a Cardmarket line names (an Additionals
-    # product) share the main list; any other print gets its own, to be set
-    # by hand on import.
-    lists: dict[str | None, list[tuple[m.CardCatalog, str]]] = {}
+    # Standard never shares a list with a reverse, and all the reverses go
+    # together, so each list is imported with a single print setting.
+    lists: dict[str, list[tuple[m.CardCatalog, str]]] = {}
     for variant in prints:
         cards = db.scalars(
             _missing_query(
@@ -476,14 +476,10 @@ def export_sets_missing_text(
                 known,
             )
         ).all()
-        for card in cards:
-            named = variant == "standard" or (
-                format == "cardmarket"
-                and decklists.additionals_version(card, variant) is not None
-            )
-            lists.setdefault(None if named else variant, []).append((card, variant))
+        key = "reverse" if variant.startswith("reverse") else variant
+        lists.setdefault(key, []).extend((card, variant) for card in cards)
     blocks = []
-    for key in sorted(lists, key=lambda k: -1 if k is None else variant_sort_key(k)):
+    for key in sorted(lists, key=variant_sort_key):
         lines = sorted(lists[key], key=lambda line: _missing_line_order(line, set_rank))
         label = " + ".join(
             _print_label(v) for v in prints if any(line[1] == v for line in lines)

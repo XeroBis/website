@@ -675,15 +675,17 @@ def test_missing_export_names_the_additionals_product(client):
     assert reverse.text.endswith("1x Bayleef (V.1) (Ascended Heroes: Additionals)")
     assert missing_text(client, ["ASC"]).text.endswith("1x Bayleef (Ascended Heroes)")
     every_print = ["standard", "reverse", "reverse_friendball"]
-    # Cardmarket names these reverses: one list, by card then print.
+    # Standard alone, then every reverse print in one list, by card then print.
     assert missing_text(client, ["ASC"], variant_type=every_print).text == (
-        "Standard + Reverse + Reverse Friendball 1/1\n"
+        "Standard 1/1\n"
         "1x Bayleef (Ascended Heroes)\n"
+        "\n"
+        "Reverse + Reverse Friendball 1/1\n"
         "1x Bayleef (V.1) (Ascended Heroes: Additionals)\n"
         "1x Bayleef (V.2) (Ascended Heroes: Additionals)"
     )
     # A card without a ball has no Additionals product: its reverse is a
-    # plain line, in its own list.
+    # plain line, still in the reverse list.
     add_catalog_card(
         set_code="ASC",
         set_name="Ascended Heroes",
@@ -695,19 +697,32 @@ def test_missing_export_names_the_additionals_product(client):
     assert missing_text(client, ["ASC"], variant_type="reverse").text == (
         "Reverse 1/1\n"
         "1x Bayleef (V.1) (Ascended Heroes: Additionals)\n"
-        "\n"
-        "Reverse 1/1\n"
         "1x Balloon (Ascended Heroes)"
     )
-    # TCGplayer can't: one list per print.
+    # Same grouping in TCGplayer format.
     tcgplayer = missing_text(
         client, ["ASC"], variant_type=every_print, format="tcgplayer"
     ).text
     assert [line for line in tcgplayer.splitlines() if "1/1" in line] == [
         "Standard 1/1",
-        "Reverse 1/1",
-        "Reverse Friendball 1/1",
+        "Reverse + Reverse Friendball 1/1",
     ]
+
+
+def test_missing_export_keeps_other_prints_apart(client):
+    add_catalog_card(
+        set_code="ASC",
+        set_name="Ascended Heroes",
+        name="Bayleef",
+        variants=("standard", "reverse_pokeball", "stamp_league"),
+    )
+    prints = ["standard", "reverse_pokeball", "stamp_league"]
+    headers = [
+        line
+        for line in missing_text(client, ["ASC"], variant_type=prints).text.split("\n")
+        if "1/1" in line
+    ]
+    assert headers == ["Standard 1/1", "Reverse Pokeball 1/1", "Stamp League 1/1"]
 
 
 def test_missing_export_options(client, base_set):
