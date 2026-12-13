@@ -17,7 +17,8 @@ def line(set_code="SSP", card_number="057", name="Pikachu ex", variant="standard
 @pytest.mark.parametrize(
     "set_code,card_number,expected",
     [
-        ("SSP", "057", ("SV08-SURGING-SPARKS", "57")),
+        ("SSP", "057", ("SV08-SURGING-SPARKS", "057")),
+        ("SSP", "11", ("SV08-SURGING-SPARKS", "011")),
         ("MEW", "151", ("SV-SCARLET-AND-VIOLET-151", "151")),
         ("BRS", "186", ("SWSH09-BRILLIANT-STARS", "186")),
         ("BRS", "187", ("SWSH09-BRILLIANT-STARS-TRAINER-GALLERY", "TG01")),
@@ -25,8 +26,8 @@ def line(set_code="SSP", card_number="057", name="Pikachu ex", variant="standard
         ("CRZ", "230", ("SWSH-CROWN-ZENITH-GALARIAN-GALLERY", "GG70")),
         ("SWSH45", "74", ("SHINING-FATES-SHINY-VAULT", "SV001")),
         ("CEL", "26", ("CELEBRATIONS-CLASSIC-COLLECTION", "")),
-        ("30C", "162", ("ME-30TH-CELEBRATION-CLASSIC-COLLECTION", "1")),
-        ("WC24", "12", (None, "12")),
+        ("30C", "162", ("ME-30TH-CELEBRATION-CLASSIC-COLLECTION", "001")),
+        ("WC24", "12", (None, "012")),
         ("SVP", "SVP001", ("SV-SCARLET-AND-VIOLET-PROMO-CARDS", "SVP001")),
     ],
 )
@@ -35,14 +36,14 @@ def test_expansion_and_number(set_code, card_number, expected):
 
 
 def test_line_shapes():
-    assert line() == "2 Pikachu ex (SV08-SURGING-SPARKS) 57"
+    assert line() == "2 Pikachu ex (SV08-SURGING-SPARKS) 057"
     # No print marker: every print reads like the standard line.
     for variant in ("reverse", "reverse_masterball", "stamp_league"):
-        assert line(variant=variant) == "2 Pikachu ex (SV08-SURGING-SPARKS) 57"
+        assert line(variant=variant) == "2 Pikachu ex (SV08-SURGING-SPARKS) 057"
     assert line("CEL", "30", "Dark Gyarados") == (
         "2 Dark Gyarados (CELEBRATIONS-CLASSIC-COLLECTION)"
     )
-    assert line("Energies", "1", "Grass Energy") == "2 Grass Energy 1"
+    assert line("Energies", "1", "Grass Energy") == "2 Grass Energy 001"
     unmatched = decklists.Entry(3, "Mystery card")
     assert cardnexus.render_cardnexus([unmatched]) == "3 Mystery card"
 
@@ -53,5 +54,5 @@ def test_names_stay_english():
     )
     entry = decklists.entry(card, 1, language="fr")
     assert decklists.render([entry], "cardnexus") == (
-        "1 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 25"
+        "1 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 025"
     )

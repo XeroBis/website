@@ -722,8 +722,8 @@ def test_missing_export_cardnexus_lists(client, base_set):
     # Lists as for Cardmarket, reverses read like standard lines. base1
     # isn't a Cardnexus expansion: no set part. Names stay English.
     assert response.text == (
-        "Standard 1/1\n1 Standard owned 1\n1 Reverse owned 2\n\n"
-        "Reverse 1/1\n1 Standard owned 1\n1 Reverse owned 2"
+        "Standard 1/1\n1 Standard owned 001\n1 Reverse owned 002\n\n"
+        "Reverse 1/1\n1 Standard owned 001\n1 Reverse owned 002"
     )
 
 

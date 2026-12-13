@@ -63,6 +63,11 @@ EXPANSIONS = {
 }
 
 
+# Cardnexus numbers a card on at least three digits ("011"); ours are
+# padded or not depending on the source.
+NUMBER_WIDTH = 3
+
+
 class Subset(NamedTuple):
     """Cards numbered after `last_main` in our catalog are, on Cardnexus, in
     `expansion`, numbered from 1 again: `prefix` + the number zero-padded to
@@ -84,26 +89,24 @@ SUBSETS = {
     # The Classic Collection reprints keep their original numbers, which
     # the catalog doesn't store.
     "CEL": Subset(25, "CELEBRATIONS-CLASSIC-COLLECTION", None),
-    "30C": Subset(161, "ME-30TH-CELEBRATION-CLASSIC-COLLECTION", ""),
+    "30C": Subset(161, "ME-30TH-CELEBRATION-CLASSIC-COLLECTION", "", NUMBER_WIDTH),
 }
-
-
-def _unpadded(card_number: str) -> str:
-    number = card_number.strip()
-    return str(int(number)) if number.isdigit() else number
 
 
 def expansion_and_number(set_code: str, card_number: str) -> tuple[str | None, str]:
     """Cardnexus's expansion code (None when it has no match) and number for one
     of our cards; an empty number is left out of the line."""
-    number = _unpadded(card_number)
+    number = card_number.strip()
+    if not number.isdigit():
+        return EXPANSIONS.get(set_code), number
+    value = int(number)
     subset = SUBSETS.get(set_code)
-    if subset and number.isdigit() and int(number) > subset.last_main:
+    if subset and value > subset.last_main:
         if subset.prefix is None:
             return subset.expansion, ""
-        position = str(int(number) - subset.last_main).zfill(subset.width)
+        position = str(value - subset.last_main).zfill(subset.width)
         return subset.expansion, subset.prefix + position
-    return EXPANSIONS.get(set_code), number
+    return EXPANSIONS.get(set_code), str(value).zfill(NUMBER_WIDTH)
 
 
 def render_cardnexus(entries: Sequence[Entry]) -> str:

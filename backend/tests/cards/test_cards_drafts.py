@@ -264,7 +264,7 @@ def test_draft_text_export_modes(client, deck, pika, rai):
         params={"format": "cardnexus", "mode": "full"},
     )
     assert cardnexus.text == (
-        "2 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 25\n"
+        "2 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 025\n"
         "2 Ditto (SV01-SCARLET-AND-VIOLET-BASE-SET) 132"
     )
 
@@ -301,7 +301,7 @@ def test_combined_drafts_pool_their_demand(client, other_client, deck, pika):
         "2x Pikachu FR [Thunder Shock] (Scarlet & Violet)"
     )
     cardnexus = export([first, second], "full", language="fr", format="cardnexus")
-    assert cardnexus.text == "2 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 25"
+    assert cardnexus.text == "2 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 025"
     other_draft = new_draft(other_client, make_deck(other_client.user_id))["id"]
     assert export([first, other_draft], "full").status_code == 404
     assert export([], "full").status_code == 422
