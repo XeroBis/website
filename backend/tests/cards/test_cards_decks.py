@@ -794,8 +794,8 @@ def test_deck_text_export(client, pika, energy):
         "2x Pikachu (Scarlet & Violet)\n10x Lightning Energy (Scarlet & Violet)"
     )
     assert client.get(url, params={"format": "cardnexus"}).text == (
-        "2 Pikachu (SV01: Scarlet & Violet Base Set) 25\n"
-        "10 Lightning Energy (SV01: Scarlet & Violet Base Set) 257"
+        "2 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 25\n"
+        "10 Lightning Energy (SV01-SCARLET-AND-VIOLET-BASE-SET) 257"
     )
     assert client.get(url, params={"format": "pdf"}).status_code == 422
 

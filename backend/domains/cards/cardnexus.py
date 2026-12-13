@@ -1,65 +1,65 @@
-"""Cardnexus text lists: `<qty> <name> (<expansion>) <number>`, one card per
-line, ` *F*` at the end for a foil (here: a reverse or ball print), no
-headers. Pasted into Cardnexus's text import, which fills a list (not the
-inventory). Names are always English; the expansion is Cardnexus's own name
-for the set (cardnexus.com/fr/explore/pokemon/expansions, December 2026),
-left out for a set it doesn't list, so Cardnexus picks the printing."""
+"""Cardnexus text lists: `<qty> <name> (<EXPANSION-CODE>) <number>`, one card
+per line, no headers. Pasted into Cardnexus's text import, which fills a list
+(not the inventory). Names are always English. The expansion code is
+Cardnexus's own (its expansion page's slug in capitals, from
+cardnexus.com/fr/explore/pokemon/expansions, December 2026), left out for a
+set it doesn't list, so Cardnexus picks the printing. Its foil marker doesn't
+apply to Pokémon: a reverse or ball print reads like the standard line, its
+print set by hand in Cardnexus (as for Cardmarket)."""
 
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
-
-from domains.cards.variant_order import BALL_VARIANTS
 
 if TYPE_CHECKING:
     from domains.cards.decklists import Entry
 
 EXPANSIONS = {
-    "DLR": "ME06: Delta Reign",
-    "30C": "ME: 30th Celebration",
-    "PBL": "ME05: Pitch Black",
-    "CRI": "ME04: Chaos Rising",
-    "POR": "ME03: Perfect Order",
-    "ASC": "ME: Ascended Heroes",
-    "PFL": "ME02: Phantasmal Flames",
-    "MEE": "MEE: Mega Evolution Energies",
-    "MEP": "ME: Mega Evolution Promo",
-    "MEG": "ME01: Mega Evolution",
-    "BLK": "SV: Black Bolt",
-    "WHT": "SV: White Flare",
-    "DRI": "SV10: Destined Rivals",
-    "JTG": "SV09: Journey Together",
-    "PRE": "SV: Prismatic Evolutions",
-    "SSP": "SV08: Surging Sparks",
-    "SCR": "SV07: Stellar Crown",
-    "SFA": "SV: Shrouded Fable",
-    "TWM": "SV06: Twilight Masquerade",
-    "TEF": "SV05: Temporal Forces",
-    "PAF": "SV: Paldean Fates",
-    "PAR": "SV04: Paradox Rift",
-    "MEW": "SV: Scarlet & Violet 151",
-    "OBF": "SV03: Obsidian Flames",
-    "PAL": "SV02: Paldea Evolved",
-    "SVE": "SVE: Scarlet & Violet Energies",
-    "SVI": "SV01: Scarlet & Violet Base Set",
-    "SVP": "SV: Scarlet & Violet Promo Cards",
-    "CRZ": "SWSH: Crown Zenith",
-    "SIT": "SWSH12: Silver Tempest",
-    "LOR": "SWSH11: Lost Origin",
-    "PGO": "Pokemon GO",
-    "ASR": "SWSH10: Astral Radiance",
-    "BRS": "SWSH09: Brilliant Stars",
-    "FST": "SWSH08: Fusion Strike",
-    "CEL": "Celebrations",
-    "EVS": "SWSH07: Evolving Skies",
-    "CRE": "SWSH06: Chilling Reign",
-    "SWSH5": "SWSH05: Battle Styles",
-    "SWSH45": "Shining Fates",
-    "SWSH4": "SWSH04: Vivid Voltage",
-    "SWSH35": "Champion's Path",
-    "SWSH3": "SWSH03: Darkness Ablaze",
-    "SWSH2": "SWSH02: Rebel Clash",
-    "SWSH1": "SWSH01: Sword & Shield Base Set",
-    "PRSWSH": "SWSH: Sword & Shield Promo Cards",
+    "DLR": "ME06-DELTA-REIGN",
+    "30C": "ME-30TH-CELEBRATION",
+    "PBL": "ME05-PITCH-BLACK",
+    "CRI": "ME04-CHAOS-RISING",
+    "POR": "ME03-PERFECT-ORDER",
+    "ASC": "ME-ASCENDED-HEROES",
+    "PFL": "ME02-PHANTASMAL-FLAMES",
+    "MEE": "MEE-MEGA-EVOLUTION-ENERGIES",
+    "MEP": "ME-MEGA-EVOLUTION-PROMO",
+    "MEG": "ME01-MEGA-EVOLUTION",
+    "BLK": "SV-BLACK-BOLT",
+    "WHT": "SV-WHITE-FLARE",
+    "DRI": "SV10-DESTINED-RIVALS",
+    "JTG": "SV09-JOURNEY-TOGETHER",
+    "PRE": "SV-PRISMATIC-EVOLUTIONS",
+    "SSP": "SV08-SURGING-SPARKS",
+    "SCR": "SV07-STELLAR-CROWN",
+    "SFA": "SV-SHROUDED-FABLE",
+    "TWM": "SV06-TWILIGHT-MASQUERADE",
+    "TEF": "SV05-TEMPORAL-FORCES",
+    "PAF": "SV-PALDEAN-FATES",
+    "PAR": "SV04-PARADOX-RIFT",
+    "MEW": "SV-SCARLET-AND-VIOLET-151",
+    "OBF": "SV03-OBSIDIAN-FLAMES",
+    "PAL": "SV02-PALDEA-EVOLVED",
+    "SVE": "SVE-SCARLET-AND-VIOLET-ENERGIES",
+    "SVI": "SV01-SCARLET-AND-VIOLET-BASE-SET",
+    "SVP": "SV-SCARLET-AND-VIOLET-PROMO-CARDS",
+    "CRZ": "SWSH-CROWN-ZENITH",
+    "SIT": "SWSH12-SILVER-TEMPEST",
+    "LOR": "SWSH11-LOST-ORIGIN",
+    "PGO": "POKEMON-GO",
+    "ASR": "SWSH10-ASTRAL-RADIANCE",
+    "BRS": "SWSH09-BRILLIANT-STARS",
+    "FST": "SWSH08-FUSION-STRIKE",
+    "CEL": "CELEBRATIONS",
+    "EVS": "SWSH07-EVOLVING-SKIES",
+    "CRE": "SWSH06-CHILLING-REIGN",
+    "SWSH5": "SWSH05-BATTLE-STYLES",
+    "SWSH45": "SHINING-FATES",
+    "SWSH4": "SWSH04-VIVID-VOLTAGE",
+    "SWSH35": "CHAMPIONS-PATH",
+    "SWSH3": "SWSH03-DARKNESS-ABLAZE",
+    "SWSH2": "SWSH02-REBEL-CLASH",
+    "SWSH1": "SWSH01-SWORD-AND-SHIELD-BASE-SET",
+    "PRSWSH": "SWSH-SWORD-AND-SHIELD-PROMO-CARDS",
 }
 
 
@@ -75,19 +75,17 @@ class Subset(NamedTuple):
 
 
 SUBSETS = {
-    "BRS": Subset(186, "SWSH09: Brilliant Stars Trainer Gallery", "TG", 2),
-    "ASR": Subset(216, "SWSH10: Astral Radiance Trainer Gallery", "TG", 2),
-    "LOR": Subset(217, "SWSH11: Lost Origin Trainer Gallery", "TG", 2),
-    "SIT": Subset(215, "SWSH12: Silver Tempest Trainer Gallery", "TG", 2),
-    "CRZ": Subset(160, "SWSH: Crown Zenith: Galarian Gallery", "GG", 2),
-    "SWSH45": Subset(73, "Shining Fates: Shiny Vault", "SV", 3),
+    "BRS": Subset(186, "SWSH09-BRILLIANT-STARS-TRAINER-GALLERY", "TG", 2),
+    "ASR": Subset(216, "SWSH10-ASTRAL-RADIANCE-TRAINER-GALLERY", "TG", 2),
+    "LOR": Subset(217, "SWSH11-LOST-ORIGIN-TRAINER-GALLERY", "TG", 2),
+    "SIT": Subset(215, "SWSH12-SILVER-TEMPEST-TRAINER-GALLERY", "TG", 2),
+    "CRZ": Subset(160, "SWSH-CROWN-ZENITH-GALARIAN-GALLERY", "GG", 2),
+    "SWSH45": Subset(73, "SHINING-FATES-SHINY-VAULT", "SV", 3),
     # The Classic Collection reprints keep their original numbers, which
     # the catalog doesn't store.
-    "CEL": Subset(25, "Celebrations: Classic Collection", None),
-    "30C": Subset(161, "ME: 30th Celebration Classic Collection", ""),
+    "CEL": Subset(25, "CELEBRATIONS-CLASSIC-COLLECTION", None),
+    "30C": Subset(161, "ME-30TH-CELEBRATION-CLASSIC-COLLECTION", ""),
 }
-
-_FOIL_PRINTS = {"reverse", *BALL_VARIANTS}
 
 
 def _unpadded(card_number: str) -> str:
@@ -96,7 +94,7 @@ def _unpadded(card_number: str) -> str:
 
 
 def expansion_and_number(set_code: str, card_number: str) -> tuple[str | None, str]:
-    """Cardnexus's expansion (None when it has no match) and number for one
+    """Cardnexus's expansion code (None when it has no match) and number for one
     of our cards; an empty number is left out of the line."""
     number = _unpadded(card_number)
     subset = SUBSETS.get(set_code)
@@ -122,7 +120,5 @@ def render_cardnexus(entries: Sequence[Entry]) -> str:
             parts.append(f"({expansion})")
         if number:
             parts.append(number)
-        if line.variant_type in _FOIL_PRINTS:
-            parts.append("*F*")
         rows.append(" ".join(parts))
     return "\n".join(rows)

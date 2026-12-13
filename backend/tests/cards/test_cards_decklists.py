@@ -709,7 +709,7 @@ def test_missing_export_names_the_additionals_product(client):
     ]
 
 
-def test_missing_export_cardnexus_in_one_list(client, base_set):
+def test_missing_export_cardnexus_lists(client, base_set):
     with database.SessionLocal() as db:
         db.get(m.CardCatalog, base_set["reverse_owned"]).display_name = "Possédé"
         db.commit()
@@ -719,13 +719,11 @@ def test_missing_export_cardnexus_in_one_list(client, base_set):
         format="cardnexus",
         language="fr",
     )
-    # base1 isn't a Cardnexus expansion: no set part. Names stay English.
+    # Lists as for Cardmarket, reverses read like standard lines. base1
+    # isn't a Cardnexus expansion: no set part. Names stay English.
     assert response.text == (
-        "Cardnexus 1/1\n"
-        "1 Standard owned 1\n"
-        "1 Standard owned 1 *F*\n"
-        "1 Reverse owned 2\n"
-        "1 Reverse owned 2 *F*"
+        "Standard 1/1\n1 Standard owned 1\n1 Reverse owned 2\n\n"
+        "Reverse 1/1\n1 Standard owned 1\n1 Reverse owned 2"
     )
 
 
