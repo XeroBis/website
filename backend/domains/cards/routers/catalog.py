@@ -444,7 +444,9 @@ def export_sets_missing_text(
     TCGplayer/PTCGL, Cardmarket or Cardnexus list: names in `language`
     (moves and sets English; Cardnexus always English). The standard print
     has the first list to itself, every reverse print (plain or ball) shares
-    the next one, and any other print has its own."""
+    the next one, and any other print has its own. Cardnexus refuses any line
+    that isn't a card, so its lists are neither headed nor cut: one block
+    per list."""
     prints = _selected_prints(variant_type)
     card = m.CardCatalog
     # The Sets page's order: newest first, World Championships last.
@@ -484,6 +486,10 @@ def export_sets_missing_text(
         label = " + ".join(
             _print_label(v) for v in prints if any(line[1] == v for line in lines)
         )
+        if format == "cardnexus":
+            entries = [decklists.entry(card, 1, language, v) for card, v in lines]
+            blocks.append(decklists.render(entries, format))
+            continue
         chunks = [
             lines[i : i + MISSING_BLOCK_SIZE]
             for i in range(0, len(lines), MISSING_BLOCK_SIZE)
