@@ -767,8 +767,8 @@ def export_deck_text(
     user: User = Depends(cards_user),
     db: Session = Depends(get_db),
 ):
-    """The deck as a TCGplayer/PTCGL or Cardmarket decklist (English), same
-    rendering as the converter; `mode` as in the JSON export."""
+    """The deck as a TCGplayer/PTCGL, Cardmarket or Cardnexus decklist
+    (English), rendered like the converter; `mode` as in the JSON export."""
     deck = owned_deck(db, deck_id, user.id)
     rows = _export_quantities(db, user.id, deck, deck_rows(db, deck.id), mode)
     entries = [

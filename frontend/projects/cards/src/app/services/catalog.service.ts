@@ -14,6 +14,7 @@ import {
   RefreshStepStatus,
   VariantType,
 } from '../models/card.model';
+import { DeckExportTextFormat } from '../models/deck.model';
 
 /** Shared filters for image archive import and export. */
 export interface ImageArchiveSelection {
@@ -189,7 +190,7 @@ export class CatalogService {
     setCodes: string[],
     rarities: string[],
     variants: VariantType[],
-    format: 'tcgplayer' | 'cardmarket',
+    format: DeckExportTextFormat,
     language: 'en' | 'fr',
     excludeDeckAllocated: boolean,
     includeIncoming: boolean,

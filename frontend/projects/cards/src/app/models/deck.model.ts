@@ -5,13 +5,13 @@ export type DeckType = 'normal' | 'phantom';
 /** Only meaningfully filters a phantom deck's export -- see DecksService.exportDeck. */
 export type DeckExportMode = 'full' | 'missing' | 'not_available';
 
-/** 'json' downloads a file; 'tcgplayer'/'cardmarket' copy a marketplace-formatted
+/** 'json' downloads a file; 'tcgplayer'/'cardmarket'/'cardnexus' copy a formatted
  * decklist to the clipboard instead -- see DeckActionsComponent.doExport. */
 export type DeckExportFormat = 'json' | DeckExportTextFormat;
 
-/** The two copy-to-clipboard formats -- same format/matching logic as the
- * Decklist Converter, rendered server-side by GET /decks/{id}/export/text. */
-export type DeckExportTextFormat = 'tcgplayer' | 'cardmarket';
+/** The copy-to-clipboard formats, rendered server-side (the first two like
+ * the Decklist Converter; Cardnexus is export-only). */
+export type DeckExportTextFormat = 'tcgplayer' | 'cardmarket' | 'cardnexus';
 
 /** Filters a draft's "Export missing" text export down to positive-delta
  * entries not yet fully owned ('missing') or not yet fully available

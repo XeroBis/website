@@ -135,7 +135,7 @@ export class DeckActionsComponent {
       this.menuOpen.set(false);
     }
   }
-  /** Opens the export modal: a JSON/TCGPlayer/Cardmarket format picker,
+  /** Opens the export modal: a JSON/TCGPlayer/Cardmarket/Cardnexus format picker,
    * plus -- for a phantom deck only -- the full/missing/not-available
    * want-list mode picker, since its export can be filtered down to just
    * what's missing. Normal decks always use "full" (their only meaningful
@@ -149,9 +149,8 @@ export class DeckActionsComponent {
       this.exportOpen.set(false);
     }
   }
-  /** JSON downloads a file; TCGPlayer/Cardmarket fetch the same
-   * Decklist-Converter-formatted text the backend renders and copy it to
-   * the clipboard instead. */
+  /** JSON downloads a file; the text formats fetch the list the backend
+   * renders and copy it to the clipboard instead. */
   doExport(format: DeckExportFormat): void {
     this.exporting.set(true);
     if (format === 'json') {

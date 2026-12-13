@@ -20,7 +20,8 @@ version, in the main expansion and its Additionals alike (see
 _ARTWORK_VERSIONS).
 
 Rendering always uses English move names and set titles (Cardmarket's
-product titles); only the card name may be French.
+product titles); only the card name may be French. Cardnexus lists are
+export-only (see cardnexus.py).
 """
 
 import re
@@ -33,11 +34,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from domains.cards import models as m
+from domains.cards.cardnexus import render_cardnexus
 from domains.cards.names import GENDER_SYMBOLS, canonical_energy_name, to_catalog_style
 from domains.cards.search import stripped
 from domains.cards.variant_order import BALL_VARIANTS
 
-Format = Literal["tcgplayer", "cardmarket"]
+# What a pasted list is detected as, and what an export can be written in
+# (Cardnexus is export-only, see cardnexus.py).
+ParsedFormat = Literal["tcgplayer", "cardmarket"]
+Format = Literal["tcgplayer", "cardmarket", "cardnexus"]
 
 # qty, name, a 2–8 character set code, then a number (promo numbers like
 # "SWSH001" or "TG01" included).
@@ -267,7 +272,7 @@ def _clean_lines(text: str) -> list[str]:
     return lines
 
 
-def detect_format(text: str) -> Format | None:
+def detect_format(text: str) -> ParsedFormat | None:
     """Whichever format more lines look like; None when no line does."""
     tcgplayer = cardmarket = 0
     for line in _clean_lines(text):
@@ -282,7 +287,7 @@ def detect_format(text: str) -> Format | None:
     return "cardmarket" if cardmarket > tcgplayer else "tcgplayer"
 
 
-def parse(db: Session, text: str) -> tuple[Format | None, list[Entry]]:
+def parse(db: Session, text: str) -> tuple[ParsedFormat | None, list[Entry]]:
     """The detected format and every parsed line, matched or not."""
     detected = detect_format(text or "")
     if detected == "tcgplayer":
@@ -585,6 +590,8 @@ def clean_set_name(set_name: str) -> str:
 def render(entries: list[Entry], format: Format, include_sets: bool = True) -> str:
     if format == "tcgplayer":
         return render_tcgplayer(entries)
+    if format == "cardnexus":
+        return render_cardnexus(entries)
     return render_cardmarket(entries, include_sets)
 
 

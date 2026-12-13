@@ -18,6 +18,7 @@ import {
   VARIANT_LABELS,
   VariantType,
 } from '../../../models/card.model';
+import { DeckExportTextFormat } from '../../../models/deck.model';
 import { CatalogService } from '../../../services/catalog.service';
 import { CountIncomingService } from '../../../services/count-incoming.service';
 import { CountDeckCardsService } from '../../../services/count-deck-cards.service';
@@ -63,7 +64,7 @@ export class MissingExportModalComponent implements OnInit {
   readonly variantIcon = variantIconUrl;
   selectedVariants = signal(new Set<VariantType>(['standard']));
   selectedRarities = signal(new Set<string>());
-  format = signal<'tcgplayer' | 'cardmarket'>('cardmarket');
+  format = signal<DeckExportTextFormat>('cardmarket');
   language = signal<'en' | 'fr'>('en');
   otherVariantsOpen = signal(false);
   search = signal('');

@@ -709,6 +709,26 @@ def test_missing_export_names_the_additionals_product(client):
     ]
 
 
+def test_missing_export_cardnexus_in_one_list(client, base_set):
+    with database.SessionLocal() as db:
+        db.get(m.CardCatalog, base_set["reverse_owned"]).display_name = "Possédé"
+        db.commit()
+    response = missing_text(
+        client,
+        variant_type=["standard", "reverse"],
+        format="cardnexus",
+        language="fr",
+    )
+    # base1 isn't a Cardnexus expansion: no set part. Names stay English.
+    assert response.text == (
+        "Cardnexus 1/1\n"
+        "1 Standard owned 1\n"
+        "1 Standard owned 1 *F*\n"
+        "1 Reverse owned 2\n"
+        "1 Reverse owned 2 *F*"
+    )
+
+
 def test_missing_export_keeps_other_prints_apart(client):
     add_catalog_card(
         set_code="ASC",
