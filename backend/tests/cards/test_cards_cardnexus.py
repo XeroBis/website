@@ -59,17 +59,24 @@ def test_names_stay_english():
 
 
 @pytest.mark.parametrize(
-    "set_code,name,expected",
+    "set_code,card_number,name,expected",
     [
-        ("DLR", "Bubbly Water Energy", "Bubbly W Energy"),
-        ("CRI", "Magnetic Metal Energy", "Magnetic M Energy"),
-        ("DLR", "Legendary Marine Trench", "Legendary Trench"),
-        ("DLR", "Adventuring Lantern", "Adventure Lantern"),
+        ("DLR", "132", "Bubbly Water Energy", "Bubbly W Energy"),
+        ("SWSH3", "175", "Hiding Darkness Energy", "Hiding D Energy"),
+        # Most special energies keep the word.
+        ("POR", "88", "Telepathic Psychic Energy", "Telepathic Psychic Energy"),
+        ("CRI", "85", "Magnetic Metal Energy", "Magnetic Metal Energy"),
+        ("DLR", "80", "Legendary Marine Trench", "Legendary Trench"),
+        ("MEW", "29", "Nidoran ♀", "Nidoran F"),
+        ("DRI", "117", "Team Rocket's Nidoran ♂", "Team Rocket's Nidoran M"),
+        ("OBF", "060", "Finizen", "Finizen 60/197"),
+        ("OBF", "76", "Tadbulb", "Tadbulb 076/197"),
         # Basic energies and other cards keep their name.
-        ("SVE", "Basic Fire Energy", "Basic Fire Energy"),
-        ("SVI", "Fire Energy", "Fire Energy"),
-        ("SSP", "Legendary Marine Trench", "Legendary Marine Trench"),
+        ("SVE", "2", "Basic Fire Energy", "Basic Fire Energy"),
+        ("SVI", "1", "Fire Energy", "Fire Energy"),
+        ("SSP", "1", "Legendary Marine Trench", "Legendary Marine Trench"),
+        ("TWM", "59", "Finizen", "Finizen"),
     ],
 )
-def test_cardnexus_names(set_code, name, expected):
-    assert cardnexus.cardnexus_name(set_code, name) == expected
+def test_cardnexus_names(set_code, card_number, name, expected):
+    assert cardnexus.cardnexus_name(set_code, card_number, name) == expected

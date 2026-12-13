@@ -7,10 +7,9 @@ set it doesn't list, so Cardnexus picks the printing. Its foil marker doesn't
 apply to Pokémon: a reverse or ball print reads like the standard line, its
 print set by hand in Cardnexus (as for Cardmarket)."""
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
-
-from domains.cards.names import BASIC_ENERGY_LETTER_TO_NAME
 
 if TYPE_CHECKING:
     from domains.cards.decklists import Entry
@@ -95,33 +94,51 @@ SUBSETS = {
 }
 
 
-# Cardnexus finds a card by its name too: names it spells differently from
-# our catalog, by set (an unknown name is refused, "cannot find product").
+# Cardnexus finds a card by its name too, and refuses a name it doesn't
+# know ("cannot find product"). Names it spells differently from our
+# catalog, by set, checked against its catalog (December 2026). Its special
+# energies are no help as a rule: some sets name the type by letter
+# ("Bubbly W Energy"), most keep the word ("Telepathic Psychic Energy").
 NAMES = {
     "DLR": {
         "Legendary Marine Trench": "Legendary Trench",
         "Adventuring Lantern": "Adventure Lantern",
+        "Bubbly Water Energy": "Bubbly W Energy",
+        "Growing Grass Energy": "Growing G Energy",
+        "Nitro Fire Energy": "Nitro R Energy",
+    },
+    "CRI": {
+        "Bubbly Water Energy": "Bubbly W Energy",
+        "Nitro Fire Energy": "Nitro R Energy",
+    },
+    "SWSH3": {
+        "Heat Fire Energy": "Heat R Energy",
+        "Hiding Darkness Energy": "Hiding D Energy",
     },
 }
-# A special energy names its type by letter ("Bubbly W Energy"); a basic
-# one keeps its word.
-_ENERGY_LETTERS = {
-    name.removesuffix(" Energy"): letter
-    for letter, name in BASIC_ENERGY_LETTER_TO_NAME.items()
+# Cards Cardnexus tells apart by a number in their name (same-name cards
+# of one set), by set and our card number.
+NUMBERED_NAMES = {
+    "OBF": {
+        60: "Finizen 60/197",
+        61: "Finizen 061/197",
+        74: "Tadbulb 074/197",
+        75: "Tadbulb 075/197",
+        76: "Tadbulb 076/197",
+    },
 }
+# "Nidoran ♀" is "Nidoran F" there.
+_GENDERS = {"♀": "F", "♂": "M"}
 
 
-def cardnexus_name(set_code: str, name: str) -> str:
+def cardnexus_name(set_code: str, card_number: str, name: str) -> str:
     """The name Cardnexus gives one of our cards."""
+    number = card_number.strip()
+    if number.isdigit() and int(number) in NUMBERED_NAMES.get(set_code, {}):
+        return NUMBERED_NAMES[set_code][int(number)]
     name = NAMES.get(set_code, {}).get(name, name)
-    words = name.split()
-    if (
-        len(words) == 3
-        and words[0] != "Basic"
-        and words[2] == "Energy"
-        and words[1] in _ENERGY_LETTERS
-    ):
-        return f"{words[0]} {_ENERGY_LETTERS[words[1]]} Energy"
+    for symbol, letter in _GENDERS.items():
+        name = re.sub(rf"\s*{symbol}", f" {letter}", name)
     return name
 
 
@@ -149,7 +166,10 @@ def render_cardnexus(entries: Sequence[Entry]) -> str:
         if card is None:
             rows.append(f"{line.quantity} {line.name}")
             continue
-        parts = [str(line.quantity), cardnexus_name(card.set_code, card.name)]
+        parts = [
+            str(line.quantity),
+            cardnexus_name(card.set_code, card.card_number, card.name),
+        ]
         expansion, number = expansion_and_number(card.set_code, card.card_number)
         if expansion:
             parts.append(f"({expansion})")
