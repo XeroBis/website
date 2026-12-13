@@ -56,3 +56,20 @@ def test_names_stay_english():
     assert decklists.render([entry], "cardnexus") == (
         "1 Pikachu (SV01-SCARLET-AND-VIOLET-BASE-SET) 025"
     )
+
+
+@pytest.mark.parametrize(
+    "set_code,name,expected",
+    [
+        ("DLR", "Bubbly Water Energy", "Bubbly W Energy"),
+        ("CRI", "Magnetic Metal Energy", "Magnetic M Energy"),
+        ("DLR", "Legendary Marine Trench", "Legendary Trench"),
+        ("DLR", "Adventuring Lantern", "Adventure Lantern"),
+        # Basic energies and other cards keep their name.
+        ("SVE", "Basic Fire Energy", "Basic Fire Energy"),
+        ("SVI", "Fire Energy", "Fire Energy"),
+        ("SSP", "Legendary Marine Trench", "Legendary Marine Trench"),
+    ],
+)
+def test_cardnexus_names(set_code, name, expected):
+    assert cardnexus.cardnexus_name(set_code, name) == expected

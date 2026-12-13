@@ -10,6 +10,8 @@ print set by hand in Cardnexus (as for Cardmarket)."""
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
+from domains.cards.names import BASIC_ENERGY_LETTER_TO_NAME
+
 if TYPE_CHECKING:
     from domains.cards.decklists import Entry
 
@@ -93,6 +95,36 @@ SUBSETS = {
 }
 
 
+# Cardnexus finds a card by its name too: names it spells differently from
+# our catalog, by set (an unknown name is refused, "cannot find product").
+NAMES = {
+    "DLR": {
+        "Legendary Marine Trench": "Legendary Trench",
+        "Adventuring Lantern": "Adventure Lantern",
+    },
+}
+# A special energy names its type by letter ("Bubbly W Energy"); a basic
+# one keeps its word.
+_ENERGY_LETTERS = {
+    name.removesuffix(" Energy"): letter
+    for letter, name in BASIC_ENERGY_LETTER_TO_NAME.items()
+}
+
+
+def cardnexus_name(set_code: str, name: str) -> str:
+    """The name Cardnexus gives one of our cards."""
+    name = NAMES.get(set_code, {}).get(name, name)
+    words = name.split()
+    if (
+        len(words) == 3
+        and words[0] != "Basic"
+        and words[2] == "Energy"
+        and words[1] in _ENERGY_LETTERS
+    ):
+        return f"{words[0]} {_ENERGY_LETTERS[words[1]]} Energy"
+    return name
+
+
 def expansion_and_number(set_code: str, card_number: str) -> tuple[str | None, str]:
     """Cardnexus's expansion code (None when it has no match) and number for one
     of our cards; an empty number is left out of the line."""
@@ -117,7 +149,7 @@ def render_cardnexus(entries: Sequence[Entry]) -> str:
         if card is None:
             rows.append(f"{line.quantity} {line.name}")
             continue
-        parts = [str(line.quantity), card.name]
+        parts = [str(line.quantity), cardnexus_name(card.set_code, card.name)]
         expansion, number = expansion_and_number(card.set_code, card.card_number)
         if expansion:
             parts.append(f"({expansion})")
