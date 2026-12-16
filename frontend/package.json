@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "./serve-all.sh",
+    "start": "./dev.sh",
     "build": "for a in portfolio workout cards media tools auth; do ng build $a || exit 1; done",
     "test": "ng test shared --watch=false && for a in portfolio workout cards media tools auth; do ng test $a --watch=false || exit 1; done"
   },

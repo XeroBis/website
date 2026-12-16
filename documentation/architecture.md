@@ -52,7 +52,8 @@ website/
 ├── frontend/                   # Angular 22 CLI workspace (no Nx)
 │   ├── angular.json            # declares the projects below
 │   ├── proxy.conf.mjs          # dev: /api → backend
-│   ├── serve-all.sh            # dev: one `ng serve` per app, in parallel
+│   ├── dev.sh                  # dev container: `ng serve` for $HOT, one-off builds of the others
+│   ├── dev-static.mjs          # dev: serves those builds (SPA fallback, /api proxied), no dependencies
 │   └── projects/
 │       ├── shared/             # library, imported as `@shared` (from source, never built on its own):
 │       │                       #   auth (AuthService, guards, interceptor), i18n, environment, http (httpStatus),
@@ -156,7 +157,7 @@ One login for every app. The cookies are set by `/api/auth/login` (or `/register
 | cards files | `cards_data` volume at `/data/cards` (`CARDS_DATA_DIR`) | same |
 | tools files | `tools_data` volume at `/data/tools` (`TOOLS_DATA_DIR`) | same |
 | auth env | fixed fake `SECRET_KEY`/`REGISTER_SECRET`, no `COOKIE_DOMAIN`, `COOKIE_SECURE=false`, `ADMIN_*` defaults for `make seed-user`; `TMDB_READ_ACCESS_TOKEN` from the root `.env` (optional) | `SECRET_KEY`/`REGISTER_SECRET` from `.env` (required), `COOKIE_DOMAIN=.alanbignon.com`, `COOKIE_SECURE=true`, `TMDB_READ_ACCESS_TOKEN` from `.env` |
-| frontend | `frontend` container: one `ng serve` per app (4600–4605), `./frontend` bind-mounted, `--poll 2000` | built into the `edge` image |
+| frontend | `frontend` container (4600–4605), `./frontend` bind-mounted: `ng serve` with hot reload for the `HOT` app, the others built once at start and served static | built into the `edge` image |
 | proxy | none (dev servers proxy `/api`) | `edge`: only container publishing 80/443 |
 
 Both stacks run `alembic upgrade head` before starting uvicorn, so migrations apply on every start.
@@ -173,4 +174,11 @@ The saved pokecardex HTML the catalog is imported from is tracked in the repo (`
 | Backend | 8400 |
 | portfolio / workout / cards / media / auth / tools | 4600 / 4601 / 4602 / 4603 / 4604 / 4605 |
 
-Each `ng serve` takes about 1 GB of RAM. `make up APPS="cards auth"` starts only those.
+`make up HOT=<app>` (also `make build`) is required, with one of the six app names. In the `frontend` container (`frontend/dev.sh`, tini as PID 1):
+
+- the `HOT` app runs `ng serve` on its port, rebuilding and reloading the page on save (file events, no polling: the repo is on the WSL Linux filesystem);
+- every other app is built once when the container starts, one after another (`ng build --configuration development`, into `dist/dev/<app>`), then served on its port by `frontend/dev-static.mjs`: files from the build, `index.html` for any other page request (deep links), `/api` proxied to `API_TARGET` like `proxy.conf.mjs`. Until its build is done (or if it failed) a page answers 503.
+- Those builds go stale when their code or `projects/shared` changes: `make f-rebuild` rebuilds them (the server picks the new files up as is), as does restarting the container.
+- Every compiler runs with `NODE_OPTIONS=--max-old-space-size=768` (raise it if a build runs out of memory), `NG_BUILD_MAX_WORKERS=1` and `NG_BUILD_PARALLEL_TS=0`; type checking stays on.
+
+The container takes about 1.3 GiB, against about 4.5 GiB when all six apps ran `ng serve`.

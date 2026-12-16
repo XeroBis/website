@@ -4,8 +4,9 @@ Monorepo for every site on `alanbignon.com`: portfolio, workout, cards, media an
 One FastAPI backend, one Angular workspace, one Postgres, one edge nginx.
 
 ```bash
-make build                    # dev stack: db 5440, backend 8400, apps 4600-4605
-make up APPS="cards auth"     # only some Angular dev servers (~1 GB RAM each)
+make build HOT=cards          # dev stack: db 5440, backend 8400, apps 4600-4605
+make up HOT=cards             # cards hot-reloads, the other apps are served static
+make f-rebuild                # rebuild the static apps (after a change to them or shared)
 make seed-user                # dev admin: admin@example.com / admin-password
 make test                     # backend + frontend tests
 make hooks                    # enable the ruff/black pre-commit hook

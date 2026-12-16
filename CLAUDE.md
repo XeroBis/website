@@ -36,12 +36,13 @@ Conventional commits, scoped by app: `feat(cards): …`, `fix(workout): …`, `s
 - Tests / lint: `make b-test`, `make lint` (ruff + black on the backend, Prettier on the frontend) (tests need the dev `db` up, on `localhost:5440`: `docker compose up -d db`)
 - New migration: `cd backend && uv run alembic revision --autogenerate -m "..."` (dev `db` up). Every model must set `__table_args__ = {"schema": ...}` and be imported in `alembic/env.py`.
 
-The app itself runs in Docker (`make up`). The backend container runs `alembic upgrade head` and then `uvicorn --reload` on every start.
+The app itself runs in Docker (`make up HOT=<app>`). The backend container runs `alembic upgrade head` and then `uvicorn --reload` on every start.
 
 ## Frontend Rule
 
 - The host's Node is too old for Angular CLI 22. Run `ng`/`npm` inside the container: `docker compose exec frontend npx ng …`. `make f-test` runs every project's tests in a throwaway container, so they don't compete for RAM with the dev servers.
-- To check a change, read the dev server logs (`docker compose logs -f frontend`); each `ng serve` rebuilds on save. A separate local build is unnecessary.
+- The stack starts with `make up HOT=<app>`: only that app runs `ng serve` and rebuilds on save; the others are built once at start and served static. Work on another app (or one that uses changed `projects/shared` code) needs `make up HOT=<that app>` again, or `make f-rebuild` to refresh the static ones.
+- To check a change, read the dev server logs (`docker compose logs -f frontend`). A separate local build is unnecessary.
 - Code used by more than one app goes in `projects/shared` and is exported from its `public-api.ts`. Apps import it as `@shared`, never from another app's folder.
 - All API calls use relative `/api/<domain>/...` URLs (same-origin in dev and prod).
 
