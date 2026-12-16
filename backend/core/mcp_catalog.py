@@ -2,8 +2,9 @@
 
 The single list both sides read: the auth app's token API takes the scopes a
 token may hold from it, and its `/mcp` page shows it. The MCP server
-(`domains/mcp`, issue #45) registers one tool per entry, so the page never
-lists a tool the server lacks, nor misses one it has.
+(`core/mcp_server.py`) serves one tool per entry, each registered by its app's
+`domains/<app>/mcp_tools.py` with `@mcp_tool(name)`, which refuses a name not
+listed here; a test checks that both lists match.
 """
 
 from dataclasses import dataclass

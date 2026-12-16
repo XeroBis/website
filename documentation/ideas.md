@@ -15,6 +15,7 @@ decision, move it to the right file and delete it here.
 - **Password reset** (by email). For now, `make prod-seed-user` resets the admin's password, `make seed-basic-user EMAIL=… PASSWORD=…` resets any dev account's, and other prod accounts need a manual DB update.
 - **Language picker on the login page** for logged-out visitors (`LanguageService.set` already exists).
 - **Shared rate-limit storage** (Redis, via slowapi's `storage_uri`) if the backend ever runs several workers or replicas. Limits are per process today.
+- **MCP extras**: write tools (add an entry, start/finish/drop, sessions, rating: `media: write` scope), other apps' tools (workout, cards, tools), searching TMDB/Google Books from Claude without adding (`media_search_catalog`), paging large libraries.
 - **MCP token extras**: OAuth for the connector (then no manual renewal), longer or custom lifetimes, an email or account-page reminder before a token expires.
 - **MFA / OAuth login, audit log of logins**: only if there is ever more than one real user (carried over from auth-service's ideas).
 - **Users admin extras**: promoting/demoting admins and deleting accounts from `/admin/users`, a "request access" button on the account page, per-app roles beyond yes/no.
