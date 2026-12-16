@@ -1,17 +1,27 @@
-.PHONY: help up build down logs ps seed-user seed-basic-user hooks lint test b-test f-test prod prod-down prod-seed-user prod-backup prod-restore
+.PHONY: help check-hot up build f-rebuild down logs ps seed-user seed-basic-user hooks lint test b-test f-test prod prod-down prod-seed-user prod-backup prod-restore
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 # ── dev (docker-compose.yml) ─────────────────────────────────────────────────
-# APPS="cards auth" limits which Angular dev servers start (default: all five).
+# HOT=<app> is required: that app runs `ng serve` with hot reload, the others
+# are built once at start and served static (frontend/dev.sh), e.g.
+# `make up HOT=cards`.
+APP_NAMES := portfolio workout cards media tools auth
 
-up: ## Start the dev stack
-	$(if $(APPS),APPS="$(APPS)" )docker compose up -d
+check-hot:
+	@case " $(APP_NAMES) " in *" $(or $(HOT),none) "*) ;; \
+	  *) echo "HOT=<app> is required, one of: $(APP_NAMES) (e.g. make up HOT=cards)"; exit 1 ;; esac
 
-build: ## Rebuild and start the dev stack
-	$(if $(APPS),APPS="$(APPS)" )docker compose up --build -d
+up: check-hot ## Start the dev stack: make up HOT=<app> (the app to hot-reload)
+	HOT=$(HOT) docker compose up -d
+
+build: check-hot ## Rebuild and start the dev stack: make build HOT=<app>
+	HOT=$(HOT) docker compose up --build -d
+
+f-rebuild: ## Rebuild the static (non-HOT) apps after a change to them or to shared
+	docker compose exec frontend ./dev.sh build
 
 down: ## Stop the dev stack
 	docker compose down

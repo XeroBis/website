@@ -9,4 +9,4 @@ COPY . .
 
 EXPOSE 4600 4601 4602 4603 4604 4605
 
-CMD ["./serve-all.sh"]
+CMD ["./dev.sh"]

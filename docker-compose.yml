@@ -51,17 +51,22 @@ services:
       db:
         condition: service_healthy
 
-  # Every app's `ng serve` in one container (one per port), each proxying
-  # /api to the backend — see frontend/proxy.conf.mjs.
+  # Every app in one container, one port each, each proxying /api to the
+  # backend: the HOT app runs `ng serve` (hot reload, frontend/proxy.conf.mjs),
+  # the others are built once at start and served static (frontend/dev.sh,
+  # frontend/dev-static.mjs). `make up HOT=cards`; `make f-rebuild` rebuilds
+  # the static ones.
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile.dev
+    # tini as PID 1: it reaps the helpers each `ng build` leaves behind, which
+    # would otherwise end dev.sh's `wait -n` and stop the container.
+    init: true
     environment:
       API_TARGET: http://backend:8000
-      # Each `ng serve` takes ~1 GB of RAM; run only the apps you work on, e.g.
-      # `make up APPS="cards auth"`.
-      APPS: ${APPS:-portfolio workout cards media tools auth}
+      # Required by frontend/dev.sh (checked there and by the Makefile).
+      HOT: ${HOT:-}
     ports:
       - "4600:4600" # portfolio
       - "4601:4601" # workout
