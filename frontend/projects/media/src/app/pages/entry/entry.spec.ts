@@ -4,7 +4,16 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { EntryDetail } from '../../media/models';
-import { BOOK, SERIES, entry, flushMe, settle, setup, switchToEnglish } from '../../testing';
+import {
+  BOOK,
+  SERIES,
+  WEBTOON,
+  entry,
+  flushMe,
+  settle,
+  setup,
+  switchToEnglish,
+} from '../../testing';
 import { EntryPage } from './entry';
 import { Dialogs } from '../../ui/dialogs';
 
@@ -284,6 +293,46 @@ describe('EntryPage', () => {
       entry({ item: SERIES, status: 'in_progress', current_season: 2, current_episode: 1 }),
     );
     expect((el.querySelector('.progress input') as HTMLInputElement).value).toBe('2');
+  });
+
+  it('offers +1 chapter on a webtoon in progress, and sets the chapter by hand', async () => {
+    await render(
+      entry({
+        item: WEBTOON,
+        status: 'in_progress',
+        current_chapter: 147,
+        progress: { watched: 147, total: 588 },
+      }),
+    );
+    expect(buttons()).toEqual(['+1 chapitre', 'Terminer', 'Abandonner']);
+    expect(el.querySelector('.facts')?.textContent).toContain('588 chapitres');
+    expect(el.querySelector('.ring')?.textContent?.trim()).toBe('25%');
+    expect(
+      [...el.querySelectorAll('.state')].map((s) => s.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['En cours de lecture', 'Ch. 147 sur 588']);
+    expect(el.textContent).toContain('Lectures');
+    button('+1 chapitre').click();
+    await answer(
+      'POST',
+      '/api/media/library/3/next-chapter',
+      entry({ item: WEBTOON, status: 'in_progress', current_chapter: 148 }),
+    );
+    const input = el.querySelector('.progress input') as HTMLInputElement;
+    expect(input.value).toBe('148');
+
+    input.value = '10000';
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('entre 0 et 9999');
+
+    input.value = '200';
+    input.dispatchEvent(new Event('change'));
+    const body = await answer(
+      'PATCH',
+      '/api/media/library/3',
+      entry({ item: WEBTOON, status: 'in_progress', current_chapter: 200 }),
+    );
+    expect(body).toEqual({ current_chapter: 200 });
   });
 
   it('rates, toggles owned and saves notes on blur', async () => {

@@ -1,5 +1,5 @@
-import { FILM, SERIES, entry } from '../testing';
-import { episodeLabel, hue, progressPercent, statusLabel } from './labels';
+import { FILM, SERIES, WEBTOON, entry } from '../testing';
+import { chapterLabel, episodeLabel, hue, progressPercent, shelfUrl, statusLabel } from './labels';
 import { localTitle } from './local-title';
 
 describe('media labels', () => {
@@ -7,6 +7,15 @@ describe('media labels', () => {
     expect(statusLabel('in_progress', 'book')).toBe('status.book.in_progress');
     expect(statusLabel('done', 'series')).toBe('status.watch.done');
     expect(statusLabel('want')).toBe('status.any.want');
+    expect(statusLabel('in_progress', 'webtoon')).toBe('status.book.in_progress');
+  });
+
+  it('labels webtoon chapters and puts webtoons on their own shelf', () => {
+    expect(chapterLabel(entry({ item: WEBTOON, current_chapter: 12 }))).toBe('Ch. 12');
+    expect(chapterLabel(entry({ item: WEBTOON }))).toBeNull();
+    expect(chapterLabel(entry({ item: SERIES, current_season: 1 }))).toBeNull();
+    expect(shelfUrl('webtoon')).toBe('/webtoons');
+    expect(shelfUrl('series')).toBe('/videos');
   });
 
   it('labels series progress', () => {

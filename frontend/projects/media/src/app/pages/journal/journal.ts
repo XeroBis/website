@@ -6,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon, LanguageService } from '@shared';
 
-import { TYPES, TYPE_ICON, TYPE_LABEL, TYPE_PLURAL } from '../../media/labels';
+import { TYPES, TYPE_ICON, TYPE_LABEL, TYPE_PLURAL, isRead } from '../../media/labels';
 import { LocalTitlePipe } from '../../media/local-title';
 import { MediaApi, errorMessage } from '../../media/media-api';
 import { JournalEntry, JournalEvent, MediaType } from '../../media/models';
@@ -54,6 +54,7 @@ export class Journal {
   protected readonly types = TYPES;
   protected readonly typePlural = TYPE_PLURAL;
   protected readonly typeLabel = TYPE_LABEL;
+  protected readonly isRead = isRead;
   protected readonly icon = TYPE_ICON;
 
   /** First day of the period, for the heading's date pipe. */

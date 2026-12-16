@@ -80,7 +80,7 @@
     <ab-isbn-scanner (scanned)="onScanned($event)" (closed)="onScanClosed($event)" />
   }
   <p class="source muted">
-    {{ 'add.searchingIn' | translate: { source: type() === 'book' ? 'Google Books' : 'TMDB' } }}
+    {{ 'add.searchingIn' | translate: { source: source[type()] } }}
   </p>
 
   @if (error()) {
@@ -200,7 +200,7 @@
                   (click)="addWant(r)"
                 >
                   <ab-icon name="plus" />
-                  {{ (type() === 'book' ? 'add.quick.want' : 'add.quick.wantWatch') | translate }}
+                  {{ (reading() ? 'add.quick.want' : 'add.quick.wantWatch') | translate }}
                 </button>
               }
               <button
@@ -215,7 +215,7 @@
                 @if (r.library_status === 'done') {
                   <ab-icon name="check" />
                 }
-                {{ (type() === 'book' ? 'add.quick.read' : 'add.quick.watched') | translate }}
+                {{ (reading() ? 'add.quick.read' : 'add.quick.watched') | translate }}
               </button>
               @if (type() === 'book') {
                 <button
@@ -353,11 +353,7 @@
 
   <p class="back">
     <a [routerLink]="backUrl()" class="muted"
-      ><ab-icon name="arrow-left" />
-      {{
-        (series() ? 'add.backSeries' : type() === 'book' ? 'add.backBooks' : 'add.backVideos')
-          | translate
-      }}</a
+      ><ab-icon name="arrow-left" /> {{ backLabel() | translate }}</a
     >
   </p>
 </div>

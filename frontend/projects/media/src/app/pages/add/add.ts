@@ -10,6 +10,9 @@ import {
   TYPES,
   TYPE_ICON,
   TYPE_LABEL,
+  TYPE_SOURCE,
+  isRead,
+  shelfOf,
   shelfUrl,
   statusLabel,
   volumeFromTitle,
@@ -111,6 +114,18 @@ export class Add {
   protected readonly types = TYPES;
   protected readonly typeLabel = TYPE_LABEL;
   protected readonly icon = TYPE_ICON;
+  protected readonly source = TYPE_SOURCE;
+  /** Books and webtoons are read, films and series watched (labels). */
+  protected readonly reading = computed(() => isRead(this.type()));
+  protected readonly backLabel = computed(() => {
+    if (this.seriesId) return 'add.backSeries';
+    const shelf = shelfOf(this.type());
+    return shelf === 'books'
+      ? 'add.backBooks'
+      : shelf === 'webtoons'
+        ? 'add.backWebtoons'
+        : 'add.backVideos';
+  });
   protected readonly initialStatuses: InitialStatus[] = [
     'want',
     'in_progress',
@@ -199,9 +214,8 @@ export class Add {
   }
 
   protected statusText(s: InitialStatus): string {
-    if (s === 'done_undated')
-      return this.type() === 'book' ? 'add.readUndated' : 'add.watchedUndated';
-    if (s === 'done') return this.type() === 'book' ? 'add.readToday' : 'add.watchedToday';
+    if (s === 'done_undated') return this.reading() ? 'add.readUndated' : 'add.watchedUndated';
+    if (s === 'done') return this.reading() ? 'add.readToday' : 'add.watchedToday';
     return statusLabel(s, this.type());
   }
 

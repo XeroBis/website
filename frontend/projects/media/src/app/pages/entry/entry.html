@@ -166,6 +166,9 @@
                 ) | translate: { count: e.item.season_episode_counts!.length }
               }}</span>
             }
+            @if (e.item.chapter_count) {
+              <span>{{ 'entry.chaptersCount' | translate: { count: e.item.chapter_count } }}</span>
+            }
             @if (e.item.isbn) {
               <span>{{ 'entry.isbn' | translate: { isbn: e.item.isbn } }}</span>
             }
@@ -194,7 +197,12 @@
             <span class="state"
               >{{ episode() }}
               @if (seasonCount()) {
-                <small>&nbsp;{{ 'entry.episodeOf' | translate: { count: seasonCount() } }}</small>
+                <small
+                  >&nbsp;{{
+                    (e.item.type === 'webtoon' ? 'entry.chapterOf' : 'entry.episodeOf')
+                      | translate: { count: seasonCount() }
+                  }}</small
+                >
               }
             </span>
           }
@@ -331,6 +339,26 @@
         </section>
       }
 
+      @if (e.item.type === 'webtoon') {
+        <section class="panel">
+          <h2 class="section-title">{{ 'entry.whereYouAre' | translate }}</h2>
+          <form class="progress" (submit)="$event.preventDefault(); saveChapter(chapter.value)">
+            <label>
+              <span class="label">{{ 'entry.lastChapter' | translate }}</span>
+              <input
+                #chapter
+                class="field"
+                type="number"
+                min="0"
+                max="9999"
+                [value]="e.current_chapter ?? 0"
+                (change)="saveChapter(chapter.value)"
+              />
+            </label>
+          </form>
+        </section>
+      }
+
       <section class="panel wide">
         <h2 class="section-title">
           {{ 'entry.notes' | translate }}
@@ -349,7 +377,7 @@
 
       <section class="panel wide">
         <h2 class="section-title">
-          {{ (e.item.type === 'book' ? 'entry.reads' : 'entry.watches') | translate }}
+          {{ (reading() ? 'entry.reads' : 'entry.watches') | translate }}
           <small>{{ e.sessions.length }}</small>
         </h2>
         <div class="reads">
@@ -431,7 +459,7 @@
             </ul>
           } @else if (!addingSession()) {
             <p class="muted small">
-              {{ (e.item.type === 'book' ? 'entry.noReads' : 'entry.noWatches') | translate }}
+              {{ (reading() ? 'entry.noReads' : 'entry.noWatches') | translate }}
             </p>
           }
           @if (addingSession()) {
@@ -477,7 +505,7 @@
             <p class="add-session">
               <button type="button" class="btn soft small" (click)="openNewSession()">
                 <ab-icon name="plus" />
-                {{ (e.item.type === 'book' ? 'entry.addRead' : 'entry.addWatch') | translate }}
+                {{ (reading() ? 'entry.addRead' : 'entry.addWatch') | translate }}
               </button>
             </p>
           }

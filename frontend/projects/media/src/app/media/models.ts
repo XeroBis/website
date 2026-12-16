@@ -1,10 +1,10 @@
 // Mirrors backend/domains/media/schemas.py (`/api/media`).
 
-export type MediaType = 'book' | 'film' | 'series';
-export type MediaSource = 'tmdb' | 'googlebooks' | 'manual';
+export type MediaType = 'book' | 'film' | 'series' | 'webtoon';
+export type MediaSource = 'tmdb' | 'googlebooks' | 'anilist' | 'manual';
 export type EntryStatus = 'want' | 'in_progress' | 'done' | 'dropped';
-/** `books` = books, `videos` = films and series. */
-export type Shelf = 'books' | 'videos';
+/** `books` = books, `videos` = films and series, `webtoons` = webtoons. */
+export type Shelf = 'books' | 'videos' | 'webtoons';
 export type JournalEvent = 'started' | 'finished';
 export type LibrarySort = 'added' | 'title' | 'year' | 'rating' | 'finished';
 
@@ -23,6 +23,8 @@ export interface MediaItem {
   runtime_minutes: number | null;
   isbn: string | null;
   season_episode_counts: number[] | null;
+  /** Webtoons: total chapters, when the source knows it. */
+  chapter_count: number | null;
   source: MediaSource;
   external_id: string | null;
   has_cover: boolean;
@@ -47,6 +49,8 @@ export interface EntrySummary {
   owned: boolean;
   current_season: number | null;
   current_episode: number | null;
+  /** Webtoons only: last chapter read. */
+  current_chapter: number | null;
   /** Books only. */
   series_id: number | null;
   series_name: string | null;
@@ -54,6 +58,7 @@ export interface EntrySummary {
   added_at: string;
   updated_at: string;
   last_finished_on: string | null;
+  /** Series: episodes; webtoons: chapters. */
   progress: { watched: number; total: number } | null;
   at_last_known_episode: boolean;
   item: MediaItem;
@@ -65,7 +70,7 @@ export interface EntryDetail extends EntrySummary {
 }
 
 export interface SearchResult {
-  source: 'tmdb' | 'googlebooks';
+  source: 'tmdb' | 'googlebooks' | 'anilist';
   external_id: string;
   type: MediaType;
   title: string;
@@ -101,6 +106,7 @@ export interface EntryUpdate {
   owned?: boolean;
   current_season?: number;
   current_episode?: number;
+  current_chapter?: number;
   series_id?: number | null;
   series_volume?: number | null;
 }
@@ -159,4 +165,4 @@ export interface JournalQuery {
   event?: JournalEvent | null;
 }
 
-export type QuickAction = 'start' | 'finish' | 'drop' | 'next-episode';
+export type QuickAction = 'start' | 'finish' | 'drop' | 'next-episode' | 'next-chapter';

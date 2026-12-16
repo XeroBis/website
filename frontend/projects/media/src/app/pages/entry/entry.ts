@@ -10,8 +10,10 @@ import { Icon, IconName, LanguageService, httpStatus } from '@shared';
 import {
   TYPE_ICON,
   TYPE_LABEL,
+  chapterLabel,
   episodeLabel,
   hue,
+  isRead,
   progressPercent,
   shelfUrl,
   statusLabel,
@@ -117,16 +119,24 @@ export class EntryPage {
     const e = this.entry();
     return e ? hue(e.item) : 0;
   });
+  /** "S1 · E3" (series) or "Ch. 12" (webtoons). */
   protected readonly episode = computed(() => {
     const e = this.entry();
-    return e ? episodeLabel(e) : null;
+    return e ? (episodeLabel(e) ?? chapterLabel(e)) : null;
+  });
+  /** Books and webtoons are read, films and series watched (labels). */
+  protected readonly reading = computed(() => {
+    const e = this.entry();
+    return e ? isRead(e.item.type) : false;
   });
   protected readonly percent = computed(() => {
     const e = this.entry();
     return e ? progressPercent(e) : null;
   });
+  /** The "of N" after the episode or chapter: the season's episodes, or the webtoon's chapters. */
   protected readonly seasonCount = computed(() => {
     const e = this.entry();
+    if (e?.item.type === 'webtoon') return e.item.chapter_count;
     const counts = e?.item.season_episode_counts;
     if (!e || !counts || e.current_season === null) return null;
     return counts[e.current_season - 1] ?? null;
@@ -135,8 +145,9 @@ export class EntryPage {
   protected readonly buttons = computed((): StatusButton[] => {
     const e = this.entry();
     if (!e) return [];
-    const book = e.item.type === 'book';
+    const book = isRead(e.item.type);
     const series = e.item.type === 'series';
+    const webtoon = e.item.type === 'webtoon';
     switch (e.status) {
       case 'want':
         return [
@@ -165,7 +176,9 @@ export class EntryPage {
         const next: StatusButton[] =
           series && !e.at_last_known_episode
             ? [{ action: 'next-episode', label: 'action.nextEpisode', style: '' }]
-            : [];
+            : webtoon
+              ? [{ action: 'next-chapter', label: 'action.nextChapter', style: '' }]
+              : [];
         return [
           ...next,
           {
@@ -309,6 +322,16 @@ export class EntryPage {
     this.update({ current_season: s, current_episode: ep });
   }
 
+  protected saveChapter(value: string): void {
+    const chapter = Number(value);
+    if (value.trim() === '' || !Number.isInteger(chapter) || chapter < 0 || chapter > 9999) {
+      this.error.set('entry.errorChapter');
+      return;
+    }
+    if (chapter === this.entry()!.current_chapter) return;
+    this.update({ current_chapter: chapter });
+  }
+
   /** Checked here too so the message is in the UI language (ISO dates compare as strings). */
   private finishesBeforeStart(started: string, finished: string): boolean {
     if (started && finished && finished < started) {
@@ -347,7 +370,7 @@ export class EntryPage {
 
   /** "1re lecture", "2e visionnage"…: reads are numbered oldest first. */
   protected ordinal(n: number, type: MediaType): string {
-    const kind = type === 'book' ? 'read' : 'watch';
+    const kind = isRead(type) ? 'read' : 'watch';
     return `entry.${kind}${n === 1 ? 'First' : 'Nth'}`;
   }
 
