@@ -24,3 +24,6 @@ infra/ssl/*/*.pem
 
 # DB dumps written by infra/backups/backup.sh
 infra/backups/dumps/
+
+# Git worktrees (.claude/rules/git-github.md)
+.claude/worktrees/

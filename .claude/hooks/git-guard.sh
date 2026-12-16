@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse on Bash (https://code.claude.com/docs/en/hooks): exit 2 blocks the call, stderr is the reason Claude sees.
-# Workflow rules (.claude/rules/git-github.md): no commit or push on main, no force push, no Co-Authored-By trailer.
+# Workflow rules (.claude/rules/git-github.md): no commit or push on main, no force push, no Co-Authored-By trailer,
+# worktrees only under .claude/worktrees/.
 # Protected branches: GIT_GUARD_PROTECTED (default "main"), overridable via "env" in settings.local.json.
 input=$(cat)
 [[ $(jq -r '.tool_name' <<<"$input") == "Bash" ]] || exit 0
@@ -41,6 +42,26 @@ if grep -Eq '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:s
   if [[ "$branch" =~ $protected ]] && ! grep -Eq 'git[[:space:]]+push([[:space:]]+-[^[:space:]]+)*[[:space:]]+[^[:space:]-]+[[:space:]]+[^[:space:]-]+' <<<"$cmd"; then
     block "you are on '$branch' (protected), push refused. Work on a branch (/branch)."
   fi
+fi
+
+# Worktrees live under <main checkout>/.claude/worktrees/ (Claude Code's default location).
+if grep -Eq '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+worktree[[:space:]]+add([[:space:]]|$)' <<<"$cmd"; then
+  read -ra args <<<"$(grep -Eo 'worktree[[:space:]]+add[^;&|]*' <<<"$cmd" | head -n1 | sed -E 's/^worktree[[:space:]]+add//')"
+  path="" skip=0
+  for a in "${args[@]}"; do
+    if ((skip)); then skip=0; continue; fi
+    case $a in
+      -b|-B|--reason) skip=1 ;;
+      -*) ;;
+      *) path=${a//[\"\']/}; break ;;
+    esac
+  done
+  path=${path/#\~/$HOME}
+  [[ "$path" == /* ]] || path="$dir/$path"
+  path=$(realpath -m "$path")
+  root=$(dirname "$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
+  [[ "$path/" == "$root/.claude/worktrees/"?* ]] \
+    || block "worktrees go under $root/.claude/worktrees/<name>, not '$path'."
 fi
 
 if grep -Eq '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+merge' <<<"$cmd"; then
