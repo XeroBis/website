@@ -20,6 +20,11 @@ Repo: `github.com/XeroBis/website`, driven with `gh` (already authenticated). De
 - Created with `git fetch origin` then `git switch --no-track -c <name> origin/main`.
 - Never `git stash`, never force push, never rebase a pushed branch. To catch up with `main`: `git merge origin/main`.
 
+## Worktrees
+- A worktree lives under `.claude/worktrees/<name>` of the main checkout (Claude Code's default location, ignored by git), never next to the repo or in `/tmp` (blocked by the `git-guard` hook).
+- Created with `git fetch origin` then `git worktree add .claude/worktrees/<name> --no-track -b <branch> origin/main`; same branch name rules as above.
+- Removed with `git worktree remove .claude/worktrees/<name>` once its pull request is merged.
+
 ## Commits
 - Format from CLAUDE.md: conventional commits scoped by app, `type(scope): description`, in English, imperative, lower case, ≤ 72 characters: `feat(cards): …`, `fix(workout): …`, `style(media): …`.
   - Types: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`.
