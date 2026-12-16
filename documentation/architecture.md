@@ -33,7 +33,9 @@ website/
 │   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets),
 │   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
-│   │   │                       #   catalog.py, sources/ (TMDB + Google Books via httpx2)
+│   │   │                       #   library.py (read side: library, genres, entry, series queries + serializers,
+│   │   │                       #   FastAPI-free, shared by the routes and the MCP tools), catalog.py,
+│   │   │                       #   sources/ (TMDB + Google Books via httpx2)
 │   │   ├── cards/              #   /api/cards routes, `cards` schema models,
 │   │   │                       #   variant_order.py (print variants + display order), access.py, names.py (name
 │   │   │                       #   normalization), display.py (FR/EN display fields), search.py (name match + sorts),
