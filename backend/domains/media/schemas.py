@@ -238,3 +238,63 @@ class SeriesOut(BaseModel):
 
 class SeriesDetail(SeriesOut):
     entries: list[EntrySummary]
+
+
+# ── MCP answers ──────────────────────────────────────────────────────────────
+# Compact on purpose: a model reading a whole library needs no cover flags,
+# timestamps, source ids or synopses (those stay in media_get_entry).
+
+
+class EntryBrief(BaseModel):
+    id: int
+    type: MediaType
+    title: str
+    title_fr: str | None
+    original_title: str | None
+    year: int | None
+    creators: str | None
+    genres: list[str]
+    status: EntryStatus
+    # 1–10.
+    rating: int | None
+    owned: bool
+    series_id: int | None
+    series_name: str | None
+    series_volume: int | None
+    current_season: int | None
+    current_episode: int | None
+    progress: SeriesProgress | None
+    added_on: date
+    last_finished_on: date | None
+
+
+class LibraryPage(BaseModel):
+    total: int
+    offset: int
+    # Null on the last page.
+    next_offset: int | None
+    entries: list[EntryBrief]
+
+
+class SeriesBrief(BaseModel):
+    id: int
+    name: str
+    volumes: int
+    read: int
+    owned: int
+
+
+class SeriesWithEntries(SeriesBrief):
+    entries: list[EntryBrief]
+
+
+class JournalEventBrief(BaseModel):
+    date: date
+    event: JournalEvent
+    entry: EntryBrief
+
+
+class JournalBrief(BaseModel):
+    # Finishes in the period, per media type.
+    finished: dict[MediaType, int]
+    events: list[JournalEventBrief]

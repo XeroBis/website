@@ -122,7 +122,8 @@ server = MCPServer(
     "alanbignon.com",
     instructions=(
         "Your data on alanbignon.com (media library for now). Every tool reads "
-        "only the data of the user whose token is used."
+        "only the data of the user whose token is used. Ids come from the list "
+        "tools. A title may also have a French version (title_fr)."
     ),
     middleware=[_scope_tools],
 )

@@ -1,10 +1,13 @@
-"""The read side of a user's media library: entries and book series.
+"""The read side of a user's media library: entries, book series and journal.
 
 Every function takes `(db, user, …)` and returns the API schemas, so the REST
 routes and any other caller (the MCP tools) answer the same thing. Nothing
 here depends on FastAPI: an entry or series that isn't the user's raises
 `NotFoundError`, which the router turns into a 404.
 """
+
+import calendar
+from datetime import date
 
 from sqlalchemy import any_, func, literal, or_, select
 from sqlalchemy.orm import Query, Session, contains_eager, selectinload
@@ -225,3 +228,49 @@ def list_series(db: Session, user: User) -> list[schemas.SeriesOut]:
 
 def get_series(db: Session, user: User, series_id: int) -> schemas.SeriesDetail:
     return series_detail(db, user, find_series(db, user, series_id))
+
+
+def journal(
+    db: Session,
+    user: User,
+    *,
+    year: int,
+    month: int | None = None,
+    type: MediaType | None = None,
+    event: schemas.JournalEvent | None = None,
+) -> list[schemas.JournalEntry]:
+    """Each session's start and finish inside the month (or the whole year),
+    newest first."""
+    if month is None:
+        first, last = date(year, 1, 1), date(year, 12, 31)
+    else:
+        first = date(year, month, 1)
+        last = date(year, month, calendar.monthrange(year, month)[1])
+
+    query = entries_query(db, user).filter(
+        LibraryEntry.sessions.any(
+            or_(
+                ReadingSession.started_on.between(first, last),
+                ReadingSession.finished_on.between(first, last),
+            )
+        )
+    )
+    if type is not None:
+        query = query.filter(MediaItem.type == type)
+
+    events: list[schemas.JournalEntry] = []
+    for entry in query.all():
+        entry_summary = summary(entry)
+        for s in entry.sessions:
+            for kind, day in (("started", s.started_on), ("finished", s.finished_on)):
+                if day and first <= day <= last and event in (None, kind):
+                    events.append(
+                        schemas.JournalEntry(
+                            date=day, event=kind, session_id=s.id, entry=entry_summary
+                        )
+                    )
+    # Newest first; on the same day a finish before a start, then newest session.
+    events.sort(
+        key=lambda e: (e.date, e.event == "finished", e.session_id), reverse=True
+    )
+    return events

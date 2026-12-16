@@ -1,9 +1,11 @@
 """Media's MCP tools: read-only views of the caller's library (features.md "Media").
 
-Thin wrappers over `library.py`, so each tool answers exactly what the matching
-`/api/media/...` route answers. Registered on the site's MCP server by
-importing this module (`app.py`); names and descriptions come from
-`core/mcp_catalog.py`.
+Wrappers over `library.py`, so each tool reads exactly what the matching
+`/api/media/...` route reads. Lists come back in the compact `schemas.EntryBrief`
+form, and the library in pages: the routes' shapes are built for the UI and a
+whole library of them is too much for a model to read. Registered on the site's
+MCP server by importing this module (`app.py`); names and descriptions come
+from `core/mcp_catalog.py`.
 """
 
 from typing import Annotated
@@ -17,6 +19,43 @@ from domains.media import library, schemas
 from domains.media.models import EntryStatus, MediaType
 
 APP = "media"
+PAGE_SIZE = 25
+MAX_PAGE_SIZE = 100
+
+
+def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
+    item = entry.item
+    return schemas.EntryBrief(
+        id=entry.id,
+        type=item.type,
+        title=item.title,
+        title_fr=item.title_fr,
+        original_title=item.original_title,
+        year=item.year,
+        creators=item.creators,
+        genres=item.genres,
+        status=entry.status,
+        rating=entry.rating,
+        owned=entry.owned,
+        series_id=entry.series_id,
+        series_name=entry.series_name,
+        series_volume=entry.series_volume,
+        current_season=entry.current_season,
+        current_episode=entry.current_episode,
+        progress=entry.progress,
+        added_on=entry.added_at.date(),
+        last_finished_on=entry.last_finished_on,
+    )
+
+
+def _series_brief(series: schemas.SeriesOut) -> dict:
+    return dict(
+        id=series.id,
+        name=series.name,
+        volumes=series.volumes,
+        read=series.read,
+        owned=series.owned,
+    )
 
 
 @mcp_tool("media_list_library")
@@ -29,7 +68,10 @@ def media_list_library(
     type: Annotated[MediaType | None, Field(description="One media type")] = None,
     status: Annotated[
         EntryStatus | None,
-        Field(description="want (to read/watch), in_progress, done or dropped"),
+        Field(
+            description="want (to read or watch), in_progress (reading or "
+            "watching), done or dropped"
+        ),
     ] = None,
     owned: Annotated[
         bool | None, Field(description="Only owned (true) or not owned (false) books")
@@ -39,15 +81,27 @@ def media_list_library(
     ] = None,
     q: Annotated[
         str | None,
-        Field(description="Text in the title, original title or creators"),
+        Field(
+            description="Text in the title (English or French), original "
+            "title or creators"
+        ),
     ] = None,
     sort: Annotated[
         schemas.LibrarySort,
-        Field(description="added (newest first), title, year, rating or finished"),
+        Field(
+            description="added (newest first), title, year (newest first), "
+            "rating (best first) or finished (last finished first)"
+        ),
     ] = "added",
-) -> list[schemas.EntrySummary]:
+    limit: Annotated[
+        int, Field(ge=1, le=MAX_PAGE_SIZE, description="Entries per page")
+    ] = PAGE_SIZE,
+    offset: Annotated[
+        int, Field(ge=0, description="Entries to skip: next_offset of the last page")
+    ] = 0,
+) -> schemas.LibraryPage:
     with tool_user(ctx, APP) as (db, user):
-        return library.list_library(
+        entries = library.list_library(
             db,
             user,
             shelf=shelf,
@@ -58,6 +112,16 @@ def media_list_library(
             q=q,
             sort=sort,
         )
+    # Paged after the query: a personal library is a few hundred rows, and the
+    # route's filters and sort stay the single source of truth.
+    page = entries[offset : offset + limit]
+    end = offset + len(page)
+    return schemas.LibraryPage(
+        total=len(entries),
+        offset=offset,
+        next_offset=end if end < len(entries) else None,
+        entries=[brief(e) for e in page],
+    )
 
 
 @mcp_tool("media_get_entry")
@@ -84,18 +148,54 @@ def media_list_genres(
 
 
 @mcp_tool("media_list_series")
-def media_list_series(ctx: Context) -> list[schemas.SeriesOut]:
+def media_list_series(ctx: Context) -> list[schemas.SeriesBrief]:
     with tool_user(ctx, APP) as (db, user):
-        return library.list_series(db, user)
+        return [
+            schemas.SeriesBrief(**_series_brief(s))
+            for s in library.list_series(db, user)
+        ]
 
 
 @mcp_tool("media_get_series")
 def media_get_series(
     ctx: Context,
     series_id: Annotated[int, Field(description="The series' id, from a list")],
-) -> schemas.SeriesDetail:
+) -> schemas.SeriesWithEntries:
     with tool_user(ctx, APP) as (db, user):
         try:
-            return library.get_series(db, user, series_id)
+            series = library.get_series(db, user, series_id)
         except library.NotFoundError as err:
             raise ToolError("No such series in your library") from err
+    return schemas.SeriesWithEntries(
+        **_series_brief(series), entries=[brief(e) for e in series.entries]
+    )
+
+
+@mcp_tool("media_journal")
+def media_journal(
+    ctx: Context,
+    year: Annotated[int, Field(ge=1, le=9999, description="The year")],
+    month: Annotated[
+        int | None, Field(ge=1, le=12, description="One month (1–12), or the year")
+    ] = None,
+    type: Annotated[MediaType | None, Field(description="One media type")] = None,
+    event: Annotated[
+        schemas.JournalEvent | None,
+        Field(description="Only starts or only finishes"),
+    ] = None,
+) -> schemas.JournalBrief:
+    with tool_user(ctx, APP) as (db, user):
+        events = library.journal(
+            db, user, year=year, month=month, type=type, event=event
+        )
+    finished = {t: 0 for t in MediaType}
+    for e in events:
+        if e.event == "finished":
+            finished[e.entry.item.type] += 1
+    return schemas.JournalBrief(
+        finished=finished,
+        events=[
+            schemas.JournalEventBrief(date=e.date, event=e.event, entry=brief(e.entry))
+            for e in events
+        ],
+    )
