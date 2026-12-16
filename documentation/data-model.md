@@ -12,8 +12,9 @@ All constraint/index names follow `core.database.NAMING_CONVENTION`
 |---|---|
 | `alembic_version` | Alembic's single migration pointer for the whole database. |
 | `users` | Every account, for every app. |
-| `user_apps` | Which apps each user may use (access grants). |
+| `user_apps` | Which apps each user may use (access grants), and who may use the MCP. |
 | `revoked_tokens` | JWT denylist (logout, refresh rotation). |
+| `mcp_tokens` | Personal bearer tokens for the MCP server. |
 
 Models in `backend/core/models.py`.
 
@@ -35,7 +36,7 @@ Models in `backend/core/models.py`.
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | integer, PK, FK → `core.users.id` `ON DELETE CASCADE` | |
-| `app` | text, PK | `'portfolio'`, `'workout'`, `'cards'`, `'media'` or `'tools'` (`ck_user_apps_app`). |
+| `app` | text, PK | `'portfolio'`, `'workout'`, `'cards'`, `'media'`, `'tools'`, or `'mcp'` (the MCP grant, not an app) (`ck_user_apps_app`). |
 
 ### `core.revoked_tokens`
 
@@ -45,11 +46,27 @@ Models in `backend/core/models.py`.
 | `jti` | text, unique, not null | ID of a revoked access or refresh JWT. |
 | `expires_at` | timestamptz, not null | The token's own `exp`; after it the row is useless. |
 
+### `core.mcp_tokens`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | Owner. |
+| `label` | text, not null | 1–50 chars (`ck_mcp_tokens_label`). |
+| `token_hash` | text, unique, not null | SHA-256 (hex) of the token. The token itself (`abm_` + 43 random URL-safe chars) is never stored. |
+| `scopes` | jsonb, not null | App → `"read"` or `"write"` (write includes read), e.g. `{"media": "read"}`. |
+| `created_at` | timestamptz, not null, default `now()` | |
+| `expires_at` | timestamptz, not null | `created_at` + 30 days. |
+| `last_used_at` | timestamptz, null | Set on every authenticated MCP request. |
+| `revoked_at` | timestamptz, null | Set by Revoke; the row is kept. |
+
 ### Rules
 
 - Logout revokes the request's access and refresh tokens. Refresh revokes the refresh token it consumed. A revoked token is rejected even before it expires.
 - Rows past `expires_at` are deleted on every logout and refresh, so the table only holds tokens that are still live.
 - **App access**: a user can use an app only with a `user_apps` row for it. A new account has none (access to 0 apps). Admins (`is_admin`) have every app without rows. `portfolio` is special: the portfolio is public, and the grant only allows creating, editing and deleting projects. The auth app is always open to any logged-in user.
+- **MCP access**: a `user_apps` row with `app = 'mcp'` lets a user create MCP tokens; admins have it without a row. It is left alone when an admin sets the user's apps, and has its own admin route.
+- **MCP tokens**: *active* means not revoked and not expired. At most 5 active tokens per user. A token's scopes can only name apps the user has a grant for and access levels the MCP has tools for (`core/mcp_catalog.py`). A request with a token acts with the token's scopes ∩ the user's **current** grants, and fails if the user no longer has MCP access; revocation and grant changes apply on the next request.
 - No shadow `users` table in app schemas: apps FK to `core.users.id` and read pseudo/language from it.
 
 ## `portfolio`

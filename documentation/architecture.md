@@ -23,12 +23,16 @@ website/
 │   ├── core/                   # what every domain uses:
 │   │   ├── config.py           #   env settings (DB URL, log level, TMDB token)
 │   │   ├── database.py         #   engine, Base, SCHEMAS, get_db
-│   │   ├── models.py           #   `core` tables: User, RevokedToken
+│   │   ├── models.py           #   `core` tables: User, UserApp, RevokedToken, McpToken
 │   │   ├── security.py         #   AuthSettings (secrets, cookies), passwords, JWTs, session cookies
-│   │   ├── deps.py             #   get_current_user / get_optional_user / require_admin / require_app
+│   │   ├── deps.py             #   get_current_user / get_optional_user / require_admin / require_app,
+│   │   │                       #   require_mcp_user, require_mcp_token (bearer)
+│   │   ├── mcp_catalog.py      #   the MCP's tools (name, app, read/write, description): token scopes and /mcp page
+│   │   ├── mcp_tokens.py       #   personal MCP tokens: generation, hash, lookup, scopes ∩ grants
 │   │   └── rate_limit.py       #   shared slowapi limiter
 │   ├── domains/<name>/         # one package per app (+ health): router.py, models.py, schemas.py, service code
-│   │   ├── auth/               #   /api/auth routes, schemas, seed.py (`make seed-user`, `seed-basic-user`)
+│   │   ├── auth/               #   /api/auth routes, mcp.py (/api/auth/mcp: tokens, tools), schemas,
+│   │   │                       #   seed.py (`make seed-user`, `seed-basic-user`)
 │   │   ├── portfolio/          #   /api/portfolio routes, `portfolio` schema models
 │   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets),
 │   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)

@@ -51,6 +51,7 @@ def test_list_users_oldest_first(admin, user):
         "theme": "system",
         "is_admin": False,
         "apps": [],
+        "mcp": False,
         "created_at": users[1]["created_at"],
     }
 
