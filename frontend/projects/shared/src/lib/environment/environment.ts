@@ -11,4 +11,5 @@ export const environment: Environment = {
     tools: 'https://tools.alanbignon.com',
     auth: 'https://auth.alanbignon.com',
   },
+  mcpUrl: 'https://mcp.alanbignon.com',
 };

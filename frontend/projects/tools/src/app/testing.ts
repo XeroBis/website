@@ -22,6 +22,7 @@ export const USER: User = {
   language: 'fr',
   theme: 'system',
   is_admin: false,
+  mcp: false,
   apps: ['tools'],
 };
 

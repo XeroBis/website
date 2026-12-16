@@ -17,4 +17,9 @@ export class UsersService {
   setApps(userId: number, apps: GrantableApp[]): Promise<AdminUser> {
     return firstValueFrom(this.http.put<AdminUser>(`/api/auth/users/${userId}/apps`, { apps }));
   }
+
+  /** Grants or removes MCP access; answers with the updated user. */
+  setMcp(userId: number, enabled: boolean): Promise<AdminUser> {
+    return firstValueFrom(this.http.put<AdminUser>(`/api/auth/users/${userId}/mcp`, { enabled }));
+  }
 }

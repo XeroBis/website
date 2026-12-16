@@ -15,6 +15,8 @@ export interface User {
   is_admin: boolean;
   /** What the user can use: their grants, or every app for an admin. */
   apps: GrantableApp[];
+  /** May create personal MCP tokens (auth app's `/mcp`): always for an admin. */
+  mcp: boolean;
 }
 
 /** A user as listed on the auth app's `/admin/users` (`/api/auth/users`). */

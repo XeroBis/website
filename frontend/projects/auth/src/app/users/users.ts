@@ -8,8 +8,8 @@ import { UsersService } from './users.service';
 
 /**
  * `/admin/users` (behind adminGuard): every account, oldest first, with one
- * checkbox per app. A click saves at once; admins have every app, so their
- * row has no checkboxes.
+ * checkbox per app and one for the MCP. A click saves at once; admins have
+ * every app and the MCP, so their row has no checkboxes.
  */
 @Component({
   selector: 'ab-users',
@@ -49,6 +49,15 @@ import { UsersService } from './users.service';
                       {{ 'USERS.APP_' + app.toUpperCase() | translate }}
                     </label>
                   }
+                  <label class="app-toggle mcp-toggle">
+                    <input
+                      type="checkbox"
+                      [checked]="user.mcp"
+                      [disabled]="saving().has(user.id)"
+                      (change)="toggleMcp(user, $event)"
+                    />
+                    {{ 'USERS.MCP' | translate }}
+                  </label>
                 </div>
               }
               @if (rowErrors()[user.id]; as error) {
@@ -81,16 +90,30 @@ export class Users {
     );
   }
 
-  protected async toggle(user: AdminUser, app: GrantableApp, event: Event): Promise<void> {
+  protected toggle(user: AdminUser, app: GrantableApp, event: Event): Promise<void> {
     const box = event.target as HTMLInputElement;
     const apps = box.checked ? [...user.apps, app] : user.apps.filter((a) => a !== app);
+    return this.save(user, box, user.apps.includes(app), () => this.service.setApps(user.id, apps));
+  }
+
+  protected toggleMcp(user: AdminUser, event: Event): Promise<void> {
+    const box = event.target as HTMLInputElement;
+    return this.save(user, box, user.mcp, () => this.service.setMcp(user.id, box.checked));
+  }
+
+  private async save(
+    user: AdminUser,
+    box: HTMLInputElement,
+    saved: boolean,
+    request: () => Promise<AdminUser>,
+  ): Promise<void> {
     this.setSaving(user.id, true);
     this.rowErrors.update(({ [user.id]: _, ...rest }) => rest);
     try {
-      const updated = await this.service.setApps(user.id, apps);
+      const updated = await request();
       this.users.update((users) => users?.map((u) => (u.id === updated.id ? updated : u)) ?? null);
     } catch (err) {
-      box.checked = user.apps.includes(app); // back to what is saved
+      box.checked = saved; // back to what is saved
       this.rowErrors.update((errors) => ({
         ...errors,
         [user.id]: this.errorKey(err, 'USERS.ERROR_SAVE'),
