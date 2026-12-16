@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.deps import get_current_user, require_admin, require_csrf
-from core.models import APPS, User, UserApp
+from core.models import APPS, MCP_GRANT, User, UserApp
 from core.rate_limit import limiter
 from core.security import (
     REFRESH_COOKIE,
@@ -26,6 +26,7 @@ from domains.auth.schemas import (
     AppsUpdate,
     LanguageUpdate,
     LoginIn,
+    McpUpdate,
     PseudoUpdate,
     RegisterIn,
     ThemeUpdate,
@@ -167,15 +168,42 @@ def list_users(db: Session = Depends(get_db)):
     dependencies=[Depends(require_admin)],
 )
 def set_user_apps(user_id: int, payload: AppsUpdate, db: Session = Depends(get_db)):
-    """Full replace of the user's grants (no effect on an admin's access)."""
-    user = db.get(User, user_id)
-    if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
-    wanted = set(payload.apps)
-    granted = {grant.app for grant in user.app_grants}
-    user.app_grants = [grant for grant in user.app_grants if grant.app in wanted] + [
-        UserApp(app=app) for app in APPS if app in wanted - granted
-    ]
+    """Full replace of the user's app grants (no effect on an admin's access).
+
+    The MCP grant is kept as it is: it has its own route below.
+    """
+    user = _get_user(db, user_id)
+    kept = {grant.app for grant in user.app_grants} & {MCP_GRANT}
+    _set_grants(user, set(payload.apps) | kept)
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.put(
+    "/users/{user_id}/mcp",
+    response_model=AdminUserOut,
+    dependencies=[Depends(require_admin)],
+)
+def set_user_mcp(user_id: int, payload: McpUpdate, db: Session = Depends(get_db)):
+    """Grants or removes MCP access. Removed, the user's tokens stop working."""
+    user = _get_user(db, user_id)
+    apps = {grant.app for grant in user.app_grants} - {MCP_GRANT}
+    _set_grants(user, apps | ({MCP_GRANT} if payload.enabled else set()))
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _get_user(db: Session, user_id: int) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    return user
+
+
+def _set_grants(user: User, wanted: set[str]) -> None:
+    granted = {grant.app for grant in user.app_grants}
+    user.app_grants = [grant for grant in user.app_grants if grant.app in wanted] + [
+        UserApp(app=app) for app in (*APPS, MCP_GRANT) if app in wanted - granted
+    ]

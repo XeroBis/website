@@ -4,6 +4,9 @@
 - `get_optional_user`: logged-in user or None, for public routes.
 - `require_admin`: logged-in admin, else 401/403.
 - `require_app(app)`: logged-in user with access to `app`, else 401/403.
+- `require_mcp_user`: logged-in user with the MCP grant (or admin), else 401/403.
+- `require_mcp_token`: a personal MCP token in `Authorization: Bearer …`,
+  else 401. No cookie is involved, so no CSRF check.
 
 On unsafe methods (anything but GET/HEAD/OPTIONS) a session also needs the
 double-submit CSRF header (`x-csrf-token` == `csrf` cookie), else 403.
@@ -14,7 +17,9 @@ from collections.abc import Callable
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from core import mcp_tokens
 from core.database import get_db
+from core.mcp_tokens import McpAccess
 from core.models import APPS, User
 from core.security import (
     CSRF_COOKIE,
@@ -83,3 +88,25 @@ def require_app(app: str) -> Callable[..., User]:
         return user
 
     return dependency
+
+
+def require_mcp_user(user: User = Depends(get_current_user)) -> User:
+    if not user.mcp:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No access to the MCP")
+    return user
+
+
+def require_mcp_token(request: Request, db: Session = Depends(get_db)) -> McpAccess:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    access = (
+        mcp_tokens.authenticate(db, token.strip())
+        if scheme.lower() == "bearer"
+        else None
+    )
+    if access is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return access

@@ -37,6 +37,7 @@ def test_register_creates_user_and_logs_in(client):
         "theme": "system",
         "is_admin": False,
         "apps": [],
+        "mcp": False,
     }
     assert client.get("/api/auth/me").json()["email"] == "new@example.com"
 
@@ -127,6 +128,7 @@ def test_me_returns_current_user(client, user):
         "theme": "system",
         "is_admin": False,
         "apps": [],
+        "mcp": False,
     }
 
 

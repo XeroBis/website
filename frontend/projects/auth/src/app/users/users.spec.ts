@@ -16,6 +16,7 @@ const ADMIN: AdminUser = {
   language: 'fr',
   theme: 'system',
   is_admin: true,
+  mcp: true,
   apps: ['portfolio', 'workout', 'cards', 'media', 'tools'],
   created_at: '2026-10-01T10:00:00Z',
 };
@@ -25,6 +26,7 @@ const BOB: AdminUser = {
   email: 'bob@example.com',
   pseudo: 'Bob',
   is_admin: false,
+  mcp: false,
   apps: ['cards'],
   created_at: '2026-10-05T10:00:00Z',
 };
@@ -67,7 +69,14 @@ describe('Users', () => {
     expect(boxes(row(el, 1))).toEqual([]);
     expect(row(el, 2).textContent).toContain('bob@example.com');
     expect(row(el, 2).textContent).toContain('Since 2026-10-05');
-    expect(boxes(row(el, 2)).map((b) => b.checked)).toEqual([false, false, true, false, false]);
+    expect(boxes(row(el, 2)).map((b) => b.checked)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('saves a toggled app at once', async () => {
@@ -86,7 +95,21 @@ describe('Users', () => {
       true,
       false,
       false,
+      false,
     ]);
+  });
+
+  it('saves the MCP box on its own route', async () => {
+    const fixture = await render();
+    flushLanguageCheck();
+    const mcp = boxes(row(fixture.nativeElement, 2))[5];
+    mcp.click();
+    const req = http.expectOne('/api/auth/users/2/mcp');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ enabled: true });
+    req.flush({ ...BOB, mcp: true });
+    await fixture.whenStable();
+    expect(boxes(row(fixture.nativeElement, 2))[5].checked).toBe(true);
   });
 
   it('reverts the checkbox and shows an error when saving fails', async () => {

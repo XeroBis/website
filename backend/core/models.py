@@ -2,7 +2,8 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.database import Base
@@ -15,6 +16,10 @@ DEFAULT_THEME = "system"
 # open to any logged-in user; the portfolio is public and its grant only
 # allows editing projects.
 APPS = ("portfolio", "workout", "cards", "media", "tools")
+# `user_apps` also holds the MCP grant, which is not an app: it lets the user
+# create personal MCP tokens (see features.md "Auth", `/mcp`).
+MCP_GRANT = "mcp"
+GRANTS = (*APPS, MCP_GRANT)
 
 
 class User(Base):
@@ -56,13 +61,18 @@ class User(Base):
     def can_use(self, app: str) -> bool:
         return app in self.apps
 
+    @property
+    def mcp(self) -> bool:
+        """May use the MCP (create tokens): always for an admin, else the grant."""
+        return self.is_admin or any(g.app == MCP_GRANT for g in self.app_grants)
+
 
 class UserApp(Base):
-    """Access grant: `user_id` may use `app`. No row, no access."""
+    """Access grant: `user_id` may use `app` (or the MCP). No row, no access."""
 
     __tablename__ = "user_apps"
     __table_args__ = (
-        CheckConstraint(f"app IN {APPS}", name="app"),
+        CheckConstraint(f"app IN {GRANTS}", name="app"),
         {"schema": "core"},
     )
 
@@ -81,3 +91,33 @@ class RevokedToken(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     jti: Mapped[str] = mapped_column(Text, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class McpToken(Base):
+    """Personal bearer token for the MCP server. Only its SHA-256 is stored.
+
+    `scopes` maps an app to `"read"` or `"write"` (write includes read). A
+    request's access is these scopes intersected with the user's current grants
+    (see core/mcp_tokens.py).
+    """
+
+    __tablename__ = "mcp_tokens"
+    __table_args__ = (
+        CheckConstraint("char_length(label) BETWEEN 1 AND 50", name="label"),
+        Index("ix_mcp_tokens_user_id", "user_id"),
+        {"schema": "core"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.users.id", ondelete="CASCADE")
+    )
+    label: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    scopes: Mapped[dict[str, str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -14,6 +14,7 @@ export const TEST_ENV: Environment = {
     tools: 'http://localhost:4605',
     auth: 'http://localhost:4604',
   },
+  mcpUrl: 'http://localhost:8400/mcp',
 };
 
 export const TEST_USER: User = {
@@ -24,6 +25,7 @@ export const TEST_USER: User = {
   theme: 'system',
   is_admin: false,
   apps: [],
+  mcp: false,
 };
 
 export function setCookie(name: string, value: string): void {

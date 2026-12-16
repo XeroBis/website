@@ -18,12 +18,18 @@ User-facing behaviour per app.
 
 Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one card per page (460px wide, 720px on the users page) with thick borders and hard shadows (black; a graphite card with cobalt shadows in dark), yellow buttons. The selected language and theme buttons are cobalt (yellow in dark). The card is centred, and scrolls from its top when taller than the screen. On phones (≤ 480px) the card is tighter, inputs use 16px text (no zoom on focus), buttons, links and the users page's app checkboxes are about 44px tall (the checkboxes two per line), the language and theme buttons share the card's width under their label, and long pseudos and emails wrap. Hover effects on the account page's app links only apply with a mouse.
 
+
 ### Pages
 
 - `/login`: email + password. On success, goes to `?redirect=` if it is allowed, otherwise to the portfolio (`alanbignon.com`). Allowed in prod: `https://alanbignon.com` or `https://<anything>.alanbignon.com`, no port, no credentials in the URL. Allowed in dev: `http://localhost:4600`–`4605`. A visitor who is already logged in is sent on right away. Errors: invalid credentials, too many attempts, generic.
 - `/signup` (invite-only): email, password (12+ chars), pseudo (required, ≤ 50), sign-up code. Success logs the user in and follows the same redirect rule. Errors: wrong code, email taken, invalid fields, too many attempts. `?redirect=` is kept when switching between login and sign-up.
-- `/` (account, logged in only, otherwise the portfolio): pseudo and email, inline pseudo editing, language picker (Français/English, applied at once), theme picker (System/Light/Dark, applied at once), links to the portfolio (always) and to the workout/cards/media apps the user has access to ("No other app yet" when none), a "Users" link for admins, log out (then `/login`).
-- `/admin/users` (behind `adminGuard`: logged out → portfolio, not an admin → `/`): every user, oldest first, with pseudo, email and sign-up date. Each non-admin row has one checkbox per app (Portfolio (edit), Workout, Cards, Media); a click saves at once (the box is disabled while saving, and reverts with an error if the save fails). Admin rows show "Admin: all apps" instead of checkboxes.
+- `/` (account, logged in only, otherwise the portfolio): pseudo and email, inline pseudo editing, language picker (Français/English, applied at once), theme picker (System/Light/Dark, applied at once), links to the portfolio (always) and to the workout/cards/media apps the user has access to ("No other app yet" when none), an "MCP" link for users with MCP access, a "Users" link for admins, log out (then `/login`).
+- `/admin/users` (behind `adminGuard`: logged out → portfolio, not an admin → `/`): every user, oldest first, with pseudo, email and sign-up date. Each non-admin row has one checkbox per app (Portfolio (edit), Workout, Cards, Media, Tools) and one for the MCP; a click saves at once (the box is disabled while saving, and reverts with an error if the save fails). Admin rows show "Admin: all apps and the MCP" instead of checkboxes. Unticking the MCP makes the user's tokens fail on their next request.
+- `/mcp` (behind `authGuard` + a guard sending a user without MCP access to `/`), linked from the account page ("MCP") only for users with MCP access:
+  - the server URL (`https://mcp.alanbignon.com`) with a Copy button, and a note: a token lasts 30 days, then a new one goes in the client's settings;
+  - **Create a token**: a label (1–50) and, for each of the user's apps the MCP has tools for, None / Read (/ Read & write, only where the MCP has write tools). The button stays disabled until there is a label and one app. The token is then shown **once**, in a dialog with a Copy button and how to use it in an MCP client (a remote Streamable HTTP server at the URL, header `Authorization: Bearer <token>`); closing it forgets the token. Errors: 5 active tokens already, invalid choice, too many creations, session expired;
+  - **Active tokens**, newest first: label, scopes, created, expires, last used (or "never used"), Revoke with an inline confirmation. "No active token." when empty;
+  - **What the MCP offers**: its tools on the user's apps, grouped by app, each with its name, a read/write mark and one line of description (served by the backend from the MCP's own tool list). "The MCP offers nothing for your apps yet." when empty.
 - Any other path → `/`.
 
 ### API (`/api/auth`)
@@ -39,9 +45,16 @@ Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one
 | `PATCH /me/language` | session + CSRF | `{language: "en"\|"fr"}` → user | 401, 403, 422 |
 | `PATCH /me/theme` | session + CSRF | `{theme: "system"\|"light"\|"dark"}` → user | 401, 403, 422 |
 | `GET /users` | admin | → every user (with `created_at`), oldest first | 401, 403 |
-| `PUT /users/{id}/apps` | admin + CSRF | `{apps: string[]}` (full replace) → user (with `created_at`) | 401, 403, 404, 422 |
+| `PUT /users/{id}/apps` | admin + CSRF | `{apps: string[]}` (full replace, the MCP grant kept) → user (with `created_at`) | 401, 403, 404, 422 |
+| `PUT /users/{id}/mcp` | admin + CSRF | `{enabled: bool}` → user (with `created_at`) | 401, 403, 404, 422 |
+| `GET /mcp/tools` | session + MCP access | → `[{name, app, access: "read"\|"write", description}]`, the MCP's tools on the user's apps | 401, 403 |
+| `GET /mcp/tokens` | session + MCP access | → active tokens `[{id, label, scopes, created_at, expires_at, last_used_at}]`, newest first | 401, 403 |
+| `POST /mcp/tokens` | session + MCP access + CSRF | `{label, scopes: {app: "read"\|"write"}}` → 201 token **with `token`** (the only time it is sent) | 401, 403, 409 already 5 active, 422 invalid or scope not offered, 429 > 10/hour per IP |
+| `DELETE /mcp/tokens/{id}` | session + MCP access + CSRF | → 204, revoked at once | 401, 403, 404 (not yours, already revoked or expired) |
 
-A user is `{id, email, pseudo, language, theme, is_admin, apps}`. `apps` is what the user can use, sorted: their grants, or every app for an admin.
+A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is what the user can use, sorted: their grants, or every app for an admin. `mcp` is whether they may create MCP tokens (always for an admin).
+
+**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. No cookie and no CSRF check.
 
 ### Validation
 
@@ -50,7 +63,8 @@ A user is `{id, email, pseudo, language, theme, is_admin, apps}`. `apps` is what
 - Pseudo: trimmed, 1–50 characters, required.
 - Language: `en` or `fr`.
 - Theme: `system`, `light` or `dark`.
-- Apps: each one of `portfolio`, `workout`, `cards`, `media`; repeats are dropped. Setting an admin's apps is allowed but changes nothing they can use.
+- Apps: each one of `portfolio`, `workout`, `cards`, `media`, `tools`; repeats are dropped. Setting an admin's apps is allowed but changes nothing they can use.
+- MCP token: label trimmed, 1–50 characters; at least one app; each app one the user has a grant for and the MCP has tools for, with an access level the MCP has tools for (no write tools yet); at most 5 active tokens; lifetime 30 days, fixed.
 - CSRF: every unsafe request with a session needs `x-csrf-token` equal to the `csrf` cookie. The `@shared` interceptor adds it.
 
 ## Portfolio — `alanbignon.com`
@@ -423,6 +437,20 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 - Cover: JPEG, PNG, WebP, GIF or AVIF (no SVG: it could run script from our origin), not empty, ≤ 2 MB. A cover URL: http or https, its host (and every redirect's, 3 at most) resolving only to public addresses.
 - Series: name trimmed, 1–200 chars, unique per user (case-insensitive); volume 0–9999; series only on books. Mark: volumes 0–9999, `from_volume` ≤ `to_volume`; a range leaves unnumbered volumes out, no range takes them all.
 - Journal: `year` 1–9999, `month` 1–12.
+
+### MCP tools
+
+Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool answers exactly what the matching route answers, for the token's owner only; every tool is marked read-only.
+
+| Tool | Arguments | Same as |
+|---|---|---|
+| `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (all optional) | `GET /library` |
+| `media_get_entry` | `entry_id` | `GET /library/{id}` (another user's entry: "No such entry in your library") |
+| `media_list_genres` | `shelf` (optional) | `GET /library/genres` |
+| `media_list_series` | – | `GET /series` |
+| `media_get_series` | `series_id` | `GET /series/{id}` (another user's: "No such series in your library") |
+
+Lists come back as `{"result": [...]}` in the structured content (and as JSON text). A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool".
 
 ## Tools — `tools.alanbignon.com`
 

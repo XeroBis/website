@@ -16,8 +16,8 @@ import {
 
 /**
  * `/` (behind authGuard): pseudo, language, theme, links to the apps the user can
- * use (the portfolio is public, so always), a link to `/admin/users` for
- * admins, logout.
+ * use (the portfolio is public, so always), a link to `/mcp` for users with
+ * MCP access, a link to `/admin/users` for admins, logout.
  */
 @Component({
   selector: 'ab-account',
@@ -108,6 +108,12 @@ import {
         </nav>
         @if (apps().length === 1) {
           <p class="hint no-apps" data-testid="no-apps">{{ 'ACCOUNT.NO_OTHER_APP' | translate }}</p>
+        }
+        @if (user.mcp) {
+          <a class="app-link admin-link" routerLink="/mcp" data-testid="mcp-link">
+            <span class="app-name">{{ 'ACCOUNT.MCP' | translate }}</span>
+            <span class="app-description">{{ 'ACCOUNT.MCP_DESC' | translate }}</span>
+          </a>
         }
         @if (user.is_admin) {
           <a class="app-link admin-link" routerLink="/admin/users" data-testid="users-link">

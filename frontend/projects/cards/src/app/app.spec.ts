@@ -28,6 +28,7 @@ const user: User = {
   language: 'en',
   theme: 'system',
   is_admin: true,
+  mcp: true,
   apps: ['cards'],
 };
 const card = {

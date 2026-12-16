@@ -16,6 +16,7 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
     "httpx2>=2.16.0",
     "pillow>=13.0.0",
+    "mcp>=2.3.0",
 ]
 
 [tool.ruff]

@@ -12,4 +12,6 @@ export const environment: Environment = {
     tools: 'http://localhost:4605',
     auth: 'http://localhost:4604',
   },
+  // The backend's published port; the server is mounted there (issue #45).
+  mcpUrl: 'http://localhost:8400/mcp',
 };
