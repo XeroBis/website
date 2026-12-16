@@ -1,21 +1,25 @@
-"""Media's MCP tools: read-only views of the caller's library (features.md "Media").
+"""Media's MCP tools: the caller's library, read and changed (features.md
+"Media").
 
-Wrappers over `library.py`, so each tool reads exactly what the matching
-`/api/media/...` route reads. Answers use the compact MCP models of `schemas`
+Wrappers over `library.py` (reads) and `editing.py` (writes), so each tool
+reads or changes exactly what the matching `/api/media/...` route does, and a
+write the route refuses is a tool error with the route's message. Answers use the compact MCP models of `schemas`
 (every list inside an object, null fields left out), and the library comes in
 pages: the routes' shapes are built for the UI and a whole library of them is
 too much for a model to read. Registered on the site's MCP server by importing
 this module (`app.py`); names and descriptions come from `core/mcp_catalog.py`.
 """
 
-from typing import Annotated
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated, Literal
 
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from core.mcp_server import mcp_tool, tool_user
-from domains.media import library, schemas
+from domains.media import editing, library, rules, schemas, sources
 from domains.media.models import EntryStatus, MediaType
 
 APP = "media"
@@ -232,3 +236,117 @@ def media_journal(
             for e in events
         ],
     )
+
+
+# ── writes ───────────────────────────────────────────────────────────────────
+
+# `library.NotFoundError` messages, as the read tools word them.
+_NOT_FOUND = {
+    "Entry not found": "No such entry in your library",
+    "Series not found": "No such series in your library",
+    "Session not found": "No such session on this entry",
+}
+
+
+@contextmanager
+def _tool_errors() -> Iterator[None]:
+    """A refused write as a tool error, with the message the route gives."""
+    try:
+        yield
+    except library.NotFoundError as err:
+        raise ToolError(_NOT_FOUND.get(str(err), str(err))) from err
+    except (
+        rules.RuleError,
+        editing.ConflictError,
+        editing.InvalidError,
+        sources.SourceError,
+    ) as err:
+        raise ToolError(str(err)) from err
+    except ValidationError as err:
+        # A body the route would answer 422: its messages, without pydantic's
+        # "Value error, " prefix.
+        messages = (e["msg"].removeprefix("Value error, ") for e in err.errors())
+        raise ToolError("; ".join(messages)) from err
+
+
+@mcp_tool("media_search_catalog")
+def media_search_catalog(
+    ctx: Context,
+    type: Annotated[MediaType, Field(description="What to search for")],
+    q: Annotated[
+        str | None,
+        Field(min_length=1, max_length=200, description="Title, author, keywords"),
+    ] = None,
+    isbn: Annotated[
+        str | None,
+        Field(max_length=30, description="Books only: an ISBN-10 or 13, instead of q"),
+    ] = None,
+    page: Annotated[
+        int, Field(ge=1, le=100, description="Books only: the next 20 results")
+    ] = 1,
+    lang: Annotated[
+        Literal["en", "fr"] | None,
+        Field(description="Books only: edition language (default: yours)"),
+    ] = None,
+) -> schemas.SearchHits:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        hits = editing.search(db, user, type=type, q=q, isbn=isbn, page=page, lang=lang)
+    results = [
+        schemas.SearchHit(
+            type=h.type,
+            external_id=h.external_id,
+            title=h.title,
+            year=h.year,
+            creators=h.creators,
+            publisher=h.publisher,
+            language=h.language,
+            isbn=h.isbn,
+            library_entry_id=h.library_entry_id,
+            library_status=h.library_status,
+        )
+        for h in hits
+    ]
+    return schemas.SearchHits(total=len(results), results=results)
+
+
+@mcp_tool("media_add_from_search")
+def media_add_from_search(
+    ctx: Context,
+    type: Annotated[MediaType, Field(description="The result's type")],
+    external_id: Annotated[
+        str,
+        Field(min_length=1, max_length=200, description="The result's external_id"),
+    ],
+    status: Annotated[
+        EntryStatus,
+        Field(
+            description="want (to read or watch), in_progress (started today), "
+            "done (finished today) or dropped"
+        ),
+    ] = EntryStatus.want,
+    undated: Annotated[
+        bool, Field(description="With status done: finished on an unknown date")
+    ] = False,
+    owned: Annotated[bool, Field(description="Books only: you own it")] = False,
+    series_id: Annotated[
+        int | None, Field(description="Books only: a series from media_list_series")
+    ] = None,
+    series_volume: Annotated[
+        int | None,
+        Field(ge=0, le=9999, description="Books only: its volume in the series"),
+    ] = None,
+) -> schemas.AddedEntry:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        body = schemas.AddFromSearch(
+            # The type decides the source: no wrong pair to send.
+            source=sources.source_for(type),
+            type=type,
+            external_id=external_id,
+            status=status,
+            undated=undated,
+            owned=owned,
+            series_id=series_id,
+            series_volume=series_volume,
+        )
+        entry, created = editing.add_from_search(db, user, body)
+    return schemas.AddedEntry(created=created, entry=full(entry))

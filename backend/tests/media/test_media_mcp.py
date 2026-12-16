@@ -15,7 +15,8 @@ from core.models import User, UserApp
 from tests.conftest import csrf
 from tests.media.conftest import URL
 
-MEDIA_TOOLS = [tool.name for tool in TOOLS if tool.app == "media"]
+# A `media: read` token sees these; write tools: test_media_mcp_write.py.
+MEDIA_TOOLS = [t.name for t in TOOLS if t.app == "media" and t.access == "read"]
 
 
 def grant_mcp(email: str) -> None:

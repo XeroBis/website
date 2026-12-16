@@ -54,7 +54,7 @@ Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one
 
 A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is what the user can use, sorted: their grants, or every app for an admin. `mcp` is whether they may create MCP tokens (always for an admin).
 
-**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. No cookie and no CSRF check.
+**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. A read tool needs read or write access to its app, a write tool write access (write includes read). No cookie and no CSRF check.
 
 ### Validation
 
@@ -64,7 +64,7 @@ A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is
 - Language: `en` or `fr`.
 - Theme: `system`, `light` or `dark`.
 - Apps: each one of `portfolio`, `workout`, `cards`, `media`, `tools`; repeats are dropped. Setting an admin's apps is allowed but changes nothing they can use.
-- MCP token: label trimmed, 1–50 characters; at least one app; each app one the user has a grant for and the MCP has tools for, with an access level the MCP has tools for (no write tools yet); at most 5 active tokens; lifetime 30 days, fixed.
+- MCP token: label trimmed, 1–50 characters; at least one app; each app one the user has a grant for and the MCP has tools for, with an access level the MCP has tools for (media: read or write); at most 5 active tokens; lifetime 30 days, fixed.
 - CSRF: every unsafe request with a session needs `x-csrf-token` equal to the `csrf` cookie. The `@shared` interceptor adds it.
 
 ## Portfolio — `alanbignon.com`
@@ -442,7 +442,7 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 
 ### MCP tools
 
-Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool reads the same data as the matching route, for the token's owner only; every tool is marked read-only.
+Used from any MCP client with a personal MCP token (auth app's `/mcp` page), at `https://mcp.alanbignon.com`. Scope `media: read` gives the read tools; `media: write` gives them plus the write tools. Each tool reads or changes the same data as the matching route, for the token's owner only. Read tools are marked read-only; write tools are not, and the two that reach a metadata source are marked open-world.
 
 | Tool | Arguments | Answer |
 |---|---|---|
@@ -452,10 +452,12 @@ Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scop
 | `media_list_series` | – | `{total, series}`: `GET /series` as `{id, name, volumes, read, owned}`, no cover |
 | `media_get_series` | `series_id` | the same counts plus the volumes as compact entries, in order (another user's: "No such series in your library") |
 | `media_journal` | `year`, `month`, `type`, `event` (as `GET /journal`) | `{finished, events}`: `finished` counts the finishes per media type in the answer (a re-read counts again), `events` are `{date, event, entry}`, newest first, with `entry` only `{id, type, title, rating}` |
+| `media_search_catalog` (write) | `type`, `q`, `isbn`, `page`, `lang` (as `GET /search`: Google Books for books, TMDB for films and series, AniList for webtoons; `isbn`, `page` and `lang` books only) | `{total, results}`, each `{type, external_id, title, year, creators, publisher, language, isbn, library_entry_id, library_status}`: no thumbnail; the last two when it is already in the library |
+| `media_add_from_search` (write) | `type`, `external_id` (from a result; the source follows from the type), `status` (default want), `undated`, and for books `owned`, `series_id`, `series_volume` (as `POST /library/from-search`) | `{created, entry}`: the new entry in full (as `media_get_entry`), or the one already in the library, unchanged, with `created` false |
 
 A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, current_chapter, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids. Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
 
-Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error.
+Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error. A write the route refuses is a tool error with the route's message (`Only books can be owned`, `Not a valid ISBN`, a source failure…), and nothing changes; another user's series is "No such series in your library". A token with `media: read` only sees no write tool, and a call answers "Unknown tool". No manual add, no delete through the MCP.
 
 ## Tools — `tools.alanbignon.com`
 

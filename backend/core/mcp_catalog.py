@@ -19,6 +19,8 @@ class McpTool:
     app: str
     access: Access
     description: str
+    # Reaches outside the user's data (a metadata source on the web).
+    open_world: bool = False
 
 
 TOOLS: tuple[McpTool, ...] = (
@@ -71,6 +73,34 @@ TOOLS: tuple[McpTool, ...] = (
             "with the number of finishes per media type (each finish counts: a "
             "re-read counts twice). Events name the entry; media_get_entry "
             "gives the rest."
+        ),
+    ),
+    McpTool(
+        name="media_search_catalog",
+        app="media",
+        access="write",
+        open_world=True,
+        description=(
+            "Search a catalog to add from: Google Books for books (by text, or "
+            "by isbn; lang picks the edition language, page the next 20), TMDB "
+            "for films and series, AniList for webtoons. Each result says "
+            "whether it is already in your library (library_entry_id, "
+            "library_status). Add one with media_add_from_search."
+        ),
+    ),
+    McpTool(
+        name="media_add_from_search",
+        app="media",
+        access="write",
+        open_world=True,
+        description=(
+            "Add a media_search_catalog result to your library, by its type "
+            "and external_id, with a status: want (default), in_progress "
+            "(started today), done (finished today, or on an unknown date with "
+            "undated) or dropped. Books can also be marked owned and filed in "
+            "a book series (series_id from media_list_series, series_volume). "
+            "Already in your library: the existing entry, unchanged, with "
+            "created false."
         ),
     ),
 )

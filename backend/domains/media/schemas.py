@@ -347,3 +347,31 @@ class JournalBrief(McpAnswer):
     # Finishes in the period, per media type.
     finished: dict[MediaType, int]
     events: list[JournalEventBrief]
+
+
+class SearchHit(McpAnswer):
+    """A catalog search result: `type` and `external_id` add it."""
+
+    type: MediaType
+    external_id: str
+    title: str
+    year: int | None = None
+    creators: str | None = None
+    # Google Books only.
+    publisher: str | None = None
+    language: str | None = None
+    isbn: str | None = None
+    # Set when it is already in the library.
+    library_entry_id: int | None = None
+    library_status: EntryStatus | None = None
+
+
+class SearchHits(McpAnswer):
+    total: int
+    results: list[SearchHit]
+
+
+class AddedEntry(McpAnswer):
+    # False: it was already in the library, and is left unchanged.
+    created: bool
+    entry: EntryFull
