@@ -439,7 +439,7 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 
 ### MCP tools
 
-Read through Claude with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool answers exactly what the matching route answers, for the token's owner only; every tool is marked read-only.
+Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool answers exactly what the matching route answers, for the token's owner only; every tool is marked read-only.
 
 | Tool | Arguments | Same as |
 |---|---|---|

@@ -14,7 +14,7 @@ serving six sites and an MCP server:
 
 `www.alanbignon.com`, `alanbignon.fr` and `www.alanbignon.fr` 301 to `alanbignon.com`.
 
-`mcp.alanbignon.com` has no frontend: it is the backend's MCP server (`/mcp`, `core/mcp_server.py`), the URL given to Claude as a custom connector. Each app's tools live in its own domain (`domains/<app>/mcp_tools.py`).
+`mcp.alanbignon.com` has no frontend: it is the backend's MCP server (`/mcp`, `core/mcp_server.py`), the URL given to MCP clients. Each app's tools live in its own domain (`domains/<app>/mcp_tools.py`).
 
 ## Folder structure
 
@@ -120,10 +120,10 @@ website/
 **Prod.** Browser → `edge` (nginx, 443) → by `Host`:
 - `/api/...` → `backend:8000`, URI unchanged. Same-origin on every host; the backend checks the session cookie itself (no `auth_request`, no `X-User-*` headers). The edge sets `X-Forwarded-For` to the connecting IP, overwriting any the client sent, since uvicorn takes it as the client IP the rate limits key on.
   It's a `location ^~ /api/`, so the static-asset regex never catches an API path ending in `.jpg`/`.png`/`.svg` (card images, variant badges). 20 MB body limit, except two exact-match locations for cards' images archive: `POST /api/cards/catalog/import/images` (4 GB body, passed on unbuffered as it arrives) and `GET /api/cards/catalog/export/images` (response unbuffered), and a prefix location `^~ /api/tools/transfer/files` for Transfer (500 MB body, request and response unbuffered).
-- `mcp.alanbignon.com`: `/` (and `/mcp`) → `backend:8000/mcp`, any other path 404. 1 MB body limit, response unbuffered. Public, since Claude's connector calls come from Anthropic's servers; the backend refuses any request without a valid bearer token (401).
+- `mcp.alanbignon.com`: `/` (and `/mcp`) → `backend:8000/mcp`, any other path 404. 1 MB body limit, response unbuffered. Public, since clients may call it from anywhere (a hosted assistant calls from its provider's servers); the backend refuses any request without a valid bearer token (401).
 - anything else → static files from `/usr/share/nginx/html/<app>`, with unknown paths falling back to `index.html` (Angular routing). Hashed assets are cached for a year, `index.html` and `/ngsw-worker.js` are `no-cache`.
 
-**Dev.** The MCP server answers at `http://localhost:8400/mcp` (MCP Inspector, Claude Code). Browser → `ng serve` for that app (`localhost:460x`) → its dev-server proxy sends `/api` to the backend (`API_TARGET`, `http://backend:8000` inside compose). Same-origin as in prod. Cookies aren't scoped by port, so a session cookie set on `localhost:4604` (auth) is also sent to `localhost:4602` (cards).
+**Dev.** The MCP server answers at `http://localhost:8400/mcp` (MCP Inspector or any local MCP client). Browser → `ng serve` for that app (`localhost:460x`) → its dev-server proxy sends `/api` to the backend (`API_TARGET`, `http://backend:8000` inside compose). Same-origin as in prod. Cookies aren't scoped by port, so a session cookie set on `localhost:4604` (auth) is also sent to `localhost:4602` (cards).
 
 **Outbound calls.** Only the backend talks to TMDB (films, series; Bearer `TMDB_READ_ACCESS_TOKEN`) and Google Books (books; `X-Goog-Api-Key: GOOGLE_BOOKS_API_KEY`), for media's search and details, and it downloads covers into `media.covers` when an item is added. The one exception: search result thumbnails on media's Add page are `<img>`s pointing at those CDNs, since nothing is stored before an item is added. Stored covers are always served by `/api/media/items/{id}/cover`. Cards' catalog refresh (admin-triggered only, never while browsing) downloads scans, set logos/symbols and variant badges from pokecardex's CDN and card text from TCGdex (`api.tcgdex.net`) into `CARDS_DATA_DIR`.
 
