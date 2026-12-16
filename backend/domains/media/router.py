@@ -4,10 +4,8 @@ Every route needs the `media` app (`require_app`), and every library route is
 scoped to the current user: anyone else's entry is a 404.
 """
 
-import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
 from typing import Literal
 
 from fastapi import (
@@ -21,25 +19,18 @@ from fastapi import (
 )
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.deps import require_app
 from core.models import User
-from domains.media import catalog, covers, library, rules, schemas, sources
+from domains.media import covers, editing, library, rules, schemas, sources
 from domains.media.models import (
-    BookSeries,
     Cover,
     EntryStatus,
     LibraryEntry,
-    MediaItem,
-    MediaSource,
     MediaType,
-    ReadingSession,
 )
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -51,100 +42,23 @@ media_user = require_app("media")
 
 
 @contextmanager
-def _or_404() -> Iterator[None]:
+def _http_errors() -> Iterator[None]:
+    """The service's refusals as HTTP errors, their message as `detail`."""
     try:
         yield
     except library.NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (rules.RuleError, editing.ConflictError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except editing.InvalidError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except sources.SourceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 def _get_entry(db: Session, user: User, entry_id: int) -> LibraryEntry:
-    with _or_404():
+    with _http_errors():
         return library.find_entry(db, user, entry_id)
-
-
-def _commit_detail(db: Session, entry: LibraryEntry) -> schemas.EntryDetail:
-    db.commit()
-    db.refresh(entry)
-    return library.detail(entry)
-
-
-def _get_series(db: Session, user: User, series_id: int) -> BookSeries:
-    with _or_404():
-        return library.find_series(db, user, series_id)
-
-
-def _create_entry(
-    db: Session, user: User, item: MediaItem, options: schemas._AddOptions
-) -> LibraryEntry:
-    series = (
-        _get_series(db, user, options.series_id)
-        if options.series_id is not None
-        else None
-    )
-    entry = LibraryEntry(
-        user_id=user.id,
-        media_item=item,
-        status=EntryStatus.want,
-        owned=options.owned,
-        series=series,
-        series_volume=options.series_volume,
-        sessions=[],
-    )
-    rules.apply_initial_status(entry, options.status, date.today(), options.undated)
-    db.add(entry)
-    return entry
-
-
-def _item_from_source(
-    db: Session, user: User, body: schemas.AddFromSearch
-) -> MediaItem:
-    """The catalog row for a search result, created (with its cover) if new."""
-    existing = (
-        db.query(MediaItem)
-        .filter(
-            MediaItem.source == body.source, MediaItem.external_id == body.external_id
-        )
-        .first()
-    )
-    if existing is not None:
-        return existing
-
-    # The source calls can take seconds each: release the pooled connection
-    # first (`user` stays readable, detached), and only write afterwards.
-    db.close()
-    try:
-        details = sources.details(body.source, body.type, body.external_id)
-    except sources.SourceError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    cover = sources.download_cover(details.cover_url) if details.cover_url else None
-
-    item = MediaItem(
-        type=body.type,
-        source=body.source,
-        external_id=body.external_id,
-        created_by_user_id=user.id,
-    )
-    catalog.apply_details(item, details)
-    try:
-        with db.begin_nested():
-            db.add(item)
-    except IntegrityError:
-        # Someone added the same item concurrently: reuse theirs.
-        return (
-            db.query(MediaItem)
-            .filter(
-                MediaItem.source == body.source,
-                MediaItem.external_id == body.external_id,
-            )
-            .one()
-        )
-
-    if cover is not None:
-        db.add(Cover(media_item_id=item.id, content_type=cover[0], data=cover[1]))
-    elif details.cover_url:
-        logger.info("No cover stored for %s %s", body.source, body.external_id)
-    return item
 
 
 # ── search & add ─────────────────────────────────────────────────────────────
@@ -160,62 +74,9 @@ def search(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    """`page` > 1 (the next 20 Google Books results) is for books only.
-    Webtoons come from AniList.
-    `lang` picks the books' edition language (default: the user's); films and
-    series always use the user's language. `isbn` (books) overrides `q` and
-    `lang`."""
-    if type != MediaType.book and (page > 1 or lang is not None or isbn is not None):
-        raise HTTPException(
-            status_code=422,
-            detail="Only book searches have pages, a language and an ISBN",
-        )
-    normalized_isbn = None
-    if isbn is not None:
-        normalized_isbn = sources.normalize_isbn(isbn)
-        if normalized_isbn is None:
-            raise HTTPException(status_code=422, detail="Not a valid ISBN")
-    elif q is None or not q.strip():
-        raise HTTPException(status_code=422, detail="Search text or ISBN required")
-    language = lang or sources.language(user.language)
-    # Not held while the source answers (see _item_from_source).
-    db.close()
-    try:
-        hits = sources.search(type, (q or "").strip(), language, page, normalized_isbn)
-    except sources.SourceError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-    source = sources.source_for(type)
-    in_library = {
-        row.external_id: row
-        for row in db.query(
-            MediaItem.external_id,
-            LibraryEntry.id,
-            LibraryEntry.status,
-            LibraryEntry.owned,
-            LibraryEntry.series_id,
-        )
-        .join(LibraryEntry, LibraryEntry.media_item_id == MediaItem.id)
-        .filter(
-            LibraryEntry.user_id == user.id,
-            MediaItem.source == source,
-            MediaItem.external_id.in_([h.external_id for h in hits]),
-        )
-        .all()
-    }
-    results = []
-    for h in hits:
-        row = in_library.get(h.external_id)
-        results.append(
-            schemas.SearchResult(
-                **vars(h),
-                library_entry_id=row.id if row else None,
-                library_status=row.status if row else None,
-                library_owned=row.owned if row else None,
-                library_series_id=row.series_id if row else None,
-            )
-        )
-    return results
+    """See `editing.search`."""
+    with _http_errors():
+        return editing.search(db, user, type=type, q=q, isbn=isbn, page=page, lang=lang)
 
 
 @router.post("/library/from-search", response_model=schemas.EntryDetail)
@@ -227,19 +88,11 @@ def add_from_search(
 ):
     """201 with the new entry, or 200 with the existing one if it's already in
     the library."""
-    if body.series_id is not None:
-        _get_series(db, user, body.series_id)  # 404 before any slow source call
-    item = _item_from_source(db, user, body)
-    existing = (
-        library.entries_query(db, user)
-        .filter(LibraryEntry.media_item_id == item.id)
-        .first()
-    )
-    if existing is not None:
-        return library.detail(existing)
-    entry = _create_entry(db, user, item, body)
-    response.status_code = status.HTTP_201_CREATED
-    return _commit_detail(db, entry)
+    with _http_errors():
+        entry, created = editing.add_from_search(db, user, body)
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return entry
 
 
 @router.post(
@@ -252,19 +105,8 @@ def add_manual(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    item = MediaItem(
-        type=body.type,
-        title=body.title,
-        year=body.year,
-        creators=(body.creators or "").strip() or None,
-        genres=list(dict.fromkeys(body.genres)),
-        source=MediaSource.manual,
-        external_id=None,
-        created_by_user_id=user.id,
-    )
-    db.add(item)
-    entry = _create_entry(db, user, item, body)
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.add_manual(db, user, body)
 
 
 # ── library ──────────────────────────────────────────────────────────────────
@@ -312,7 +154,7 @@ def get_entry(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    with _or_404():
+    with _http_errors():
         return library.get_entry(db, user, entry_id)
 
 
@@ -323,30 +165,8 @@ def update_entry(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    entry = _get_entry(db, user, entry_id)
-    changes = body.model_dump(exclude_unset=True)
-    if {"current_season", "current_episode"} & changes.keys():
-        if entry.media_item.type != MediaType.series:
-            raise HTTPException(
-                status_code=422, detail="Season and episode are for series only"
-            )
-    if "current_chapter" in changes and entry.media_item.type != MediaType.webtoon:
-        raise HTTPException(status_code=422, detail="The chapter is for webtoons only")
-    book = entry.media_item.type == MediaType.book
-    if "owned" in changes:
-        changes["owned"] = bool(changes["owned"])
-        if changes["owned"] and not book:
-            raise HTTPException(status_code=422, detail=schemas.OWNED_BOOKS_ONLY)
-    if {"series_id", "series_volume"} & changes.keys():
-        if not book and (changes.get("series_id") or changes.get("series_volume")):
-            raise HTTPException(status_code=422, detail=schemas.SERIES_BOOKS_ONLY)
-        if changes.get("series_id") is not None:
-            _get_series(db, user, changes["series_id"])
-    if "notes" in changes:
-        changes["notes"] = (changes["notes"] or "").strip() or None
-    for field, value in changes.items():
-        setattr(entry, field, value)
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.update_entry(db, user, entry_id, body)
 
 
 @router.put("/library/{entry_id}/item", response_model=schemas.EntryDetail)
@@ -357,15 +177,8 @@ def edit_book_details(
     db: Session = Depends(get_db),
 ):
     """Edits the book's shared catalog row, for everyone who has it."""
-    entry = _get_entry(db, user, entry_id)
-    item = entry.media_item
-    if item.type != MediaType.book:
-        raise HTTPException(
-            status_code=422, detail="Only a book's details can be edited"
-        )
-    for field, value in body.model_dump().items():
-        setattr(item, field, value)
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.edit_book_details(db, user, entry_id, body)
 
 
 @router.delete("/library/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -375,20 +188,11 @@ def delete_entry(
     db: Session = Depends(get_db),
 ):
     """Deletes the entry and its sessions; the catalog item stays."""
-    db.delete(_get_entry(db, user, entry_id))
-    db.commit()
+    with _http_errors():
+        editing.delete_entry(db, user, entry_id)
 
 
 # ── status actions ───────────────────────────────────────────────────────────
-
-
-def _act(db: Session, user: User, entry_id: int, action) -> schemas.EntryDetail:
-    entry = _get_entry(db, user, entry_id)
-    try:
-        action(entry)
-    except rules.RuleError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return _commit_detail(db, entry)
 
 
 @router.post("/library/{entry_id}/start", response_model=schemas.EntryDetail)
@@ -397,7 +201,8 @@ def start(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    return _act(db, user, entry_id, lambda e: rules.start(e, date.today()))
+    with _http_errors():
+        return editing.start(db, user, entry_id)
 
 
 @router.post("/library/{entry_id}/finish", response_model=schemas.EntryDetail)
@@ -408,7 +213,8 @@ def finish(
     db: Session = Depends(get_db),
 ):
     """`undated`: finished on an unknown date."""
-    return _act(db, user, entry_id, lambda e: rules.finish(e, date.today(), undated))
+    with _http_errors():
+        return editing.finish(db, user, entry_id, undated)
 
 
 @router.post("/library/{entry_id}/drop", response_model=schemas.EntryDetail)
@@ -417,7 +223,8 @@ def drop(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    return _act(db, user, entry_id, rules.drop)
+    with _http_errors():
+        return editing.drop(db, user, entry_id)
 
 
 @router.post("/library/{entry_id}/next-episode", response_model=schemas.EntryDetail)
@@ -426,7 +233,8 @@ def next_episode(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    return _act(db, user, entry_id, rules.next_episode)
+    with _http_errors():
+        return editing.next_episode(db, user, entry_id)
 
 
 @router.post("/library/{entry_id}/next-chapter", response_model=schemas.EntryDetail)
@@ -435,33 +243,11 @@ def next_chapter(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    return _act(db, user, entry_id, rules.next_chapter)
+    with _http_errors():
+        return editing.next_chapter(db, user, entry_id)
 
 
 # ── sessions ─────────────────────────────────────────────────────────────────
-
-
-def _check_single_open(
-    entry: LibraryEntry, body: schemas.SessionIn, editing_id: int | None = None
-) -> None:
-    if body.finished_on is not None or body.undated:
-        return
-    other_open = [
-        s
-        for s in entry.sessions
-        if s.finished_on is None and not s.undated and s.id != editing_id
-    ]
-    if other_open:
-        raise HTTPException(
-            status_code=409, detail="This entry already has an open session"
-        )
-
-
-def _get_session(entry: LibraryEntry, session_id: int) -> ReadingSession:
-    session = next((s for s in entry.sessions if s.id == session_id), None)
-    if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
-    return session
 
 
 @router.post(
@@ -475,16 +261,8 @@ def add_session(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    entry = _get_entry(db, user, entry_id)
-    _check_single_open(entry, body)
-    entry.sessions.append(
-        ReadingSession(
-            started_on=body.started_on,
-            finished_on=body.finished_on,
-            undated=body.undated,
-        )
-    )
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.add_session(db, user, entry_id, body)
 
 
 @router.put(
@@ -497,12 +275,8 @@ def update_session(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    entry = _get_entry(db, user, entry_id)
-    session = _get_session(entry, session_id)
-    _check_single_open(entry, body, editing_id=session.id)
-    session.started_on, session.finished_on = body.started_on, body.finished_on
-    session.undated = body.undated
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.update_session(db, user, entry_id, session_id, body)
 
 
 @router.delete(
@@ -514,22 +288,11 @@ def delete_session(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    entry = _get_entry(db, user, entry_id)
-    entry.sessions.remove(_get_session(entry, session_id))
-    return _commit_detail(db, entry)
+    with _http_errors():
+        return editing.delete_session(db, user, entry_id, session_id)
 
 
 # ── series ───────────────────────────────────────────────────────────────────
-
-
-def _save_series(db: Session, series: BookSeries) -> None:
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=409, detail="You already have a series with that name"
-        ) from exc
 
 
 @router.get("/series", response_model=list[schemas.SeriesOut])
@@ -545,10 +308,8 @@ def create_series(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    series = BookSeries(user_id=user.id, name=body.name)
-    db.add(series)
-    _save_series(db, series)
-    return library.series_out(series, [])
+    with _http_errors():
+        return editing.create_series(db, user, body)
 
 
 @router.get("/series/{series_id}", response_model=schemas.SeriesDetail)
@@ -557,7 +318,7 @@ def get_series(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    with _or_404():
+    with _http_errors():
         return library.get_series(db, user, series_id)
 
 
@@ -568,10 +329,8 @@ def rename_series(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    series = _get_series(db, user, series_id)
-    series.name = body.name
-    _save_series(db, series)
-    return library.series_detail(db, user, series)
+    with _http_errors():
+        return editing.rename_series(db, user, series_id, body)
 
 
 @router.delete("/series/{series_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -581,8 +340,8 @@ def delete_series(
     db: Session = Depends(get_db),
 ):
     """The volumes stay in the library, outside any series."""
-    db.delete(_get_series(db, user, series_id))
-    db.commit()
+    with _http_errors():
+        editing.delete_series(db, user, series_id)
 
 
 # ── journal ──────────────────────────────────────────────────────────────────
@@ -635,7 +394,7 @@ async def upload_cover(
     db: Session = Depends(get_db),
 ):
     """The body is the image itself, with its `Content-Type`."""
-    # Not held for the upload (see _item_from_source).
+    # Not held for the upload (see editing._item_from_source).
     await run_in_threadpool(db.close)
     data = bytearray()
     async for chunk in request.stream():
@@ -660,7 +419,7 @@ def cover_from_url(
     db: Session = Depends(get_db),
 ):
     _get_entry(db, user, entry_id)  # 404 before fetching anything
-    # Not held while the image downloads (see _item_from_source).
+    # Not held while the image downloads (see editing._item_from_source).
     db.close()
     try:
         image = covers.download(body.url)
