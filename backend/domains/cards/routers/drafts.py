@@ -525,8 +525,8 @@ def export_draft_text(
     user: User = Depends(cards_user),
     db: Session = Depends(get_db),
 ):
-    """What the draft still needs, as a TCGplayer/PTCGL or Cardmarket list
-    (English)."""
+    """What the draft still needs, as a TCGplayer/PTCGL, Cardmarket or
+    Cardnexus list (English)."""
     deck = _normal_deck(db, deck_id, user.id)
     draft = _draft(db, deck, draft_id)
     needed = _still_needed(db, user.id, _entries(db, [draft.id]), mode)
@@ -586,7 +586,8 @@ def export_drafts_text(
 ):
     """What several drafts (of any of the user's decks) still need together,
     demand pooled per card before comparing with owned copies. `language`
-    picks the card names (moves and sets stay English)."""
+    picks the card names (moves and sets stay English; Cardnexus is always
+    English)."""
     ids = set(body.draft_ids)
     found = db.scalar(
         select(func.count())

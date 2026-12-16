@@ -709,6 +709,32 @@ def test_missing_export_names_the_additionals_product(client):
     ]
 
 
+def test_missing_export_cardnexus_lists(client, base_set):
+    with database.SessionLocal() as db:
+        db.get(m.CardCatalog, base_set["reverse_owned"]).display_name = "Possédé"
+        db.commit()
+    response = missing_text(
+        client,
+        variant_type=["standard", "reverse"],
+        format="cardnexus",
+        language="fr",
+    )
+    # Lists as for Cardmarket, reverses read like standard lines, but no
+    # header. base1 isn't a Cardnexus expansion: no set part. Names stay
+    # English.
+    assert response.text == (
+        "1 Standard owned 001\n1 Reverse owned 002\n\n"
+        "1 Standard owned 001\n1 Reverse owned 002"
+    )
+
+
+def test_missing_export_cardnexus_not_cut(client):
+    for number in range(1, 201):
+        add_catalog_card(set_code="big", card_number=str(number), name=f"Card {number}")
+    lines = missing_text(client, ["big"], format="cardnexus").text.split("\n")
+    assert len(lines) == 200 and lines[0] == "1 Card 1 001"
+
+
 def test_missing_export_keeps_other_prints_apart(client):
     add_catalog_card(
         set_code="ASC",

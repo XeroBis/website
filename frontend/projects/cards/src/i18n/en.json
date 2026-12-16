@@ -429,6 +429,7 @@
     "exportFormatJson": "JSON",
     "exportFormatTcgplayer": "TCGplayer",
     "exportFormatCardmarket": "Cardmarket",
+    "exportFormatCardnexus": "Cardnexus",
     "exportCopied": "Decklist copied to clipboard.",
     "exportCopyFailed": "Failed to copy decklist to clipboard.",
     "copiedDeck": "Copied deck as \"{{name}}\".",

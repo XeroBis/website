@@ -353,6 +353,14 @@
         >
           {{ 'decks.exportFormatCardmarket' | translate }}
         </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="exporting()"
+          (click)="doExport('cardnexus')"
+        >
+          {{ 'decks.exportFormatCardnexus' | translate }}
+        </button>
       </div>
     </div>
   </app-modal>

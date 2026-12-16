@@ -69,21 +69,28 @@
           <input type="radio" name="missingExportFormat" value="cardmarket" [(ngModel)]="format" />
           Cardmarket
         </label>
-      </div>
-    </div>
-    <div class="export-missing-field">
-      <span class="export-missing-label">{{ 'sets.exportLanguage' | translate }}</span>
-      <div class="export-missing-radio-row">
         <label>
-          <input type="radio" name="missingExportLanguage" value="en" [(ngModel)]="language" />
-          {{ 'sets.exportLanguageEn' | translate }}
-        </label>
-        <label>
-          <input type="radio" name="missingExportLanguage" value="fr" [(ngModel)]="language" />
-          {{ 'sets.exportLanguageFr' | translate }}
+          <input type="radio" name="missingExportFormat" value="cardnexus" [(ngModel)]="format" />
+          Cardnexus
         </label>
       </div>
     </div>
+    <!-- Cardnexus lines are always in English. -->
+    @if (format() !== 'cardnexus') {
+      <div class="export-missing-field">
+        <span class="export-missing-label">{{ 'sets.exportLanguage' | translate }}</span>
+        <div class="export-missing-radio-row">
+          <label>
+            <input type="radio" name="missingExportLanguage" value="en" [(ngModel)]="language" />
+            {{ 'sets.exportLanguageEn' | translate }}
+          </label>
+          <label>
+            <input type="radio" name="missingExportLanguage" value="fr" [(ngModel)]="language" />
+            {{ 'sets.exportLanguageFr' | translate }}
+          </label>
+        </div>
+      </div>
+    }
     <div class="export-missing-field">
       <label class="export-missing-checkbox">
         <input

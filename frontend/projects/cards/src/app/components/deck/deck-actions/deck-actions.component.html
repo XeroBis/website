@@ -272,6 +272,14 @@
         </button>
         <button
           type="button"
+          class="btn btn-secondary"
+          [disabled]="exporting()"
+          (click)="doExport('cardnexus')"
+        >
+          {{ 'decks.exportFormatCardnexus' | translate }}
+        </button>
+        <button
+          type="button"
           class="btn btn-primary"
           [disabled]="exporting()"
           (click)="doExport('json')"
