@@ -9,28 +9,33 @@
   "nav": {
     "books": "Library",
     "videos": "Videos",
-    "journal": "Journal"
+    "journal": "Journal",
+    "webtoons": "Webtoons"
   },
   "pageTitle": {
     "books": "Library",
     "videos": "Videos",
     "journal": "Journal",
-    "add": "Add"
+    "add": "Add",
+    "webtoons": "Webtoons"
   },
   "shelf": {
     "books": "Library",
-    "videos": "Videos"
+    "videos": "Videos",
+    "webtoons": "Webtoons"
   },
-  "credit": "Film and series data from <a href=\"https://www.themoviedb.org\" target=\"_blank\" rel=\"noopener\">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Book data from <a href=\"https://books.google.com\" target=\"_blank\" rel=\"noopener\">Google Books</a>.",
+  "credit": "Film and series data from <a href=\"https://www.themoviedb.org\" target=\"_blank\" rel=\"noopener\">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Book data from <a href=\"https://books.google.com\" target=\"_blank\" rel=\"noopener\">Google Books</a>, webtoon data from <a href=\"https://anilist.co\" target=\"_blank\" rel=\"noopener\">AniList</a>.",
   "type": {
     "book": "Book",
     "film": "Film",
-    "series": "Series"
+    "series": "Series",
+    "webtoon": "Webtoon"
   },
   "types": {
     "book": "Books",
     "film": "Films",
-    "series": "Series"
+    "series": "Series",
+    "webtoon": "Webtoons"
   },
   "status": {
     "any": {
@@ -65,7 +70,8 @@
     "readToday": "Read today",
     "readUndated": "Read, date unknown",
     "watchedToday": "Watched today",
-    "watchedUndated": "Watched, date unknown"
+    "watchedUndated": "Watched, date unknown",
+    "nextChapter": "+1 chapter"
   },
   "library": {
     "removeTitle": "Remove “{{title}}” from your library",
@@ -131,13 +137,15 @@
     "manualTitle": {
       "book": "Add a book by hand",
       "film": "Add a film by hand",
-      "series": "Add a series by hand"
+      "series": "Add a series by hand",
+      "webtoon": "Add a webtoon by hand"
     },
     "titleRequired": "Title *",
     "creators": {
       "book": "Author(s)",
       "film": "Director(s)",
-      "series": "Creator(s)"
+      "series": "Creator(s)",
+      "webtoon": "Author(s)"
     },
     "year": "Year",
     "genres": "Genres (comma-separated)",
@@ -169,7 +177,8 @@
       "title": "From your library",
       "filter": "Filter your books not in a series…",
       "add": "Add"
-    }
+    },
+    "backWebtoons": "Back to the webtoons"
   },
   "entry": {
     "minutes": "{{count}} min",
@@ -244,7 +253,11 @@
       "shared": "These details are changed for everyone who has this book.",
       "errorTitle": "A title is required.",
       "errorYear": "The year must be a whole number from 0 to 9999."
-    }
+    },
+    "chaptersCount": "{{count}} chapters",
+    "chapterOf": "of {{count}}",
+    "lastChapter": "Last chapter read",
+    "errorChapter": "The chapter must be between 0 and 9999."
   },
   "series": {
     "kind": "Series",
@@ -288,6 +301,10 @@
       "series": {
         "one": "1 series",
         "many": "{{count}} series"
+      },
+      "webtoon": {
+        "one": "1 webtoon read",
+        "many": "{{count}} webtoons read"
       }
     },
     "nothing": "Nothing recorded for this period."

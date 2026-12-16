@@ -23,6 +23,12 @@ export const routes: Routes = [
         loadComponent: shelf,
       },
       {
+        path: 'webtoons',
+        title: 'pageTitle.webtoons',
+        data: { shelf: 'webtoons' },
+        loadComponent: shelf,
+      },
+      {
         path: 'journal',
         title: 'pageTitle.journal',
         loadComponent: () => import('./pages/journal/journal').then((m) => m.Journal),

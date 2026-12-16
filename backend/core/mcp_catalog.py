@@ -27,7 +27,8 @@ TOOLS: tuple[McpTool, ...] = (
         app="media",
         access="read",
         description=(
-            "Your media library (books, films, series), one page at a time: "
+            "Your media library (books, films, series, webtoons), one page at "
+            "a time: "
             "the total, then compact entries. Filter by shelf, type, status, "
             "owned, genre or text and sort, rather than paging through it all. "
             "For the next page, pass next_offset as offset (it is left out on "
@@ -40,7 +41,7 @@ TOOLS: tuple[McpTool, ...] = (
         access="read",
         description=(
             "One library entry in full: synopsis, notes, every reading or "
-            "watching session, series progress, rating (out of 10)."
+            "watching session, series or webtoon progress, rating (out of 10)."
         ),
     ),
     McpTool(

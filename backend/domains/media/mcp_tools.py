@@ -42,6 +42,7 @@ def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
         series_volume=entry.series_volume,
         current_season=entry.current_season,
         current_episode=entry.current_episode,
+        current_chapter=entry.current_chapter,
         progress=entry.progress,
         added_on=entry.added_at.date(),
         last_finished_on=entry.last_finished_on,
@@ -57,6 +58,7 @@ def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
         runtime_minutes=item.runtime_minutes,
         isbn=item.isbn,
         season_episode_counts=item.season_episode_counts,
+        chapter_count=item.chapter_count,
         notes=entry.notes,
         sessions=[
             schemas.SessionBrief(
@@ -89,7 +91,9 @@ def media_list_library(
     ctx: Context,
     shelf: Annotated[
         schemas.Shelf | None,
-        Field(description="books (books only) or videos (films and series)"),
+        Field(
+            description="books (books only), videos (films and series) " "or webtoons"
+        ),
     ] = None,
     type: Annotated[MediaType | None, Field(description="One media type")] = None,
     status: Annotated[
@@ -166,7 +170,8 @@ def media_get_entry(
 def media_list_genres(
     ctx: Context,
     shelf: Annotated[
-        schemas.Shelf | None, Field(description="Only the books or the videos")
+        schemas.Shelf | None,
+        Field(description="Only the books, the videos or the webtoons"),
     ] = None,
 ) -> schemas.GenreList:
     with tool_user(ctx, APP) as (db, user):

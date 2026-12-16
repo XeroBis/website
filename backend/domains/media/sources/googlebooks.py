@@ -6,7 +6,6 @@ URLs. A volume is one edition in one language: `external_id` is its volume id
 edition has them, with no separate French fields.
 """
 
-import html
 import re
 
 import httpx2
@@ -15,6 +14,7 @@ from core.config import settings
 from domains.media.models import MediaSource, MediaType
 from domains.media.sources import http
 from domains.media.sources.http import SourceError
+from domains.media.sources.text import plain_text
 from domains.media.sources.types import Details, SearchHit
 
 API = "https://www.googleapis.com/books/v1"
@@ -24,8 +24,6 @@ VOLUME_ID = re.compile(r"^[\w-]{4,32}$")
 # Largest first; search results only carry the two thumbnails.
 COVER_SIZES = ("medium", "small", "thumbnail", "smallThumbnail")
 _ISBN_SEPARATORS = re.compile(r"[\s-]")
-_TAG = re.compile(r"<[^>]+>")
-_BREAK = re.compile(r"<\s*(br|/p|/div|/li)\s*/?>", re.IGNORECASE)
 
 
 def _get(path: str, **params) -> dict:
@@ -98,15 +96,6 @@ def normalize_isbn(value: str) -> str | None:
     return None
 
 
-def _text(description: str | None) -> str | None:
-    """The description is HTML: plain text, paragraphs on their own lines."""
-    if not description:
-        return None
-    text = html.unescape(_TAG.sub("", _BREAK.sub("\n", description)))
-    lines = [line.strip() for line in text.splitlines()]
-    return "\n".join(line for line in lines if line).strip() or None
-
-
 def search(
     query: str, lang: str, page: int = 1, isbn: str | None = None
 ) -> list[SearchHit]:
@@ -150,7 +139,7 @@ def details(external_id: str) -> Details:
         year=_year(info.get("publishedDate")),
         creators=_creators(info),
         genres=_genres(info.get("categories", [])),
-        synopsis=_text(info.get("description")),
+        synopsis=plain_text(info.get("description")),
         isbn=_isbn(info),
         cover_url=_image_url(info, COVER_SIZES),
     )

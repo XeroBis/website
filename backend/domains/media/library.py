@@ -32,7 +32,7 @@ class NotFoundError(LookupError):
 
 
 def _summary_fields(entry: LibraryEntry) -> dict:
-    progress = rules.series_progress(entry)
+    progress = rules.progress(entry)
     finished = [s.finished_on for s in entry.sessions if s.finished_on]
     return dict(
         id=entry.id,
@@ -41,6 +41,7 @@ def _summary_fields(entry: LibraryEntry) -> dict:
         owned=entry.owned,
         current_season=entry.current_season,
         current_episode=entry.current_episode,
+        current_chapter=entry.current_chapter,
         series_id=entry.series_id,
         series_name=entry.series.name if entry.series else None,
         series_volume=entry.series_volume,

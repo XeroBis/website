@@ -3,12 +3,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon, IconName } from '@shared';
 
+import { isRead } from '../media/labels';
 import { MediaApi, errorMessage } from '../media/media-api';
 import { EntryDetail, EntrySummary, QuickAction } from '../media/models';
 
 /**
- * One-tap progress from a card: Start, then Finish (books, films) or
- * +1 episode (series, offering Finish after the last known episode).
+ * One-tap progress from a card: Start, then Finish (books, films),
+ * +1 episode (series, offering Finish after the last known episode) or
+ * +1 chapter (webtoons).
  */
 @Component({
   selector: 'ab-quick-actions',
@@ -57,7 +59,7 @@ export class QuickActions {
   protected readonly action = computed(
     (): { action: QuickAction; label: string; icon?: IconName } | null => {
       const e = this.entry();
-      const book = e.item.type === 'book';
+      const book = isRead(e.item.type);
       switch (e.status) {
         case 'want':
           return {
@@ -70,6 +72,9 @@ export class QuickActions {
         case 'in_progress':
           if (e.item.type === 'series' && !e.at_last_known_episode) {
             return { action: 'next-episode', label: 'action.nextEpisode' };
+          }
+          if (e.item.type === 'webtoon') {
+            return { action: 'next-chapter', label: 'action.nextChapter' };
           }
           return { action: 'finish', label: 'action.finish', icon: 'check' };
         case 'done':

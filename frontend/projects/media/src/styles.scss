@@ -1,7 +1,7 @@
 /*
  * Media: "library paper". Cream paper, ink text, Fraunces headings, an
  * oxblood accent, and one accent per type (books oxblood, films teal, series
- * ochre) so films and series don't read as an afterthought. Deliberately
+ * ochre, webtoons plum) so the other types don't read as an afterthought. Deliberately
  * unlike portfolio (dark/lime) and auth (neo-brutalist). Dark: "library at
  * night", below. The `--ab-*` tokens are also read by @shared's header. Page
  * styles live here too (like portfolio), scoped by each page's root class.
@@ -29,6 +29,7 @@
   --media-book: #8f2d22;
   --media-film: #1f6b68;
   --media-series: #a66f0c;
+  --media-webtoon: #6d3f8c;
 
   --radius: 6px;
   --shadow-sm: 0 1px 2px rgb(60 40 20 / 8%);
@@ -67,6 +68,7 @@
   --media-book: #e07a68;
   --media-film: #57b8b1;
   --media-series: #dba543;
+  --media-webtoon: #c09ae0;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-book: 0 1px 1px rgb(0 0 0 / 35%), 0 6px 14px -4px rgb(0 0 0 / 55%);
@@ -100,6 +102,9 @@
 }
 [data-type='series'] {
   --type: var(--media-series);
+}
+[data-type='webtoon'] {
+  --type: var(--media-webtoon);
 }
 
 *,
@@ -385,6 +390,9 @@ h1.display {
   }
   &[data-type='series'] {
     --type: var(--media-series);
+  }
+  &[data-type='webtoon'] {
+    --type: var(--media-webtoon);
   }
   &:hover:not(:disabled) {
     border-color: var(--media-faint);

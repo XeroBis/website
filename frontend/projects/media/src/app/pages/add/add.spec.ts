@@ -78,7 +78,9 @@ describe('Add', () => {
     (el.querySelector('form.search button[type="submit"]') as HTMLButtonElement).click();
     const req = http.expectOne((r) => r.url === '/api/media/search');
     expect(req.request.params.get('type')).toBe(
-      kind === 'Livre' ? 'book' : kind === 'Film' ? 'film' : 'series',
+      ({ Livre: 'book', Film: 'film', Série: 'series', Webtoon: 'webtoon' } as const)[
+        kind as 'Livre'
+      ],
     );
     expect(req.request.params.get('q')).toBe(q.trim());
     // Books are searched in the UI's language by default; films and series have no `lang`.
@@ -92,6 +94,34 @@ describe('Add', () => {
     button('Film').click();
     await fixture.whenStable();
     expect(el.querySelector('.source')?.textContent?.trim()).toBe('Recherche dans TMDB.');
+    button('Webtoon').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.source')?.textContent?.trim()).toBe('Recherche dans AniList.');
+  });
+
+  it('adds a webtoon from AniList in one tap, read and without ownership', async () => {
+    const webtoon: SearchResult = {
+      ...RESULTS[0],
+      source: 'anilist',
+      external_id: '85143',
+      type: 'webtoon',
+      title: 'Tower of God',
+    };
+    await search('Webtoon', 'tower', [webtoon]);
+    expect(el.querySelector('[data-quick="owned"]')).toBeNull();
+    expect(el.querySelector('[data-quick="want"]')?.textContent?.trim()).toBe('À lire');
+    (el.querySelector('[data-quick="read"]') as HTMLButtonElement).click();
+    const req = http.expectOne('/api/media/library/from-search');
+    expect(req.request.body).toEqual({
+      source: 'anilist',
+      external_id: '85143',
+      type: 'webtoon',
+      status: 'done',
+      undated: true,
+      owned: false,
+    });
+    req.flush(entry({ id: 50, status: 'done' }));
+    await fixture.whenStable();
   });
 
   it('adds a search result with the chosen status, then opens it', async () => {
@@ -363,18 +393,26 @@ describe('Add', () => {
     }
   });
 
-  it('presets the type from the URL and links back to its shelf', async () => {
-    TestBed.resetTestingModule();
-    http = setup([{ path: 'add', component: Add }]);
-    const harness = await RouterTestingHarness.create();
-    flushMe(http);
-    const page = (await harness.navigateByUrl('/add?type=series')) as unknown;
-    expect(page).toBeInstanceOf(Add);
-    await harness.fixture.whenStable();
-    const root = harness.routeNativeElement as HTMLElement;
-    expect(root.querySelector('.types .chip.on')?.textContent?.trim()).toBe('Série');
-    expect(root.querySelector('.back a')?.getAttribute('href')).toBe('/videos');
-  });
+  it.each([
+    ['series', 'Série', '/videos', 'Retour à la vidéothèque'],
+    ['webtoon', 'Webtoon', '/webtoons', 'Retour aux webtoons'],
+  ])(
+    'presets the type (%s) from the URL and links back to its shelf',
+    async (preset, chip, shelf, backText) => {
+      TestBed.resetTestingModule();
+      http = setup([{ path: 'add', component: Add }]);
+      const harness = await RouterTestingHarness.create();
+      flushMe(http);
+      const page = (await harness.navigateByUrl(`/add?type=${preset}`)) as unknown;
+      expect(page).toBeInstanceOf(Add);
+      await harness.fixture.whenStable();
+      const root = harness.routeNativeElement as HTMLElement;
+      expect(root.querySelector('.types .chip.on')?.textContent?.trim()).toBe(chip);
+      const back = root.querySelector('.back a');
+      expect(back?.getAttribute('href')).toBe(shelf);
+      expect(back?.textContent?.trim()).toBe(backText);
+    },
+  );
 });
 
 describe('Add volumes to a series', () => {

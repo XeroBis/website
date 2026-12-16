@@ -22,6 +22,7 @@ ROUTES = [
     ("POST", "/library/{id}/finish"),
     ("POST", "/library/{id}/drop"),
     ("POST", "/library/{id}/next-episode"),
+    ("POST", "/library/{id}/next-chapter"),
     ("POST", "/library/{id}/sessions"),
     ("PUT", "/library/{id}/sessions/{sid}"),
     ("DELETE", "/library/{id}/sessions/{sid}"),

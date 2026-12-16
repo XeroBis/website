@@ -12,6 +12,7 @@ import {
   STATUSES,
   TYPE_ICON,
   TYPE_PLURAL,
+  chapterLabel,
   episodeLabel,
   seriesNameFromTitle,
   statusLabel,
@@ -37,8 +38,8 @@ type Owned = '' | 'true' | 'false';
 type Card = { entry: EntrySummary; series?: never } | { series: BookSeries; entry?: never };
 
 /**
- * A shelf: Bibliothèque (books, with ownership) or Vidéothèque (films and
- * series), from the route's `data.shelf`. Poster grid with filters; filters
+ * A shelf: Bibliothèque (books, with ownership), Vidéothèque (films and
+ * series) or Webtoons, from the route's `data.shelf`. Poster grid with filters; filters
  * live in the URL so back/forward keeps them. Books: drop a book on another to
  * make a series of the two, or on a series to add it.
  */
@@ -81,7 +82,9 @@ export class Library {
   protected readonly sort = signal<LibrarySort>('added');
 
   /** Type chips: only the Vidéothèque mixes types. */
-  protected readonly types = this.books ? [] : SHELF_TYPES[this.shelf];
+  protected readonly types = SHELF_TYPES[this.shelf].length > 1 ? SHELF_TYPES[this.shelf] : [];
+  /** The shelf's first type, for the status wording ("Reading" or "Watching"). */
+  protected readonly shelfType = SHELF_TYPES[this.shelf][0];
   protected readonly statuses = STATUSES;
   protected readonly typePlural = TYPE_PLURAL;
   protected readonly icon = TYPE_ICON;
@@ -319,12 +322,13 @@ export class Library {
 
   /** The Add page, with the type preset from the shelf (and its type chip). */
   protected addQuery(): { type: MediaType } {
-    return { type: this.books ? 'book' : this.type() || 'film' };
+    return { type: this.type() || this.shelfType };
   }
 
-  /** A translation key, or the "S1 · E3" label (which `translate` passes through). */
+  /** A translation key, or the "S1 · E3" / "Ch. 12" label (which `translate` passes through). */
   protected caption(e: EntrySummary): string {
-    if (e.status === 'in_progress') return episodeLabel(e) ?? statusLabel(e.status, e.item.type);
+    if (e.status === 'in_progress')
+      return episodeLabel(e) ?? chapterLabel(e) ?? statusLabel(e.status, e.item.type);
     return statusLabel(e.status, e.item.type);
   }
 }

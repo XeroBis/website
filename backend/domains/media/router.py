@@ -161,6 +161,7 @@ def search(
     db: Session = Depends(get_db),
 ):
     """`page` > 1 (the next 20 Google Books results) is for books only.
+    Webtoons come from AniList.
     `lang` picks the books' edition language (default: the user's); films and
     series always use the user's language. `isbn` (books) overrides `q` and
     `lang`."""
@@ -329,6 +330,8 @@ def update_entry(
             raise HTTPException(
                 status_code=422, detail="Season and episode are for series only"
             )
+    if "current_chapter" in changes and entry.media_item.type != MediaType.webtoon:
+        raise HTTPException(status_code=422, detail="The chapter is for webtoons only")
     book = entry.media_item.type == MediaType.book
     if "owned" in changes:
         changes["owned"] = bool(changes["owned"])
@@ -424,6 +427,15 @@ def next_episode(
     db: Session = Depends(get_db),
 ):
     return _act(db, user, entry_id, rules.next_episode)
+
+
+@router.post("/library/{entry_id}/next-chapter", response_model=schemas.EntryDetail)
+def next_chapter(
+    entry_id: int,
+    user: User = Depends(media_user),
+    db: Session = Depends(get_db),
+):
+    return _act(db, user, entry_id, rules.next_chapter)
 
 
 # ── sessions ─────────────────────────────────────────────────────────────────

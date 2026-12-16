@@ -40,7 +40,7 @@
       <select class="field" [(ngModel)]="status" (ngModelChange)="apply()">
         <option value="">{{ 'library.anyStatus' | translate }}</option>
         @for (s of statuses; track s) {
-          <option [value]="s">{{ statusLabel(s, books ? 'book' : 'film') | translate }}</option>
+          <option [value]="s">{{ statusLabel(s, shelfType) | translate }}</option>
         }
       </select>
     </label>

@@ -2,7 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { EntrySummary } from '../media/models';
-import { SERIES, entry, flushMe, settle, setup } from '../testing';
+import { SERIES, WEBTOON, entry, flushMe, settle, setup } from '../testing';
 import { QuickActions } from './quick-actions';
 
 describe('QuickActions', () => {
@@ -32,6 +32,12 @@ describe('QuickActions', () => {
       'a series at its last known episode',
       entry({ item: SERIES, status: 'in_progress', at_last_known_episode: true }),
       'Terminer',
+    ],
+    ['a wanted webtoon', entry({ item: WEBTOON }), 'Commencer la lecture'],
+    [
+      'a webtoon in progress',
+      entry({ item: WEBTOON, status: 'in_progress', current_chapter: 588 }),
+      '+1 chapitre',
     ],
     ['a finished film', entry({ status: 'done' }), null],
   ])('offers the next step for %s', async (_, e, expected) => {

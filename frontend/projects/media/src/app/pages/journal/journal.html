@@ -119,7 +119,7 @@
               </div>
               <span class="event">
                 {{
-                  'journal.' + e.event + '.' + (e.entry.item.type === 'book' ? 'book' : 'watch')
+                  'journal.' + e.event + '.' + (isRead(e.entry.item.type) ? 'book' : 'watch')
                     | translate
                 }}
                 @if (e.event === 'finished' && e.entry.rating) {

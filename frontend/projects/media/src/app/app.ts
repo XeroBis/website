@@ -17,6 +17,9 @@ import { DialogHost } from './ui/dialogs';
       <a routerLink="/videos" routerLinkActive="active"
         ><ab-icon name="film" /> {{ 'nav.videos' | translate }}</a
       >
+      <a routerLink="/webtoons" routerLinkActive="active"
+        ><ab-icon name="smartphone" /> {{ 'nav.webtoons' | translate }}</a
+      >
       <a routerLink="/journal" routerLinkActive="active"
         ><ab-icon name="calendar" /> {{ 'nav.journal' | translate }}</a
       >

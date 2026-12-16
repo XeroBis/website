@@ -42,6 +42,7 @@ export const FILM: MediaItem = {
   runtime_minutes: 136,
   isbn: null,
   season_episode_counts: null,
+  chapter_count: null,
   source: 'tmdb',
   external_id: '603',
   has_cover: true,
@@ -75,6 +76,21 @@ export const BOOK: MediaItem = {
   has_cover: false,
 };
 
+export const WEBTOON: MediaItem = {
+  ...FILM,
+  id: 10,
+  type: 'webtoon',
+  title: 'Tower of God',
+  title_fr: null,
+  original_title: '신의 탑',
+  creators: 'SIU',
+  runtime_minutes: null,
+  chapter_count: 588,
+  source: 'anilist',
+  external_id: '85143',
+  has_cover: false,
+};
+
 export function entry(overrides: Partial<EntryDetail> = {}): EntryDetail {
   return {
     id: 3,
@@ -83,6 +99,7 @@ export function entry(overrides: Partial<EntryDetail> = {}): EntryDetail {
     owned: false,
     current_season: null,
     current_episode: null,
+    current_chapter: null,
     series_id: null,
     series_name: null,
     series_volume: null,

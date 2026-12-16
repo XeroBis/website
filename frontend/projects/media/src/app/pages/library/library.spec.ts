@@ -4,7 +4,17 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { BookSeries, EntrySummary } from '../../media/models';
-import { BOOK, FILM, SERIES, entry, flushMe, settle, setup, switchToEnglish } from '../../testing';
+import {
+  BOOK,
+  FILM,
+  SERIES,
+  WEBTOON,
+  entry,
+  flushMe,
+  settle,
+  setup,
+  switchToEnglish,
+} from '../../testing';
 import { Library } from './library';
 import { Dialogs } from '../../ui/dialogs';
 
@@ -28,6 +38,7 @@ describe('Library', () => {
     http = setup([
       { path: 'books', component: Library, data: { shelf: 'books' } },
       { path: 'videos', component: Library, data: { shelf: 'videos' } },
+      { path: 'webtoons', component: Library, data: { shelf: 'webtoons' } },
     ]);
     harness = await RouterTestingHarness.create();
     flushMe(http);
@@ -48,7 +59,7 @@ describe('Library', () => {
     req.flush(entries);
     if (url.startsWith('/books')) http.expectOne('/api/media/series').flush(series);
     const genres = http.expectOne((r) => r.url === '/api/media/library/genres');
-    expect(genres.request.params.get('shelf')).toBe(url.startsWith('/books') ? 'books' : 'videos');
+    expect(genres.request.params.get('shelf')).toBe(url.slice(1).split('?')[0]);
     genres.flush(['Action', 'Drama']);
     await navigation;
     await harness.fixture.whenStable();
@@ -113,6 +124,21 @@ describe('Library', () => {
     expect(Object.fromEntries(params)).toEqual({ shelf: 'videos', sort: 'added' });
     expect(el.querySelectorAll('select').length).toBe(3);
     expect(el.querySelector('.head a.add')?.getAttribute('href')).toBe('/add?type=film');
+  });
+
+  it('shows webtoons with their chapter, no type chips and a webtoon Add button', async () => {
+    const { el, params } = await open('/webtoons?owned=true', [
+      entry({ id: 5, item: WEBTOON, status: 'in_progress', current_chapter: 12 }),
+    ]);
+    expect(Object.fromEntries(params)).toEqual({ shelf: 'webtoons', sort: 'added' });
+    expect(el.querySelector('h1')?.textContent).toBe('Webtoons');
+    expect(el.querySelector('.types')).toBeNull();
+    expect(el.querySelectorAll('select').length).toBe(3);
+    expect(cells(el)[0].querySelector('.status')?.textContent).toBe('Ch. 12');
+    expect(cells(el)[0].querySelector('ab-quick-actions')?.textContent).toContain('+1 chapitre');
+    const status = el.querySelector('select') as HTMLSelectElement;
+    expect([...status.querySelectorAll('option')].map((o) => o.textContent)).toContain('À lire');
+    expect(el.querySelector('.head a.add')?.getAttribute('href')).toBe('/add?type=webtoon');
   });
 
   it('puts a type chip in the URL', async () => {
