@@ -17,3 +17,4 @@ def apply_details(item: MediaItem, details: Details) -> None:
     item.runtime_minutes = details.runtime_minutes
     item.isbn = details.isbn
     item.season_episode_counts = details.season_episode_counts
+    item.chapter_count = details.chapter_count

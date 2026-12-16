@@ -34,4 +34,5 @@ class Details:
     runtime_minutes: int | None = None
     isbn: str | None = None
     season_episode_counts: list[int] | None = None
+    chapter_count: int | None = None
     cover_url: str | None = None

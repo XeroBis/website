@@ -402,16 +402,16 @@ Every route needs a session (401) and the `media` app (403); unsafe ones also ne
 
 | Endpoint | Body / query → result | Errors |
 |---|---|---|
-| `GET /search?type=&q=&isbn=&page=&lang=` | `q` or `isbn` required; `isbn` books only (an ISBN-10/13, hyphens and spaces allowed, checksum verified; when set, `q` and `lang` are ignored); `page` ≥ 1, books only (Google Books' next 20; > 1 on films/series is a 422); `lang` `en`/`fr`, books only (editions in that language, default the user's; set on films/series is a 422) → up to 10 (TMDB) / 20 (Google Books) results `{source, external_id, type, title, year, creators, thumb_url, publisher, language, isbn, library_entry_id, library_status, library_owned, library_series_id}` in the user's language (`publisher`, `language`, `isbn` from Google Books only, else null; the last four null when not in the library) | 422, 502 source failed, or no TMDB token / Google Books key |
-| `POST /library/from-search` | `{source, external_id, type, status?, undated?, owned?, series_id?, series_volume?}` → 201 new entry, or 200 the existing one (unchanged) | 404 (not the user's series), 422 (source/type mismatch, owned or series on a film/series, `undated` without status `done`), 502 |
+| `GET /search?type=&q=&isbn=&page=&lang=` | Webtoons search AniList (up to 10 results, Japanese manga left out). `q` or `isbn` required; `isbn` books only (an ISBN-10/13, hyphens and spaces allowed, checksum verified; when set, `q` and `lang` are ignored); `page` ≥ 1, books only (Google Books' next 20; > 1 on films/series is a 422); `lang` `en`/`fr`, books only (editions in that language, default the user's; set on films/series is a 422) → up to 10 (TMDB) / 20 (Google Books) results `{source, external_id, type, title, year, creators, thumb_url, publisher, language, isbn, library_entry_id, library_status, library_owned, library_series_id}` in the user's language (`publisher`, `language`, `isbn` from Google Books only, else null; the last four null when not in the library) | 422, 502 source failed, or no TMDB token / Google Books key |
+| `POST /library/from-search` | `{source, external_id, type, status?, undated?, owned?, series_id?, series_volume?}` (`source` `googlebooks` for books, `tmdb` for films and series, `anilist` for webtoons) → 201 new entry, or 200 the existing one (unchanged) | 404 (not the user's series), 422 (source/type mismatch, owned or series on a film/series/webtoon, `undated` without status `done`), 502 |
 | `POST /library/manual` | `{type, title, creators?, year?, genres?, status?, undated?, owned?, series_id?, series_volume?}` → 201 entry | 404, 422 |
-| `GET /library?shelf=&type=&status=&owned=&genre=&q=&sort=` | `shelf` `books` (books) or `videos` (films and series) → entry summaries | 422 |
+| `GET /library?shelf=&type=&status=&owned=&genre=&q=&sort=` | `shelf` `books` (books), `videos` (films and series) or `webtoons` → entry summaries | 422 |
 | `GET /library/genres?shelf=` | → distinct genres in the user's library (or that shelf), sorted case-insensitively | 422 |
 | `GET /library/{id}` | → entry detail | 404 |
-| `PATCH /library/{id}` | any of `{rating, notes, owned, current_season, current_episode, series_id, series_volume}` (null clears; `owned` true/false) → entry | 404 (entry, or a series that isn't the user's), 422 (season/episode on a non-series, owned or series on a film/series) |
+| `PATCH /library/{id}` | any of `{rating, notes, owned, current_season, current_episode, current_chapter, series_id, series_volume}` (null clears; `owned` true/false) → entry | 404 (entry, or a series that isn't the user's), 422 (season/episode on a non-series, chapter on a non-webtoon, owned or series on a film/series/webtoon) |
 | `DELETE /library/{id}` | → 204 (sessions deleted, catalog row kept) | 404 |
 | `PUT /library/{id}/item` | books only; `{title, creators?, year?, isbn?, genres?, synopsis?}` (full replace; omitted or blank = none) → entry. Edits the shared catalog row | 404, 422 (not a book, invalid field) |
-| `POST /library/{id}/start\|finish\|drop\|next-episode` | `finish?undated=true`: the read has no date → entry | 404, 409 refused transition |
+| `POST /library/{id}/start\|finish\|drop\|next-episode\|next-chapter` | `finish?undated=true`: the read has no date → entry | 404, 409 refused transition |
 | `POST /library/{id}/sessions` | `{started_on?, finished_on?, undated?}` → 201 entry | 404, 409 second open session, 422 |
 | `PUT /library/{id}/sessions/{sid}` | same → entry | 404, 409, 422 |
 | `DELETE /library/{id}/sessions/{sid}` | → entry | 404 |
@@ -425,14 +425,14 @@ Every route needs a session (401) and the `media` app (403); unsafe ones also ne
 | `POST /library/{id}/cover/from-url` | `{url}` → entry; the server downloads the image and replaces the shared cover | 404, 422 (not http(s), a non-public address, a download failure, type, > 2 MB) |
 | `GET /items/{id}/cover` | → image bytes, `Cache-Control: private, max-age=31536000, immutable`; the page adds `?v=<item updated_at>` so a replaced cover gets a new URL | 404 no cover |
 
-An entry summary is `{id, status, rating, owned, current_season, current_episode, series_id, series_name, series_volume, added_at, updated_at, last_finished_on, progress: {watched, total} | null, at_last_known_episode, item}`; the detail adds `notes` and `sessions: [{id, started_on, finished_on, undated}]`. `item` is the catalog row (see data-model.md) plus `has_cover` (and its `updated_at`).
+An entry summary is `{id, status, rating, owned, current_season, current_episode, current_chapter, series_id, series_name, series_volume, added_at, updated_at, last_finished_on, progress: {watched, total} | null, at_last_known_episode, item}` (`progress` counts a series' episodes or a webtoon's chapters); the detail adds `notes` and `sessions: [{id, started_on, finished_on, undated}]`. `item` is the catalog row (see data-model.md) plus `has_cover` (and its `updated_at`).
 
 ### Validation
 
-- Search: `type` one of book/film/series, `q` 1–200 chars, or (books) `isbn`: 10 digits (the last may be X) or 13 digits once hyphens and spaces are removed, with a valid check digit. Books only from Google Books, films and series only from TMDB.
+- Search: `type` one of book/film/series/webtoon, `q` 1–200 chars, or (books) `isbn`: 10 digits (the last may be X) or 13 digits once hyphens and spaces are removed, with a valid check digit. Books only from Google Books, films and series only from TMDB, webtoons only from AniList.
 - Manual add: title trimmed, required; year 0–9999; genres non-empty, repeats dropped.
 - Book details edit: title trimmed, 1–500 chars; creators ≤ 500, synopsis ≤ 10000 (both trimmed, blank → none); year 0–9999; ISBN as in search (stored without hyphens or spaces, blank → none); genres trimmed, blanks and repeats dropped, at most 20 of ≤ 100 chars.
-- Rating 1–10; `owned` only true on books; season 1–999, episode 0–9999 (series only).
+- Rating 1–10; `owned` only true on books; season 1–999, episode 0–9999 (series only); chapter 0–9999 (webtoons only).
 - Sessions: `finished_on` not before `started_on` (also checked in the page so the message is translated); at most one open session; `undated` only without `finished_on`.
 - Cover: JPEG, PNG, WebP, GIF or AVIF (no SVG: it could run script from our origin), not empty, ≤ 2 MB. A cover URL: http or https, its host (and every redirect's, 3 at most) resolving only to public addresses.
 - Series: name trimmed, 1–200 chars, unique per user (case-insensitive); volume 0–9999; series only on books. Mark: volumes 0–9999, `from_volume` ≤ `to_volume`; a range leaves unnumbered volumes out, no range takes them all.
@@ -445,13 +445,13 @@ Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scop
 | Tool | Arguments | Answer |
 |---|---|---|
 | `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (as `GET /library`), `limit` (1–100, default 25), `offset` (≥ 0, default 0) | `{total, offset, next_offset, entries}`: one page of `GET /library`, compact entries; `next_offset` left out on the last page |
-| `media_get_entry` | `entry_id` | a compact entry plus `synopsis`, `synopsis_fr`, `runtime_minutes`, `isbn`, `season_episode_counts`, `notes` and `sessions` (`{started_on, finished_on, undated}`), from `GET /library/{id}` (another user's entry: "No such entry in your library") |
+| `media_get_entry` | `entry_id` | a compact entry plus `synopsis`, `synopsis_fr`, `runtime_minutes`, `isbn`, `season_episode_counts`, `chapter_count`, `notes` and `sessions` (`{started_on, finished_on, undated}`), from `GET /library/{id}` (another user's entry: "No such entry in your library") |
 | `media_list_genres` | `shelf` (optional) | `{total, genres}` from `GET /library/genres` |
 | `media_list_series` | – | `{total, series}`: `GET /series` as `{id, name, volumes, read, owned}`, no cover |
 | `media_get_series` | `series_id` | the same counts plus the volumes as compact entries, in order (another user's: "No such series in your library") |
 | `media_journal` | `year`, `month`, `type`, `event` (as `GET /journal`) | `{finished, events}`: `finished` counts the finishes per media type in the answer (a re-read counts again), `events` are `{date, event, entry}`, newest first, with `entry` only `{id, type, title, rating}` |
 
-A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids. Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
+A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, current_chapter, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids. Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
 
 Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error.
 

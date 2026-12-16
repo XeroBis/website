@@ -30,11 +30,13 @@ class MediaType(enum.StrEnum):
     book = "book"
     film = "film"
     series = "series"
+    webtoon = "webtoon"
 
 
 class MediaSource(enum.StrEnum):
     tmdb = "tmdb"
     googlebooks = "googlebooks"
+    anilist = "anilist"
     manual = "manual"
 
 
@@ -69,7 +71,7 @@ class Cover(Base):
 
 
 class MediaItem(Base):
-    """Shared catalog row: one per book, film or series, whoever added it."""
+    """Shared catalog row: one per book, film, series or webtoon, whoever added it."""
 
     __tablename__ = "media_items"
     __table_args__ = (
@@ -100,6 +102,8 @@ class MediaItem(Base):
     runtime_minutes: Mapped[int | None] = mapped_column(SmallInteger)
     isbn: Mapped[str | None] = mapped_column(Text)
     season_episode_counts: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
+    # Webtoons only: total chapters, when the source knows it (finished ones).
+    chapter_count: Mapped[int | None] = mapped_column(SmallInteger)
     source: Mapped[MediaSource] = mapped_column(_pg_enum(MediaSource, "media_source"))
     external_id: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[int] = mapped_column(ForeignKey("core.users.id"))
@@ -163,6 +167,8 @@ class LibraryEntry(Base):
     owned: Mapped[bool] = mapped_column(default=False, server_default=false())
     current_season: Mapped[int | None] = mapped_column(SmallInteger)
     current_episode: Mapped[int | None] = mapped_column(SmallInteger)
+    # Webtoons only: last chapter read (0 = none yet).
+    current_chapter: Mapped[int | None] = mapped_column(SmallInteger)
     # Books only: the user's series and the volume number in it.
     series_id: Mapped[int | None] = mapped_column(
         ForeignKey("media.book_series.id", ondelete="SET NULL"), index=True

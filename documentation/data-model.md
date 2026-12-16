@@ -403,31 +403,32 @@ Cards the user is selling ("Liste des ventes"), in named lists created empty, th
 
 ## `media`
 
-Books, films and series (ported from `media`). Metadata lives once in a shared catalog (`media_items`), whoever added it. Everything personal (status, rating, notes, ownership of books, progress) is in a per-user `library_entries` row, and each read/watch is a `reading_sessions` row. Models in `backend/domains/media/models.py`. Enum types (`media.media_type`, `media.media_source`, `media.entry_status`) live in the schema too.
+Books, films, series and webtoons (ported from `media`). Metadata lives once in a shared catalog (`media_items`), whoever added it. Everything personal (status, rating, notes, ownership of books, progress) is in a per-user `library_entries` row, and each read/watch is a `reading_sessions` row. Models in `backend/domains/media/models.py`. Enum types (`media.media_type`, `media.media_source`, `media.entry_status`) live in the schema too.
 
 ### `media.media_items`
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | integer, PK | |
-| `type` | enum `book` / `film` / `series` | |
-| `title` | text, not null | English title, or the source's default when it has no English one: TMDB `en-US`, the Google Books edition's own title (in the edition's language), or as typed for `manual`. |
-| `title_fr` | text, null | French title when the source has one: TMDB `fr-FR` (the original title when TMDB has no translation). Null for books (a Google Books volume is one edition in one language, its title is `title`) and `manual`. |
-| `original_title` | text, null | When it differs from `title` (TMDB only). |
+| `type` | enum `book` / `film` / `series` / `webtoon` | `webtoon` added in migration `0024`. |
+| `title` | text, not null | English title, or the source's default when it has no English one: TMDB `en-US`, the Google Books edition's own title (in the edition's language), AniList's English title (romaji when there is none), or as typed for `manual`. |
+| `title_fr` | text, null | French title when the source has one: TMDB `fr-FR` (the original title when TMDB has no translation). Null for books (a Google Books volume is one edition in one language, its title is `title`), webtoons (AniList has no French titles) and `manual`. |
+| `original_title` | text, null | When it differs from `title`: TMDB's original title, AniList's native one (e.g. Korean). |
 | `year` | smallint, null | Publication / release / first air year. |
 | `creators` | text, null | Author(s), director(s) or creator(s), as one comma-separated display string. |
 | `genres` | text[], not null, default `{}` | TMDB genre names (English), or up to 5 parts of the Google Books categories (BISAC paths split on `/`, "General" and repeats dropped). |
-| `synopsis` | text, null | English (TMDB `en-US`), or the Google Books edition's description as plain text (HTML stripped), in the edition's language. |
-| `synopsis_fr` | text, null | TMDB `fr-FR`; null for books and manual items. |
+| `synopsis` | text, null | English (TMDB `en-US`, AniList), or the Google Books edition's description, in the edition's language. Google Books' and AniList's HTML is stripped to plain text. |
+| `synopsis_fr` | text, null | TMDB `fr-FR`; null for books, webtoons and manual items. |
 | `runtime_minutes` | smallint, null | Films only. |
 | `isbn` | text, null | Books only (ISBN-13 preferred). |
 | `season_episode_counts` | smallint[], null | Series only; index 0 = season 1. Specials and trailing announced seasons with 0 episodes are left out. Null for manual series. |
-| `source` | enum `tmdb` / `googlebooks` / `manual` | `googlebooks` replaced `openlibrary` (migration `0017`, which turned the existing Open Library books into `manual` items). |
-| `external_id` | text, null | TMDB id (`603`) or Google Books volume id (`zyTCAlFPjgYC`); null for `manual`. |
+| `chapter_count` | smallint, null | Webtoons only: total chapters, when AniList knows it (only once the webtoon is finished). Migration `0024`. |
+| `source` | enum `tmdb` / `googlebooks` / `anilist` / `manual` | `anilist` (webtoons) added in migration `0024`. `googlebooks` replaced `openlibrary` (migration `0017`, which turned the existing Open Library books into `manual` items). |
+| `external_id` | text, null | TMDB id (`603`), Google Books volume id (`zyTCAlFPjgYC`) or AniList media id (`85143`); null for `manual`. |
 | `created_by_user_id` | integer, FK → `core.users.id`, not null | Who first added it. |
 | `created_at` / `updated_at` | timestamptz, not null, default `now()` | `updated_at` set on every update. |
 
-Partial unique index `uq_media_items_source_external_id` on `(source, external_id)` where `external_id` is not null: adding the same TMDB/Google Books item twice reuses the row. Two editions of a book (e.g. English and French) are two Google Books volumes, so two rows. Books have **no page count**: book progress is status only.
+Partial unique index `uq_media_items_source_external_id` on `(source, external_id)` where `external_id` is not null: adding the same TMDB, Google Books or AniList item twice reuses the row. Two editions of a book (e.g. English and French) are two Google Books volumes, so two rows. Books have **no page count**: book progress is status only.
 
 ### `media.covers`
 
@@ -451,9 +452,10 @@ No row = the frontend draws a generated placeholder.
 | `status` | enum `want` / `in_progress` / `done` / `dropped`, not null, default `want` | |
 | `rating` | smallint, null | 1–10 = 0.5–5 stars (`ck_library_entries_rating`); null = unrated. |
 | `notes` | text, null | Trimmed; blank → null. |
-| `owned` | boolean, not null, default false | Books only (a paper copy; no formats): always false for films and series. Independent of `status`. Replaced `owned_formats` in migration `0015` (a book with any format became owned, films' and series' formats were dropped). |
+| `owned` | boolean, not null, default false | Books only (a paper copy; no formats): always false for films, series and webtoons. Independent of `status`. Replaced `owned_formats` in migration `0015` (a book with any format became owned, films' and series' formats were dropped). |
 | `current_season` | smallint, null | Series only, 1–999. |
 | `current_episode` | smallint, null | Series only; last episode watched in `current_season` (0 = none yet), 0–9999. |
+| `current_chapter` | smallint, null | Webtoons only; last chapter read (0 = none yet), 0–9999. Migration `0024`. |
 | `added_at` / `updated_at` | timestamptz, not null, default `now()` | |
 
 | `series_id` | integer, FK → `media.book_series.id` `ON DELETE SET NULL`, null, indexed | Books only; the series must be the entry owner's. |
@@ -476,7 +478,7 @@ Unique index `uq_book_series_user_id_name` on `(user_id, lower(name))`.
 
 ### `media.reading_sessions`
 
-One read / watch of an entry (also used for films and series). Re-reads and re-watches are extra rows.
+One read / watch of an entry (also used for films, series and webtoons). Re-reads and re-watches are extra rows.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -492,7 +494,7 @@ Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where 
 
 - **Scoping**: every route needs the `media` app (grant or admin). Library routes only see the current user's entries; anyone else's entry is a 404. The catalog and covers are shared by every media user.
 - **At most one open session** (`finished_on` null and not `undated`) per entry.
-- **Start** (from `want`, `done` or `dropped`; refused when already `in_progress`): status → `in_progress`. Opens a session with `started_on = today` unless one is open (resuming a dropped item reuses it). For series, a new session resets progress to S1 E0.
+- **Start** (from `want`, `done` or `dropped`; refused when already `in_progress`): status → `in_progress`. Opens a session with `started_on = today` unless one is open (resuming a dropped item reuses it). For series, a new session resets progress to S1 E0; for webtoons, to chapter 0.
 - **Finish** (from any status but `done`): status → `done`; the open session gets `finished_on = today`, or a finish-only session is created. **Finish, date unknown** (`undated`): the open session is marked `undated` instead (keeping its `started_on`), or an undated session is created.
 - **Drop** (from `want` or `in_progress`): status → `dropped`; the open session stays open.
 - **+1 episode** (series, `in_progress`): `current_episode + 1`, rolling to the next season's E1 when the season's count is known and reached. On the last known episode of the last season it is refused (409) and the app offers Finish instead (new seasons may come). With unknown counts it just increments.
@@ -501,13 +503,14 @@ Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where 
 - **Sessions saved by hand**: a finish date clears `undated`. Undated sessions sort after dated ones and don't count for `last_finished_on`.
 - **Series**: books only, and only the user's own (anyone else's id is a 404). Deleting a series detaches its volumes. **Mark** applies to the series' volumes in the range (`from_volume`–`to_volume`, inclusive; a range leaves unnumbered ones out; none = all): `read` finishes undated each that isn't `done`; `owned` sets ownership. Series counts: `volumes` = entries, `read` = `done` ones, `owned` = owned ones; `cover_item` = the lowest-numbered volume with a cover, else the lowest-numbered one.
 - **Series progress** = episodes of earlier seasons + current episode, over the sum of all seasons; only when every season's count is known.
+- **+1 chapter** (webtoons, `in_progress`): `current_chapter + 1`. Never refused at the known total (a webtoon may go on, and AniList's count can lag); finishing stays a manual choice. **Webtoon progress** = `current_chapter` (capped at the total) over `chapter_count`, only when the total is known.
 - **Displayed title** = `title_fr` for French viewers when set, else `title` (same for synopses). Text search matches `title`, `title_fr`, `original_title` and `creators`; the title sort uses the title in the user's saved language (`core.users.language`).
 - "Today" is the server's date (UTC in the containers).
 - Removing an entry deletes its sessions but keeps the catalog row and its cover.
 - **Editing a book's details** (from an entry): title, creators, year, ISBN, genres and synopsis are written to the shared `media_items` row (for everyone who has it), `source` and `external_id` unchanged. Nothing re-fetches a catalog row after it is added, so the edit sticks. Books only.
 - **Changing a cover** (from an entry): replaces the shared `media.covers` row (one cover per item, for everyone who has it) and bumps `media_items.updated_at`. Raster images only (JPEG, PNG, WebP, GIF, AVIF), ≤ 2 MB; a URL must resolve to public addresses only, redirects included.
-- **Ownership**: only books can be owned (`owned` true on a film or series is a 422).
-- **Shelves**: `books` = type `book`, `videos` = types `film` and `series`.
+- **Ownership**: only books can be owned (`owned` true on a film, series or webtoon is a 422).
+- **Shelves**: `books` = type `book`, `videos` = types `film` and `series`, `webtoons` = type `webtoon`.
 - **Journal**: each session gives a "started" event on `started_on` and a "finished" event on `finished_on`, when set and inside the period (a month, or a whole year). Open sessions only give their start; undated ones only give their start, if they have one. Events are sorted newest first (then finished before started, then newest session).
 
 ## `tools`

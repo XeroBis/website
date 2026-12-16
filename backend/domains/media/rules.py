@@ -1,4 +1,4 @@
-"""Status transitions and series progress.
+"""Status transitions, and series and webtoon progress.
 
 Implements documentation/data-model.md's "Business rules". Functions mutate
 the entry (and its sessions) in place; the caller commits.
@@ -23,10 +23,14 @@ def _is_series(entry: LibraryEntry) -> bool:
     return entry.media_item.type == MediaType.series
 
 
+def _is_webtoon(entry: LibraryEntry) -> bool:
+    return entry.media_item.type == MediaType.webtoon
+
+
 def start(entry: LibraryEntry, today: date) -> None:
     """want / done / dropped → in_progress. Reuses an open session (resuming a
     dropped item), otherwise opens one today; a new series session restarts at
-    S1 E0."""
+    S1 E0, a new webtoon session at chapter 0."""
     if entry.status == EntryStatus.in_progress:
         raise RuleError("Already in progress")
     entry.status = EntryStatus.in_progress
@@ -34,6 +38,8 @@ def start(entry: LibraryEntry, today: date) -> None:
         entry.sessions.append(ReadingSession(started_on=today))
         if _is_series(entry):
             entry.current_season, entry.current_episode = 1, 0
+        if _is_webtoon(entry):
+            entry.current_chapter = 0
 
 
 def finish(entry: LibraryEntry, today: date, undated: bool = False) -> None:
@@ -96,8 +102,28 @@ def next_episode(entry: LibraryEntry) -> None:
         entry.current_season, entry.current_episode = season, episode + 1
 
 
-def series_progress(entry: LibraryEntry) -> tuple[int, int] | None:
-    """(episodes watched, total episodes) when every season's count is known."""
+def next_chapter(entry: LibraryEntry) -> None:
+    """+1 chapter. Never refused at the known total: webtoons keep going, and
+    finishing stays the reader's call."""
+    if not _is_webtoon(entry):
+        raise RuleError("+1 chapter is only for webtoons")
+    if entry.status != EntryStatus.in_progress:
+        raise RuleError("Start the webtoon first")
+    entry.current_chapter = (entry.current_chapter or 0) + 1
+
+
+def progress(entry: LibraryEntry) -> tuple[int, int] | None:
+    """(done, total): a series' episodes when every season's count is known, a
+    webtoon's chapters when its total is known."""
+    if _is_webtoon(entry):
+        total = entry.media_item.chapter_count
+        if not total:
+            return None
+        return min(entry.current_chapter or 0, total), total
+    return _series_progress(entry)
+
+
+def _series_progress(entry: LibraryEntry) -> tuple[int, int] | None:
     counts = entry.media_item.season_episode_counts
     if not _is_series(entry) or not counts or any(c <= 0 for c in counts):
         return None

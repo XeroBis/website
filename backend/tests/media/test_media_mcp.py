@@ -255,7 +255,7 @@ def test_journal_matches_the_route(client, shelf, alice_mcp):
         if e["event"] == "finished"
     ]
     assert alice_mcp.result("media_journal", year=2026)["finished"] == {
-        t: finishes.count(t) for t in ("book", "film", "series")
+        t: finishes.count(t) for t in ("book", "film", "series", "webtoon")
     }
     assert finishes.count("film") == 1
     assert alice_mcp.result("media_journal", year=2025)["events"] == []

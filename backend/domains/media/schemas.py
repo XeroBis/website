@@ -6,21 +6,23 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from core.mcp_answers import McpAnswer
+from domains.media import sources
 from domains.media.models import EntryStatus, MediaSource, MediaType
-from domains.media.sources import normalize_isbn
 
 Rating = Annotated[int, Field(ge=1, le=10)]
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 LibrarySort = Literal["added", "title", "year", "rating", "finished"]
-Shelf = Literal["books", "videos"]
+Shelf = Literal["books", "videos", "webtoons"]
 JournalEvent = Literal["started", "finished"]
 
 SHELF_TYPES: dict[str, tuple[MediaType, ...]] = {
     "books": (MediaType.book,),
     "videos": (MediaType.film, MediaType.series),
+    "webtoons": (MediaType.webtoon,),
 }
 OWNED_BOOKS_ONLY = "Only books can be owned"
 SERIES_BOOKS_ONLY = "Only books can be in a series"
+Chapter = Annotated[int, Field(ge=0, le=9999)]
 Volume = Annotated[int, Field(ge=0, le=9999)]
 SeriesName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -70,14 +72,16 @@ class SearchResult(BaseModel):
 
 
 class AddFromSearch(_AddOptions):
-    source: Literal[MediaSource.tmdb, MediaSource.googlebooks]
+    source: Literal[MediaSource.tmdb, MediaSource.googlebooks, MediaSource.anilist]
     external_id: NonEmpty
 
     @model_validator(mode="after")
     def _source_matches_type(self):
-        book = self.type == MediaType.book
-        if book != (self.source == MediaSource.googlebooks):
-            raise ValueError("Books come from Google Books, films and series from TMDB")
+        if self.source != sources.source_for(self.type):
+            raise ValueError(
+                "Books come from Google Books, films and series from TMDB, "
+                "webtoons from AniList"
+            )
         return self
 
 
@@ -104,6 +108,7 @@ class MediaItemOut(BaseModel):
     runtime_minutes: int | None
     isbn: str | None
     season_episode_counts: list[int] | None
+    chapter_count: int | None
     source: MediaSource
     external_id: str | None
     has_cover: bool
@@ -112,6 +117,8 @@ class MediaItemOut(BaseModel):
 
 
 class SeriesProgress(BaseModel):
+    """Episodes of a series, or chapters of a webtoon: done out of total."""
+
     watched: int
     total: int
 
@@ -132,13 +139,15 @@ class EntrySummary(BaseModel):
     owned: bool
     current_season: int | None
     current_episode: int | None
+    current_chapter: int | None
     series_id: int | None
     series_name: str | None
     series_volume: int | None
     added_at: datetime
     updated_at: datetime
     last_finished_on: date | None
-    # Series only: null when episode counts aren't all known.
+    # Series and webtoons: null when episode counts (or the chapter total)
+    # aren't known.
     progress: SeriesProgress | None
     # Series only: on the last known episode, so Finish replaces +1 episode.
     at_last_known_episode: bool
@@ -158,6 +167,7 @@ class EntryUpdate(BaseModel):
     owned: bool | None = None
     current_season: Annotated[int, Field(ge=1, le=999)] | None = None
     current_episode: Annotated[int, Field(ge=0, le=9999)] | None = None
+    current_chapter: Chapter | None = None
     series_id: int | None = None
     series_volume: Volume | None = None
 
@@ -186,7 +196,7 @@ class BookDetailsIn(BaseModel):
         self.synopsis = _blank_to_none(self.synopsis)
         isbn = _blank_to_none(self.isbn)
         if isbn is not None:
-            isbn = normalize_isbn(isbn)
+            isbn = sources.normalize_isbn(isbn)
             if isbn is None:
                 raise ValueError("Not a valid ISBN")
         self.isbn = isbn
@@ -265,6 +275,7 @@ class EntryBrief(McpAnswer):
     series_volume: int | None = None
     current_season: int | None = None
     current_episode: int | None = None
+    current_chapter: int | None = None
     progress: SeriesProgress | None = None
     added_on: date
     last_finished_on: date | None = None
@@ -282,6 +293,7 @@ class EntryFull(EntryBrief):
     runtime_minutes: int | None = None
     isbn: str | None = None
     season_episode_counts: list[int] | None = None
+    chapter_count: int | None = None
     notes: str | None = None
     sessions: list[SessionBrief]
 
