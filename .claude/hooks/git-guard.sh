@@ -7,7 +7,21 @@ input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 names="${GIT_GUARD_PROTECTED:-main}"
 protected="^(${names})$"
-branch=$(git -C "${CLAUDE_PROJECT_DIR:-.}" symbolic-ref --short -q HEAD 2>/dev/null)
+# Read the branch where the git command will run, not the main checkout's: with worktrees
+# CLAUDE_PROJECT_DIR stays on the main checkout (often on main) while the command targets a worktree.
+# Start from the session cwd (project dir as fallback), then follow a `cd <dir>` and a `git -C <dir>`.
+dir=$(jq -r '.cwd // empty' <<<"$input")
+dir=${dir:-${CLAUDE_PROJECT_DIR:-.}}
+follow() {
+  local target=${1//[\"\']/}
+  [[ -z "$target" ]] && return
+  target=${target/#\~/$HOME}
+  [[ "$target" == /* ]] || target="$dir/$target"
+  dir=$target
+}
+follow "$(grep -Eo '(^|[;&|[:space:]])cd[[:space:]]+[^[:space:];&|]+' <<<"$cmd" | tail -n1 | sed -E 's/^.*cd[[:space:]]+//')"
+follow "$(grep -Eo 'git[[:space:]]+-C[[:space:]]+[^[:space:];&|]+' <<<"$cmd" | tail -n1 | sed -E 's/^git[[:space:]]+-C[[:space:]]+//')"
+branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
 
 block() { echo "Blocked by git-guard: $1" >&2; exit 2; }
 
