@@ -1,5 +1,6 @@
 """Media's MCP tools, called over the real `/mcp` route with a bearer token:
-the same answers as `/api/media`, only ever the caller's library."""
+the same data as `/api/media` (lists in compact form, the library in pages),
+only ever the caller's library."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -96,6 +97,32 @@ def test_media_tools_are_listed_read_only(alice_mcp):
         assert tool["annotations"]["openWorldHint"] is False
 
 
+def compact(entry: dict) -> dict:
+    """An `/api/media` entry as the MCP lists give it."""
+    item = entry["item"]
+    return {
+        "id": entry["id"],
+        "type": item["type"],
+        "title": item["title"],
+        "title_fr": item["title_fr"],
+        "original_title": item["original_title"],
+        "year": item["year"],
+        "creators": item["creators"],
+        "genres": item["genres"],
+        "status": entry["status"],
+        "rating": entry["rating"],
+        "owned": entry["owned"],
+        "series_id": entry["series_id"],
+        "series_name": entry["series_name"],
+        "series_volume": entry["series_volume"],
+        "current_season": entry["current_season"],
+        "current_episode": entry["current_episode"],
+        "progress": entry["progress"],
+        "added_on": entry["added_at"][:10],
+        "last_finished_on": entry["last_finished_on"],
+    }
+
+
 @pytest.mark.parametrize(
     "params",
     [
@@ -111,7 +138,34 @@ def test_media_tools_are_listed_read_only(alice_mcp):
 )
 def test_list_library_matches_the_route(client, shelf, alice_mcp, params):
     routed = client.get(f"{URL}/library", params=params).json()
-    assert alice_mcp.result("media_list_library", **params) == routed
+    assert alice_mcp.result("media_list_library", **params) == {
+        "total": len(routed),
+        "offset": 0,
+        "next_offset": None,
+        "entries": [compact(e) for e in routed],
+    }
+
+
+def test_list_library_is_paged(client, shelf, alice_mcp):
+    routed = client.get(f"{URL}/library", params={"sort": "title"}).json()
+    first = alice_mcp.result("media_list_library", sort="title", limit=2)
+    assert first["total"] == 3 and first["next_offset"] == 2
+    assert first["entries"] == [compact(e) for e in routed[:2]]
+    last = alice_mcp.result("media_list_library", sort="title", limit=2, offset=2)
+    assert last["next_offset"] is None
+    assert last["entries"] == [compact(routed[2])]
+    beyond = alice_mcp.result("media_list_library", offset=10)
+    assert beyond == {"total": 3, "offset": 10, "next_offset": None, "entries": []}
+
+
+def test_list_library_never_answers_more_than_a_page(client, add_manual, alice_mcp):
+    for n in range(30):
+        add_manual(type="film", title=f"Film {n}")
+    page = alice_mcp.result("media_list_library")
+    assert page["total"] == 30 and len(page["entries"]) == 25
+    assert page["next_offset"] == 25
+    answer = alice_mcp.call("media_list_library", limit=101)["result"]
+    assert answer["isError"] is True
 
 
 def test_reads_match_the_routes(client, shelf, alice_mcp):
@@ -119,12 +173,42 @@ def test_reads_match_the_routes(client, shelf, alice_mcp):
     assert alice_mcp.result("media_get_entry", entry_id=entry_id) == (
         client.get(f"{URL}/library/{entry_id}").json()
     )
-    assert alice_mcp.result("media_get_series", series_id=series_id) == (
-        client.get(f"{URL}/series/{series_id}").json()
-    )
-    assert alice_mcp.result("media_list_series") == client.get(f"{URL}/series").json()
+    routed = client.get(f"{URL}/series/{series_id}").json()
+    counts = {k: routed[k] for k in ("id", "name", "volumes", "read", "owned")}
+    assert alice_mcp.result("media_get_series", series_id=series_id) == {
+        **counts,
+        "entries": [compact(e) for e in routed["entries"]],
+    }
+    assert alice_mcp.result("media_list_series") == [counts]
     assert alice_mcp.result("media_list_genres") == ["Drama", "SF"]
     assert alice_mcp.result("media_list_genres", shelf="books") == ["SF"]
+
+
+def test_journal_matches_the_route(client, shelf, alice_mcp):
+    book, film = shelf["book"]["id"], shelf["film"]["id"]
+    for entry_id, body in [
+        (book, {"started_on": "2026-10-28", "finished_on": "2026-11-03"}),
+        (film, {"finished_on": "2026-11-05"}),
+    ]:
+        r = client.post(f"{URL}/library/{entry_id}/sessions", json=body)
+        assert r.status_code == 201, r.text
+    for params in [{"year": 2026}, {"year": 2026, "month": 11, "type": "film"}]:
+        routed = client.get(f"{URL}/journal", params=params).json()
+        answer = alice_mcp.result("media_journal", **params)
+        assert answer["events"] == [
+            {"date": e["date"], "event": e["event"], "entry": compact(e["entry"])}
+            for e in routed
+        ]
+    finishes = [
+        e["entry"]["item"]["type"]
+        for e in client.get(f"{URL}/journal", params={"year": 2026}).json()
+        if e["event"] == "finished"
+    ]
+    assert alice_mcp.result("media_journal", year=2026)["finished"] == {
+        t: finishes.count(t) for t in ("book", "film", "series")
+    }
+    assert finishes.count("film") == 1
+    assert alice_mcp.result("media_journal", year=2025)["events"] == []
 
 
 def test_results_also_come_as_text(shelf, alice_mcp):
@@ -135,7 +219,8 @@ def test_results_also_come_as_text(shelf, alice_mcp):
 def test_another_users_library_is_never_seen(shelf, other_client, media_client):
     bob = Mcp(new_token(other_client, "bob@example.com"))
     try:
-        assert bob.result("media_list_library") == []
+        assert bob.result("media_list_library")["total"] == 0
+        assert bob.result("media_journal", year=2026)["events"] == []
         assert bob.result("media_list_series") == []
         for name, args in [
             ("media_get_entry", {"entry_id": shelf["book"]["id"]}),

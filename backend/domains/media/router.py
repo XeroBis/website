@@ -4,7 +4,6 @@ Every route needs the `media` app (`require_app`), and every library route is
 scoped to the current user: anyone else's entry is a 404.
 """
 
-import calendar
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,7 +20,7 @@ from fastapi import (
     status,
 )
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -588,39 +587,7 @@ def journal(
 ):
     """Each session's start and finish inside the month (or the whole year),
     newest first."""
-    if month is None:
-        first, last = date(year, 1, 1), date(year, 12, 31)
-    else:
-        first = date(year, month, 1)
-        last = date(year, month, calendar.monthrange(year, month)[1])
-
-    query = library.entries_query(db, user).filter(
-        LibraryEntry.sessions.any(
-            or_(
-                ReadingSession.started_on.between(first, last),
-                ReadingSession.finished_on.between(first, last),
-            )
-        )
-    )
-    if type is not None:
-        query = query.filter(MediaItem.type == type)
-
-    events: list[schemas.JournalEntry] = []
-    for entry in query.all():
-        summary = library.summary(entry)
-        for s in entry.sessions:
-            for kind, day in (("started", s.started_on), ("finished", s.finished_on)):
-                if day and first <= day <= last and event in (None, kind):
-                    events.append(
-                        schemas.JournalEntry(
-                            date=day, event=kind, session_id=s.id, entry=summary
-                        )
-                    )
-    # Newest first; on the same day a finish before a start, then newest session.
-    events.sort(
-        key=lambda e: (e.date, e.event == "finished", e.session_id), reverse=True
-    )
-    return events
+    return library.journal(db, user, year=year, month=month, type=type, event=event)
 
 
 # ── covers ───────────────────────────────────────────────────────────────────

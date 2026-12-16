@@ -27,8 +27,10 @@ TOOLS: tuple[McpTool, ...] = (
         app="media",
         access="read",
         description=(
-            "List the entries of your media library, filtered by shelf, type, "
-            "status, owned, genre or text, and sorted."
+            "Your media library (books, films, series), one page at a time: "
+            "the total, then compact entries. Filter by shelf, type, status, "
+            "owned, genre or text and sort, rather than paging through it all. "
+            "Ratings are out of 10."
         ),
     ),
     McpTool(
@@ -36,7 +38,8 @@ TOOLS: tuple[McpTool, ...] = (
         app="media",
         access="read",
         description=(
-            "One library entry in detail: reading sessions, progress, rating."
+            "One library entry in full: synopsis, notes, every reading or "
+            "watching session, series progress, rating (out of 10)."
         ),
     ),
     McpTool(
@@ -49,13 +52,22 @@ TOOLS: tuple[McpTool, ...] = (
         name="media_list_series",
         app="media",
         access="read",
-        description="Your book series and how many volumes you have.",
+        description=("Your book series: how many volumes you have, read and own."),
     ),
     McpTool(
         name="media_get_series",
         app="media",
         access="read",
         description="One book series and its volumes, in order.",
+    ),
+    McpTool(
+        name="media_journal",
+        app="media",
+        access="read",
+        description=(
+            "What you started and finished in a month or a year, newest first, "
+            "with the number of finishes per media type."
+        ),
     ),
 )
 
