@@ -444,16 +444,16 @@ Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scop
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (as `GET /library`), `limit` (1–100, default 25), `offset` (≥ 0, default 0) | `{total, offset, next_offset, entries}`: one page of `GET /library`, compact entries; `next_offset` null on the last page |
-| `media_get_entry` | `entry_id` | `GET /library/{id}` in full (another user's entry: "No such entry in your library") |
-| `media_list_genres` | `shelf` (optional) | `GET /library/genres` |
-| `media_list_series` | – | `GET /series` as `{id, name, volumes, read, owned}`, no cover |
+| `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (as `GET /library`), `limit` (1–100, default 25), `offset` (≥ 0, default 0) | `{total, offset, next_offset, entries}`: one page of `GET /library`, compact entries; `next_offset` left out on the last page |
+| `media_get_entry` | `entry_id` | a compact entry plus `synopsis`, `synopsis_fr`, `runtime_minutes`, `isbn`, `season_episode_counts`, `notes` and `sessions` (`{started_on, finished_on, undated}`), from `GET /library/{id}` (another user's entry: "No such entry in your library") |
+| `media_list_genres` | `shelf` (optional) | `{total, genres}` from `GET /library/genres` |
+| `media_list_series` | – | `{total, series}`: `GET /series` as `{id, name, volumes, read, owned}`, no cover |
 | `media_get_series` | `series_id` | the same counts plus the volumes as compact entries, in order (another user's: "No such series in your library") |
-| `media_journal` | `year`, `month`, `type`, `event` (as `GET /journal`) | `{finished, events}`: `finished` counts the finishes per media type in the answer, `events` are `{date, event, entry}` with compact entries, newest first |
+| `media_journal` | `year`, `month`, `type`, `event` (as `GET /journal`) | `{finished, events}`: `finished` counts the finishes per media type in the answer (a re-read counts again), `events` are `{date, event, entry}`, newest first, with `entry` only `{id, type, title, rating}` |
 
-A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids (those stay in `media_get_entry`). Tool descriptions say that ratings are out of 10, and the server's instructions that ids come from the list tools and a title may have a French version.
+A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids. Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
 
-Lists come back as `{"result": [...]}` in the structured content (and as JSON text). A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error.
+Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error.
 
 ## Tools — `tools.alanbignon.com`
 

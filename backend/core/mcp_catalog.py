@@ -30,7 +30,8 @@ TOOLS: tuple[McpTool, ...] = (
             "Your media library (books, films, series), one page at a time: "
             "the total, then compact entries. Filter by shelf, type, status, "
             "owned, genre or text and sort, rather than paging through it all. "
-            "Ratings are out of 10."
+            "For the next page, pass next_offset as offset (it is left out on "
+            "the last page). Ratings are out of 10."
         ),
     ),
     McpTool(
@@ -66,7 +67,9 @@ TOOLS: tuple[McpTool, ...] = (
         access="read",
         description=(
             "What you started and finished in a month or a year, newest first, "
-            "with the number of finishes per media type."
+            "with the number of finishes per media type (each finish counts: a "
+            "re-read counts twice). Events name the entry; media_get_entry "
+            "gives the rest."
         ),
     ),
 )

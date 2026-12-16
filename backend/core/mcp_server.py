@@ -123,7 +123,8 @@ server = MCPServer(
     instructions=(
         "Your data on alanbignon.com (media library for now). Every tool reads "
         "only the data of the user whose token is used. Ids come from the list "
-        "tools. A title may also have a French version (title_fr)."
+        "tools. A title may also have a French version (title_fr). A field with no "
+        "value is left out of an answer."
     ),
     middleware=[_scope_tools],
 )

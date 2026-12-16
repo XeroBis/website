@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from core.mcp_answers import McpAnswer
 from domains.media.models import EntryStatus, MediaSource, MediaType
 from domains.media.sources import normalize_isbn
 
@@ -242,41 +243,63 @@ class SeriesDetail(SeriesOut):
 
 # ── MCP answers ──────────────────────────────────────────────────────────────
 # Compact on purpose: a model reading a whole library needs no cover flags,
-# timestamps, source ids or synopses (those stay in media_get_entry).
+# timestamps or source ids, and a synopsis only for one entry. Null fields are
+# left out (`McpAnswer`), hence the `None` defaults.
 
 
-class EntryBrief(BaseModel):
+class EntryBrief(McpAnswer):
     id: int
     type: MediaType
     title: str
-    title_fr: str | None
-    original_title: str | None
-    year: int | None
-    creators: str | None
+    title_fr: str | None = None
+    original_title: str | None = None
+    year: int | None = None
+    creators: str | None = None
     genres: list[str]
     status: EntryStatus
     # 1–10.
-    rating: int | None
+    rating: int | None = None
     owned: bool
-    series_id: int | None
-    series_name: str | None
-    series_volume: int | None
-    current_season: int | None
-    current_episode: int | None
-    progress: SeriesProgress | None
+    series_id: int | None = None
+    series_name: str | None = None
+    series_volume: int | None = None
+    current_season: int | None = None
+    current_episode: int | None = None
+    progress: SeriesProgress | None = None
     added_on: date
-    last_finished_on: date | None
+    last_finished_on: date | None = None
 
 
-class LibraryPage(BaseModel):
+class SessionBrief(McpAnswer):
+    started_on: date | None = None
+    finished_on: date | None = None
+    undated: bool
+
+
+class EntryFull(EntryBrief):
+    synopsis: str | None = None
+    synopsis_fr: str | None = None
+    runtime_minutes: int | None = None
+    isbn: str | None = None
+    season_episode_counts: list[int] | None = None
+    notes: str | None = None
+    sessions: list[SessionBrief]
+
+
+class LibraryPage(McpAnswer):
     total: int
     offset: int
-    # Null on the last page.
-    next_offset: int | None
+    # Left out on the last page.
+    next_offset: int | None = None
     entries: list[EntryBrief]
 
 
-class SeriesBrief(BaseModel):
+class GenreList(McpAnswer):
+    total: int
+    genres: list[str]
+
+
+class SeriesBrief(McpAnswer):
     id: int
     name: str
     volumes: int
@@ -284,17 +307,31 @@ class SeriesBrief(BaseModel):
     owned: int
 
 
+class SeriesList(McpAnswer):
+    total: int
+    series: list[SeriesBrief]
+
+
 class SeriesWithEntries(SeriesBrief):
     entries: list[EntryBrief]
 
 
-class JournalEventBrief(BaseModel):
+class EntryRef(McpAnswer):
+    """An entry named in the journal: media_get_entry gives the rest."""
+
+    id: int
+    type: MediaType
+    title: str
+    rating: int | None = None
+
+
+class JournalEventBrief(McpAnswer):
     date: date
     event: JournalEvent
-    entry: EntryBrief
+    entry: EntryRef
 
 
-class JournalBrief(BaseModel):
+class JournalBrief(McpAnswer):
     # Finishes in the period, per media type.
     finished: dict[MediaType, int]
     events: list[JournalEventBrief]

@@ -1,11 +1,11 @@
 """Media's MCP tools: read-only views of the caller's library (features.md "Media").
 
 Wrappers over `library.py`, so each tool reads exactly what the matching
-`/api/media/...` route reads. Lists come back in the compact `schemas.EntryBrief`
-form, and the library in pages: the routes' shapes are built for the UI and a
-whole library of them is too much for a model to read. Registered on the site's
-MCP server by importing this module (`app.py`); names and descriptions come
-from `core/mcp_catalog.py`.
+`/api/media/...` route reads. Answers use the compact MCP models of `schemas`
+(every list inside an object, null fields left out), and the library comes in
+pages: the routes' shapes are built for the UI and a whole library of them is
+too much for a model to read. Registered on the site's MCP server by importing
+this module (`app.py`); names and descriptions come from `core/mcp_catalog.py`.
 """
 
 from typing import Annotated
@@ -45,6 +45,32 @@ def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
         progress=entry.progress,
         added_on=entry.added_at.date(),
         last_finished_on=entry.last_finished_on,
+    )
+
+
+def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
+    item = entry.item
+    return schemas.EntryFull(
+        **brief(entry).model_dump(),
+        synopsis=item.synopsis,
+        synopsis_fr=item.synopsis_fr,
+        runtime_minutes=item.runtime_minutes,
+        isbn=item.isbn,
+        season_episode_counts=item.season_episode_counts,
+        notes=entry.notes,
+        sessions=[
+            schemas.SessionBrief(
+                started_on=s.started_on, finished_on=s.finished_on, undated=s.undated
+            )
+            for s in entry.sessions
+        ],
+    )
+
+
+def _ref(entry: schemas.EntrySummary) -> schemas.EntryRef:
+    item = entry.item
+    return schemas.EntryRef(
+        id=entry.id, type=item.type, title=item.title, rating=entry.rating
     )
 
 
@@ -128,10 +154,10 @@ def media_list_library(
 def media_get_entry(
     ctx: Context,
     entry_id: Annotated[int, Field(description="The entry's id, from a list")],
-) -> schemas.EntryDetail:
+) -> schemas.EntryFull:
     with tool_user(ctx, APP) as (db, user):
         try:
-            return library.get_entry(db, user, entry_id)
+            return full(library.get_entry(db, user, entry_id))
         except library.NotFoundError as err:
             raise ToolError("No such entry in your library") from err
 
@@ -142,18 +168,20 @@ def media_list_genres(
     shelf: Annotated[
         schemas.Shelf | None, Field(description="Only the books or the videos")
     ] = None,
-) -> list[str]:
+) -> schemas.GenreList:
     with tool_user(ctx, APP) as (db, user):
-        return library.library_genres(db, user, shelf)
+        genres = library.library_genres(db, user, shelf)
+    return schemas.GenreList(total=len(genres), genres=genres)
 
 
 @mcp_tool("media_list_series")
-def media_list_series(ctx: Context) -> list[schemas.SeriesBrief]:
+def media_list_series(ctx: Context) -> schemas.SeriesList:
     with tool_user(ctx, APP) as (db, user):
-        return [
+        series = [
             schemas.SeriesBrief(**_series_brief(s))
             for s in library.list_series(db, user)
         ]
+    return schemas.SeriesList(total=len(series), series=series)
 
 
 @mcp_tool("media_get_series")
@@ -195,7 +223,7 @@ def media_journal(
     return schemas.JournalBrief(
         finished=finished,
         events=[
-            schemas.JournalEventBrief(date=e.date, event=e.event, entry=brief(e.entry))
+            schemas.JournalEventBrief(date=e.date, event=e.event, entry=_ref(e.entry))
             for e in events
         ],
     )
