@@ -53,7 +53,7 @@ Neo-brutalist: a cobalt grid background (midnight blue in dark), one card per pa
 
 A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is what the user can use, sorted: their grants, or every app for an admin. `mcp` is whether they may create MCP tokens (always for an admin).
 
-**MCP bearer auth** (`require_mcp_token` in `core/deps.py`, used by the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. No cookie and no CSRF check.
+**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. No cookie and no CSRF check.
 
 ### Validation
 
@@ -436,6 +436,20 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 - Cover: JPEG, PNG, WebP, GIF or AVIF (no SVG: it could run script from our origin), not empty, ≤ 2 MB. A cover URL: http or https, its host (and every redirect's, 3 at most) resolving only to public addresses.
 - Series: name trimmed, 1–200 chars, unique per user (case-insensitive); volume 0–9999; series only on books. Mark: volumes 0–9999, `from_volume` ≤ `to_volume`; a range leaves unnumbered volumes out, no range takes them all.
 - Journal: `year` 1–9999, `month` 1–12.
+
+### MCP tools
+
+Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool answers exactly what the matching route answers, for the token's owner only; every tool is marked read-only.
+
+| Tool | Arguments | Same as |
+|---|---|---|
+| `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (all optional) | `GET /library` |
+| `media_get_entry` | `entry_id` | `GET /library/{id}` (another user's entry: "No such entry in your library") |
+| `media_list_genres` | `shelf` (optional) | `GET /library/genres` |
+| `media_list_series` | – | `GET /series` |
+| `media_get_series` | `series_id` | `GET /series/{id}` (another user's: "No such series in your library") |
+
+Lists come back as `{"result": [...]}` in the structured content (and as JSON text). A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool".
 
 ## Tools — `tools.alanbignon.com`
 

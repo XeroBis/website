@@ -5,13 +5,16 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from starlette.routing import Route
 
+from core import mcp_server
 from core.config import settings
 from core.rate_limit import limiter
 from domains.auth import mcp as auth_mcp
 from domains.auth import router as auth
 from domains.cards import router as cards
 from domains.health import router as health
+from domains.media import mcp_tools as media_mcp_tools  # noqa: F401 (registers tools)
 from domains.media import router as media
 from domains.portfolio import router as portfolio
 from domains.tools import router as tools
@@ -39,7 +42,8 @@ async def lifespan(_: FastAPI):
         await run_in_threadpool(transfer_storage.sweep_orphans)
     except Exception:
         logging.exception("Transfer: orphan sweep failed")
-    yield
+    async with mcp_server.new_session_manager().run():
+        yield
 
 
 app = FastAPI(title="alanbignon.com", lifespan=lifespan)
@@ -55,3 +59,9 @@ app.include_router(workout.router)
 app.include_router(cards.router)
 app.include_router(tools.router)
 app.include_router(transfer.router)
+
+# The MCP server (core/mcp_server.py), outside /api: the edge serves it at
+# https://mcp.alanbignon.com/ (infra/nginx/nginx.conf), dev at localhost:8400/mcp.
+app.router.routes.append(
+    Route("/mcp", mcp_server.endpoint, methods=["GET", "POST", "DELETE"])
+)

@@ -56,10 +56,12 @@ sudo certbot certonly --webroot -w ~/website/infra/certbot-webroot \
   --cert-name multi-alanbignon --expand \
   -d alanbignon.com -d www.alanbignon.com -d alanbignon.fr -d www.alanbignon.fr \
   -d auth.alanbignon.com -d cards.alanbignon.com -d media.alanbignon.com -d tools.alanbignon.com \
-  -d workout.alanbignon.com
+  -d workout.alanbignon.com -d mcp.alanbignon.com
 ```
 
 (`--expand` re-issues the cert with the listed names: list every name, or certbot drops the ones left out.)
+
+`mcp.alanbignon.com` (the MCP server, added 2026-12): an `A` record to the VPS like the other hosts, then the command above, then `make prod` (its server block is in `nginx.conf`, baked into the image). Check: `curl -i -X POST https://mcp.alanbignon.com` answers 401 with `WWW-Authenticate: Bearer`.
 
 `infra/certbot/deploy-hook.sh` copies the cert (with `cp -L`, certbot's `live/` entries are symlinks) to the single path the edge reads, `infra/ssl/alanbignon.com/`, and reloads the edge if it's running. Run it by hand once, then install it as a symlink, so renewals keep running the repo's version:
 

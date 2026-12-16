@@ -1,7 +1,7 @@
 # Architecture
 
 One repo, one backend, one frontend workspace, one database, one edge proxy,
-serving six sites:
+serving six sites and an MCP server:
 
 | Host | App (`frontend/projects/<app>`) | Backend domain (`backend/domains/<app>`) | DB schema |
 |---|---|---|---|
@@ -13,6 +13,8 @@ serving six sites:
 | `auth.alanbignon.com` | `auth` | `auth` | `core` (shared users/sessions) |
 
 `www.alanbignon.com`, `alanbignon.fr` and `www.alanbignon.fr` 301 to `alanbignon.com`.
+
+`mcp.alanbignon.com` has no frontend: it is the backend's MCP server (`/mcp`, `core/mcp_server.py`), the URL given to MCP clients. Each app's tools live in its own domain (`domains/<app>/mcp_tools.py`).
 
 ## Folder structure
 
@@ -29,6 +31,8 @@ website/
 │   │   │                       #   require_mcp_user, require_mcp_token (bearer)
 │   │   ├── mcp_catalog.py      #   the MCP's tools (name, app, read/write, description): token scopes and /mcp page
 │   │   ├── mcp_tokens.py       #   personal MCP tokens: generation, hash, lookup, scopes ∩ grants
+│   │   ├── mcp_server.py       #   the MCP server (official `mcp` SDK, stateless HTTP at /mcp): bearer auth,
+│   │   │                       #   tools hidden/refused per scope, `@mcp_tool(name)` for the apps' tools
 │   │   └── rate_limit.py       #   shared slowapi limiter
 │   ├── domains/<name>/         # one package per app (+ health): router.py, models.py, schemas.py, service code
 │   │   ├── auth/               #   /api/auth routes, mcp.py (/api/auth/mcp: tokens, tools), schemas,
@@ -38,7 +42,8 @@ website/
 │   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
 │   │   │                       #   library.py (read side: library, genres, entry, series queries + serializers,
-│   │   │                       #   FastAPI-free, shared by the routes and the MCP tools), catalog.py,
+│   │   │                       #   FastAPI-free, shared by the routes and the MCP tools), mcp_tools.py
+│   │   │                       #   (read-only MCP tools over library.py), catalog.py,
 │   │   │                       #   sources/ (TMDB + Google Books via httpx2)
 │   │   ├── cards/              #   /api/cards routes, `cards` schema models,
 │   │   │                       #   variant_order.py (print variants + display order), access.py, names.py (name
@@ -115,9 +120,10 @@ website/
 **Prod.** Browser → `edge` (nginx, 443) → by `Host`:
 - `/api/...` → `backend:8000`, URI unchanged. Same-origin on every host; the backend checks the session cookie itself (no `auth_request`, no `X-User-*` headers). The edge sets `X-Forwarded-For` to the connecting IP, overwriting any the client sent, since uvicorn takes it as the client IP the rate limits key on.
   It's a `location ^~ /api/`, so the static-asset regex never catches an API path ending in `.jpg`/`.png`/`.svg` (card images, variant badges). 20 MB body limit, except two exact-match locations for cards' images archive: `POST /api/cards/catalog/import/images` (4 GB body, passed on unbuffered as it arrives) and `GET /api/cards/catalog/export/images` (response unbuffered), and a prefix location `^~ /api/tools/transfer/files` for Transfer (500 MB body, request and response unbuffered).
+- `mcp.alanbignon.com`: `/` (and `/mcp`) → `backend:8000/mcp`, any other path 404. 1 MB body limit, response unbuffered. Public, since clients may call it from anywhere (a hosted assistant calls from its provider's servers); the backend refuses any request without a valid bearer token (401).
 - anything else → static files from `/usr/share/nginx/html/<app>`, with unknown paths falling back to `index.html` (Angular routing). Hashed assets are cached for a year, `index.html` and `/ngsw-worker.js` are `no-cache`.
 
-**Dev.** Browser → `ng serve` for that app (`localhost:460x`) → its dev-server proxy sends `/api` to the backend (`API_TARGET`, `http://backend:8000` inside compose). Same-origin as in prod. Cookies aren't scoped by port, so a session cookie set on `localhost:4604` (auth) is also sent to `localhost:4602` (cards).
+**Dev.** The MCP server answers at `http://localhost:8400/mcp` (MCP Inspector or any local MCP client). Browser → `ng serve` for that app (`localhost:460x`) → its dev-server proxy sends `/api` to the backend (`API_TARGET`, `http://backend:8000` inside compose). Same-origin as in prod. Cookies aren't scoped by port, so a session cookie set on `localhost:4604` (auth) is also sent to `localhost:4602` (cards).
 
 **Outbound calls.** Only the backend talks to TMDB (films, series; Bearer `TMDB_READ_ACCESS_TOKEN`) and Google Books (books; `X-Goog-Api-Key: GOOGLE_BOOKS_API_KEY`), for media's search and details, and it downloads covers into `media.covers` when an item is added. The one exception: search result thumbnails on media's Add page are `<img>`s pointing at those CDNs, since nothing is stored before an item is added. Stored covers are always served by `/api/media/items/{id}/cover`. Cards' catalog refresh (admin-triggered only, never while browsing) downloads scans, set logos/symbols and variant badges from pokecardex's CDN and card text from TCGdex (`api.tcgdex.net`) into `CARDS_DATA_DIR`.
 
