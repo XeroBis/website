@@ -16,7 +16,7 @@ User-facing behaviour per app.
 
 ### Look
 
-Neo-brutalist: a cobalt grid background (midnight blue in dark), one card per page with thick borders and hard shadows, yellow buttons. The card is centred, and scrolls from its top when taller than the screen. On phones (≤ 480px) the card is tighter, inputs use 16px text (no zoom on focus), buttons, links and the users page's app checkboxes are about 44px tall (the checkboxes two per line), the language and theme buttons share the card's width under their label, and long pseudos and emails wrap. Hover effects on the account page's app links only apply with a mouse.
+Neo-brutalist: a cobalt grid background (midnight blue in dark), one card per page (460px wide, 720px on the users page) with thick borders and hard shadows (black, cobalt in dark), yellow buttons. The selected language and theme buttons are cobalt (yellow in dark). The card is centred, and scrolls from its top when taller than the screen. On phones (≤ 480px) the card is tighter, inputs use 16px text (no zoom on focus), buttons, links and the users page's app checkboxes are about 44px tall (the checkboxes two per line), the language and theme buttons share the card's width under their label, and long pseudos and emails wrap. Hover effects on the account page's app links only apply with a mouse.
 
 ### Pages
 
