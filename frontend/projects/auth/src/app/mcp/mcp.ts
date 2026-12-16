@@ -25,7 +25,7 @@ interface OfferedApp {
 }
 
 /**
- * `/mcp` (behind authGuard + mcpGuard): the connector URL, creating a token
+ * `/mcp` (behind authGuard + mcpGuard): the server URL, creating a token
  * (shown once, in a dialog), the active tokens with Revoke, and the tools the
  * MCP offers on the user's apps.
  */
@@ -196,9 +196,8 @@ interface OfferedApp {
           </button>
         </div>
         <ol class="how-to">
-          <li>{{ 'MCP.HOW_1' | translate }}</li>
-          <li>{{ 'MCP.HOW_2' | translate: { url: mcpUrl } }}</li>
-          <li>{{ 'MCP.HOW_3' | translate }}</li>
+          <li>{{ 'MCP.HOW_1' | translate: { url: mcpUrl } }}</li>
+          <li>{{ 'MCP.HOW_2' | translate }}</li>
         </ol>
         <p class="hint">{{ 'MCP.RENEW_NOTE' | translate }}</p>
         <button type="button" (click)="closeDialog()">{{ 'MCP.DONE' | translate }}</button>

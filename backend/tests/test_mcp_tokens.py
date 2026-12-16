@@ -26,7 +26,7 @@ def mcp_user(client):
     return user
 
 
-def create(client, label="Claude", scopes=None):
+def create(client, label="Laptop", scopes=None):
     return client.post(
         TOKENS,
         json={"label": label, "scopes": scopes or {"media": "read"}},
@@ -140,12 +140,12 @@ def test_create_without_csrf_is_403(client, mcp_user):
 
 
 def test_create_returns_the_token_once_and_stores_its_hash(client, mcp_user):
-    r = create(client, label="  Claude web  ")
+    r = create(client, label="  Work laptop  ")
     assert r.status_code == 201
     body = r.json()
     token = body["token"]
     assert token.startswith("abm_")
-    assert body["label"] == "Claude web"
+    assert body["label"] == "Work laptop"
     assert body["scopes"] == {"media": "read"}
     assert body["last_used_at"] is None
     expires = datetime.fromisoformat(body["expires_at"])

@@ -10,7 +10,7 @@ export interface Environment {
   production: boolean;
   /** Origin of each app; `auth` hosts the login page. */
   appUrls: Record<AppName, string>;
-  /** URL of the MCP server, given to Claude as a custom connector. */
+  /** URL of the MCP server, given to MCP clients. */
   mcpUrl: string;
   /** Domain of the cookies shared by every app (`theme`); null: host-only. */
   cookieDomain: string | null;

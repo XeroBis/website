@@ -78,7 +78,7 @@ describe('Mcp', () => {
   const q = (el: HTMLElement, id: string) =>
     el.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
 
-  it('shows the connector URL, the tokens and the tools', async () => {
+  it('shows the server URL, the tokens and the tools', async () => {
     const el = (await render()).nativeElement as HTMLElement;
     expect(q(el, 'mcp-url')?.textContent).toBe('https://mcp.example.com');
     const row = q(el, 'token-7')!;
