@@ -2,8 +2,10 @@
  * Auth app: neo-brutalist (unlike portfolio's dark editorial look): cobalt
  * grid background, white card with thick black borders and hard shadows,
  * yellow buttons that press into their shadow. Dark: a midnight-blue grid,
- * a near-black card outlined in off-white, the same black shadows and yellow.
- * `--ink` is text, `--line` borders, `--drop` the hard shadows.
+ * a near-black card outlined in off-white, cobalt hard shadows (black ones
+ * vanish on a dark page) and yellow for the selected choice.
+ * `--ink` is text, `--line` borders, `--drop` the hard shadows, `--pick` /
+ * `--on-pick` the selected language or theme button.
  */
 
 :root {
@@ -23,6 +25,8 @@
   --on-accent: #0b0b0f;
   --blue: #2f3cff;
   --on-blue: #fff;
+  --pick: var(--blue);
+  --on-pick: var(--on-blue);
   --danger: #e5322d;
   --danger-soft: #ffe3e1;
   --border: 2px solid var(--line);
@@ -33,17 +37,19 @@
 @mixin dark {
   color-scheme: dark;
 
-  --bg: #10135a;
-  --grid: rgb(255 255 255 / 6%);
+  --bg: #0b0d3a;
+  --grid: rgb(255 255 255 / 5%);
   --ink: #f2f1ea;
-  --line: #f2f1ea;
-  --drop: #000;
-  --paper: #17181f;
-  --soft: #23242e;
+  --line: #e4e2d8;
+  --drop: #2f3cff;
+  --paper: #15161e;
+  --soft: #1f2029;
   --muted: #a3a3ad;
   --placeholder: #6e6e78;
-  --blue: #8d95ff;
+  --blue: #9aa1ff;
   --on-blue: #0b0b0f;
+  --pick: var(--accent);
+  --on-pick: var(--on-accent);
   --danger-soft: #4a1c1b;
 }
 
@@ -97,7 +103,7 @@ ab-root > * {
 
 .card {
   position: relative;
-  width: min(380px, 100%);
+  width: min(460px, 100%);
   padding: 2.5rem 2.25rem 2.25rem;
   border: 3px solid var(--line);
   border-radius: 4px;
@@ -360,8 +366,8 @@ button {
     background: var(--soft);
   }
   &.active {
-    background: var(--blue);
-    color: var(--on-blue);
+    background: var(--pick);
+    color: var(--on-pick);
   }
 }
 
