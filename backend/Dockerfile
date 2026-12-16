@@ -27,4 +27,4 @@ EXPOSE 8000
 
 # Dev default (live reload). docker-compose.prod.yml overrides `command`
 # without --reload.
-CMD ["/bin/sh", "-c", "/opt/venv/bin/alembic upgrade head && /opt/venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000 --reload"]
+CMD ["/bin/sh", "-c", "/opt/venv/bin/alembic upgrade head && /opt/venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 3"]
