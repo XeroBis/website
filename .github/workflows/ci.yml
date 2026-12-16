@@ -41,9 +41,11 @@ jobs:
     runs-on: ubuntu-latest
     services:
       # Same credentials and host port as the dev `db`, so the tests' default
-      # TEST_DATABASE_URL works unchanged.
+      # TEST_DATABASE_URL works unchanged. The official image from Amazon ECR
+      # Public's copy: Docker Hub refuses anonymous pulls from shared runner
+      # IPs once their limit is hit (decisions.md).
       db:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: website
           POSTGRES_PASSWORD: website
