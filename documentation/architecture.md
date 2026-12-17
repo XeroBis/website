@@ -45,7 +45,7 @@ website/
 │   │   │                       #   FastAPI-free, shared by the routes and the MCP tools), editing.py
 │   │   │                       #   (write side: search, add, edits, status actions, sessions, series;
 │   │   │                       #   FastAPI-free, domain errors), mcp_tools.py
-│   │   │                       #   (read-only MCP tools over library.py), catalog.py,
+│   │   │                       #   (MCP tools: reads over library.py, writes over editing.py), catalog.py,
 │   │   │                       #   sources/ (TMDB + Google Books + AniList via httpx2)
 │   │   ├── cards/              #   /api/cards routes, `cards` schema models,
 │   │   │                       #   variant_order.py (print variants + display order), access.py, names.py (name

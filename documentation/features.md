@@ -29,7 +29,7 @@ Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one
   - the server URL (`https://mcp.alanbignon.com`) with a Copy button, and a note: a token lasts 30 days, then a new one goes in the client's settings;
   - **Create a token**: a label (1–50) and, for each of the user's apps the MCP has tools for, None / Read (/ Read & write, only where the MCP has write tools). The button stays disabled until there is a label and one app. The token is then shown **once**, in a dialog with a Copy button and how to use it in an MCP client (a remote Streamable HTTP server at the URL, header `Authorization: Bearer <token>`); closing it forgets the token. Errors: 5 active tokens already, invalid choice, too many creations, session expired;
   - **Active tokens**, newest first: label, scopes, created, expires, last used (or "never used"), Revoke with an inline confirmation. "No active token." when empty;
-  - **What the MCP offers**: its tools on the user's apps, grouped by app, each with its name, a read/write mark and one line of description (served by the backend from the MCP's own tool list). "The MCP offers nothing for your apps yet." when empty.
+  - **What the MCP offers**: its tools on the user's apps (served by the backend from the MCP's own tool list), closed by default so the list fits without scrolling: one line per app with its counts ("6 read · 9 write", or "6 read"), which opens to one line per tool (its name and a read/write mark), which opens to the tool's description. Native `<details>`, so the keyboard opens them too. "The MCP offers nothing for your apps yet." when empty.
 - Any other path → `/`.
 
 ### API (`/api/auth`)
@@ -54,7 +54,7 @@ Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one
 
 A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is what the user can use, sorted: their grants, or every app for an admin. `mcp` is whether they may create MCP tokens (always for an admin).
 
-**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. No cookie and no CSRF check.
+**MCP bearer auth** (`require_mcp_token` in `core/deps.py` for routes, `BearerAuth` in `core/mcp_server.py` for the MCP server): `Authorization: Bearer abm_…`. 401 (with `WWW-Authenticate: Bearer`) for a missing, unknown, expired or revoked token and for a user who lost MCP access. Otherwise the request acts for the token's owner with the token's scopes ∩ the user's current app grants, and the token's `last used` is updated. A read tool needs read or write access to its app, a write tool write access (write includes read). No cookie and no CSRF check.
 
 ### Validation
 
@@ -64,7 +64,7 @@ A user is `{id, email, pseudo, language, theme, is_admin, apps, mcp}`. `apps` is
 - Language: `en` or `fr`.
 - Theme: `system`, `light` or `dark`.
 - Apps: each one of `portfolio`, `workout`, `cards`, `media`, `tools`; repeats are dropped. Setting an admin's apps is allowed but changes nothing they can use.
-- MCP token: label trimmed, 1–50 characters; at least one app; each app one the user has a grant for and the MCP has tools for, with an access level the MCP has tools for (no write tools yet); at most 5 active tokens; lifetime 30 days, fixed.
+- MCP token: label trimmed, 1–50 characters; at least one app; each app one the user has a grant for and the MCP has tools for, with an access level the MCP has tools for (media: read or write); at most 5 active tokens; lifetime 30 days, fixed.
 - CSRF: every unsafe request with a session needs `x-csrf-token` equal to the `csrf` cookie. The `@shared` interceptor adds it.
 
 ## Portfolio — `alanbignon.com`
@@ -410,7 +410,7 @@ Every route needs a session (401) and the `media` app (403); unsafe ones also ne
 | `GET /library?shelf=&type=&status=&owned=&genre=&q=&sort=` | `shelf` `books` (books), `videos` (films and series) or `webtoons` → entry summaries | 422 |
 | `GET /library/genres?shelf=` | → distinct genres in the user's library (or that shelf), sorted case-insensitively | 422 |
 | `GET /library/{id}` | → entry detail | 404 |
-| `PATCH /library/{id}` | any of `{rating, notes, owned, current_season, current_episode, current_chapter, series_id, series_volume}` (null clears; `owned` true/false) → entry | 404 (entry, or a series that isn't the user's), 422 (season/episode on a non-series, chapter on a non-webtoon, owned or series on a film/series/webtoon) |
+| `PATCH /library/{id}` | any of `{rating, notes, owned, current_season, current_episode, current_chapter, series_id, series_volume}` (null clears; `owned` true/false) → entry | 404 (entry, or a series that isn't the user's), 422 (season/episode on a non-series, an episode past its season's known count: "Season 2 has 10 episodes", chapter on a non-webtoon, owned or series on a film/series/webtoon) |
 | `DELETE /library/{id}` | → 204 (sessions deleted, catalog row kept) | 404 |
 | `PUT /library/{id}/item` | books only; `{title, creators?, year?, isbn?, genres?, synopsis?}` (full replace; omitted or blank = none) → entry. Edits the shared catalog row | 404, 422 (not a book, invalid field) |
 | `POST /library/{id}/start\|finish\|drop\|next-episode\|next-chapter` | `finish?undated=true`: the read has no date → entry | 404, 409 refused transition |
@@ -434,28 +434,39 @@ An entry summary is `{id, status, rating, owned, current_season, current_episode
 - Search: `type` one of book/film/series/webtoon, `q` 1–200 chars, or (books) `isbn`: 10 digits (the last may be X) or 13 digits once hyphens and spaces are removed, with a valid check digit. Books only from Google Books, films and series only from TMDB, webtoons only from AniList.
 - Manual add: title trimmed, required; year 0–9999; genres non-empty, repeats dropped.
 - Book details edit: title trimmed, 1–500 chars; creators ≤ 500, synopsis ≤ 10000 (both trimmed, blank → none); year 0–9999; ISBN as in search (stored without hyphens or spaces, blank → none); genres trimmed, blanks and repeats dropped, at most 20 of ≤ 100 chars.
-- Rating 1–10; `owned` only true on books; season 1–999, episode 0–9999 (series only); chapter 0–9999 (webtoons only).
-- Sessions: `finished_on` not before `started_on` (also checked in the page so the message is translated); at most one open session; `undated` only without `finished_on`.
+- Rating 1–10; `owned` only true on books; season 1–999, episode 0–9999 (series only), and not past the season's episode count when the catalog knows it (a season past the known ones is open: it may have aired since the add); chapter 0–9999 (webtoons only, never capped: the total can lag).
+- Sessions: `finished_on` not before `started_on` (also checked in the page so the message is translated); no date after tomorrow (the server's date, UTC, can be a day behind the reader's): "A read or watch can't start or finish in the future"; at most one open session; `undated` only without `finished_on`.
 - Cover: JPEG, PNG, WebP, GIF or AVIF (no SVG: it could run script from our origin), not empty, ≤ 2 MB. A cover URL: http or https, its host (and every redirect's, 3 at most) resolving only to public addresses.
 - Series: name trimmed, 1–200 chars, unique per user (case-insensitive); volume 0–9999; series only on books. Mark: volumes 0–9999, `from_volume` ≤ `to_volume`; a range leaves unnumbered volumes out, no range takes them all.
 - Journal: `year` 1–9999, `month` 1–12.
 
 ### MCP tools
 
-Read from any MCP client with a personal MCP token (auth app's `/mcp` page, scope `media: read`), at `https://mcp.alanbignon.com`. Each tool reads the same data as the matching route, for the token's owner only; every tool is marked read-only.
+Used from any MCP client with a personal MCP token (auth app's `/mcp` page), at `https://mcp.alanbignon.com`. Scope `media: read` gives the read tools; `media: write` gives them plus the write tools. Each tool reads or changes the same data as the matching route, for the token's owner only. Read tools are marked read-only; write tools are not, and the two that reach a metadata source are marked open-world.
 
 | Tool | Arguments | Answer |
 |---|---|---|
 | `media_list_library` | `shelf`, `type`, `status`, `owned`, `genre`, `q`, `sort` (as `GET /library`), `limit` (1–100, default 25), `offset` (≥ 0, default 0) | `{total, offset, next_offset, entries}`: one page of `GET /library`, compact entries; `next_offset` left out on the last page |
-| `media_get_entry` | `entry_id` | a compact entry plus `synopsis`, `synopsis_fr`, `runtime_minutes`, `isbn`, `season_episode_counts`, `chapter_count`, `notes` and `sessions` (`{started_on, finished_on, undated}`), from `GET /library/{id}` (another user's entry: "No such entry in your library") |
+| `media_get_entry` | `entry_id` | a compact entry plus `synopsis`, `synopsis_fr`, `runtime_minutes`, `isbn`, `season_episode_counts`, `chapter_count`, `notes` and `sessions` (`{id, started_on, finished_on, undated}`, `undated` only when true), from `GET /library/{id}` (another user's entry: "No such entry in your library") |
 | `media_list_genres` | `shelf` (optional) | `{total, genres}` from `GET /library/genres` |
 | `media_list_series` | – | `{total, series}`: `GET /series` as `{id, name, volumes, read, owned}`, no cover |
 | `media_get_series` | `series_id` | the same counts plus the volumes as compact entries, in order (another user's: "No such series in your library") |
 | `media_journal` | `year`, `month`, `type`, `event` (as `GET /journal`) | `{finished, events}`: `finished` counts the finishes per media type in the answer (a re-read counts again), `events` are `{date, event, entry}`, newest first, with `entry` only `{id, type, title, rating}` |
+| `media_search_catalog` (write) | `type`, `q`, `isbn`, `page`, `lang` (as `GET /search`: Google Books for books, TMDB for films and series, AniList for webtoons; `isbn`, `page` and `lang` books only; `q` matches any words of a book, but only titles of films, series and webtoons, which the descriptions say) | `{results}`, each `{type, external_id, title, year, creators, publisher, language, isbn, library_entry_id, library_status}`: no thumbnail; the last two when it is already in the library |
+| `media_add_from_search` (write) | `type`, `external_id` (from a result; the source follows from the type), `status` (default want), `undated`, and for books `owned`, `series_id`, `series_volume` (as `POST /library/from-search`) | `{created, entry}`: the new entry (as the edit tools answer it), or the one already in the library, unchanged, with `created` false |
+| `media_update_entry` (write) | `entry_id`, then any of `rating` (1–10), `notes`, `owned` (books), `current_season`, `current_episode` (series), `current_chapter` (webtoons), `series_id`, `series_volume` (books), and `clear`: a list of `rating`, `notes`, `series` (out of its series) or `series_volume` to empty (as `PATCH /library/{id}`: only what is given changes; a value and a clear for the same field are refused) | the entry |
+| `media_entry_action` (write) | `entry_id`, `action`: `start` (also resume, read again), `finish` (`undated` for an unknown date), `drop`, `next_episode`, `next_chapter` (as the matching `POST /library/{id}/…`) | the entry |
+| `media_add_session` (write) | `entry_id`, `started_on`, `finished_on`, `undated` (as `POST /library/{id}/sessions`; `finished_on` with `undated` is refused; the status doesn't change) | the entry |
+| `media_update_session` (write) | `entry_id`, `session_id` (from `media_get_entry`), then any of `started_on`, `finished_on`, `undated` (true: finished on an unknown date; not with `finished_on`) and `clear`: `started_on` and/or `finished_on` to make unknown (same rules as `PUT …/sessions/{id}`, but only what is given changes: a date left out is kept, and only clearing `finished_on` reopens a read, refused if the entry already has an open one; a date given and cleared is refused; the status doesn't change) | the entry |
+| `media_create_series` (write) | `name` (as `POST /series`) | `{id, name, volumes, read, owned}` |
+| `media_rename_series` (write) | `series_id`, `name` (as `PATCH /series/{id}`) | the counts plus the volumes, as `media_get_series` |
+| `media_edit_book_details` (write) | `entry_id`, then any of `title`, `creators`, `year`, `isbn`, `genres`, `synopsis` (as `PUT /library/{id}/item`, but only what is given changes; an empty text clears it, the year can't be cleared) | the entry |
 
-A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, current_chapter, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids. Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
+After a write, **the entry** is what `media_get_entry` answers without `synopsis` and `synopsis_fr` (a model calling +1 chapter again and again doesn't need to reread them).
 
-Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error.
+A **compact entry** is `{id, type, title, title_fr, original_title, year, creators, genres, status, rating, owned, series_id, series_name, series_volume, current_season, current_episode, current_chapter, progress, added_on, last_finished_on}`: no synopsis, cover, timestamps or source ids, and `owned` only on books (nothing else can be owned). Tool descriptions say that ratings are out of 10, how to get the next page (`next_offset` as `offset`) and how the journal counts finishes; the server's instructions say that ids come from the list tools, that a title may have a French version and that empty fields are left out.
+
+Every answer is an object (lists sit in a named field, never a bare list), in the structured content and once as JSON text. **Null fields are left out** of every answer, at every level; the output schemas don't require them. A token without media access, or a user who lost the media grant, sees none of these tools, and a call answers "Unknown tool". Out-of-range arguments (`limit` 101, `status` "maybe") are a tool error. A write the route refuses is a tool error with the route's message (`Only books can be owned`, `Not a valid ISBN`, a source failure…), and nothing changes. A source's message names the item, never a URL: an unknown id is "No film 999999999999 on TMDB" (or "No series … on TMDB", "No Google Books volume …", "No AniList entry …"), any other failure "TMDB failed (HTTP 500), try again later" or "… could not be reached, try again later" (the raw error goes to the log). Contradictory arguments are refused rather than one silently winning; another user's entry or series is "No such entry / series in your library", an unknown session "No such session on this entry". A token with `media: read` only sees no write tool, and a call answers "Unknown tool". No manual add, no cover change and no delete through the MCP: those stay in the app.
 
 ## Tools — `tools.alanbignon.com`
 
