@@ -13,7 +13,7 @@ import httpx2
 from core.config import settings
 from domains.media.models import MediaSource, MediaType
 from domains.media.sources import http
-from domains.media.sources.http import SourceError
+from domains.media.sources.http import NotAtSourceError, SourceError
 from domains.media.sources.text import plain_text
 from domains.media.sources.types import Details, SearchHit
 
@@ -37,7 +37,7 @@ def _get(path: str, **params) -> dict:
             r = c.get(path, params=params)
             r.raise_for_status()
     except httpx2.HTTPError as exc:
-        raise SourceError(f"Google Books request failed: {exc}") from exc
+        raise http.failure("Google Books", exc) from exc
     return r.json()
 
 
@@ -132,7 +132,10 @@ def search(
 def details(external_id: str) -> Details:
     if not VOLUME_ID.match(external_id):
         raise SourceError(f"Not a Google Books volume id: {external_id}")
-    info = _get(f"/volumes/{external_id}").get("volumeInfo", {})
+    try:
+        info = _get(f"/volumes/{external_id}").get("volumeInfo", {})
+    except NotAtSourceError as exc:
+        raise NotAtSourceError(f"No Google Books volume {external_id}") from exc
     return Details(
         type=MediaType.book,
         title=info.get("title") or "",

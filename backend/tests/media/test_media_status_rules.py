@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 TODAY = date.today().isoformat()
 
@@ -243,3 +243,58 @@ def test_sessions_by_hand_can_be_undated(client, add_manual):
     assert (
         next(s for s in e["sessions"] if s["id"] == undated["id"])["undated"] is False
     )
+
+
+def test_an_episode_past_the_seasons_known_count_is_422(client, add_series):
+    show = add_series([10, 10])
+    r = client.patch(
+        f"/api/media/library/{show['id']}",
+        json={"current_season": 2, "current_episode": 15},
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Season 2 has 10 episodes"
+    stored = client.get(f"/api/media/library/{show['id']}").json()
+    assert stored["current_season"] is None and stored["progress"] is not None
+    assert stored["progress"]["watched"] == 0
+
+
+def test_the_last_episode_and_unknown_seasons_are_allowed(client, add_series):
+    show = add_series([10, 10])
+    url = f"/api/media/library/{show['id']}"
+    last = client.patch(url, json={"current_season": 2, "current_episode": 10})
+    assert last.status_code == 200, last.text
+    assert last.json()["progress"] == {"watched": 20, "total": 20}
+    # A third season may have aired since the add: its count is unknown.
+    new_season = client.patch(url, json={"current_season": 3, "current_episode": 4})
+    assert new_season.status_code == 200, new_season.text
+
+
+def test_only_the_episode_is_checked_against_the_current_season(client, add_series):
+    show = add_series([10, 6])
+    url = f"/api/media/library/{show['id']}"
+    assert client.patch(url, json={"current_season": 2}).status_code == 200
+    r = client.patch(url, json={"current_episode": 7})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Season 2 has 6 episodes"
+
+
+def test_a_read_in_the_future_is_422(client, add_manual):
+    entry = add_manual()
+    url = f"/api/media/library/{entry['id']}/sessions"
+    in_two_days = (date.today() + timedelta(days=2)).isoformat()
+    for body in [{"finished_on": in_two_days}, {"started_on": in_two_days}]:
+        r = client.post(url, json=body)
+        assert r.status_code == 422
+        assert "can't start or finish in the future" in r.text
+    assert client.get(f"/api/media/library/{entry['id']}").json()["sessions"] == []
+
+
+def test_a_read_finished_tomorrow_is_accepted(client, add_manual):
+    """The server's date can be a day behind the reader's."""
+    entry = add_manual()
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    r = client.post(
+        f"/api/media/library/{entry['id']}/sessions", json={"finished_on": tomorrow}
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["last_finished_on"] == tomorrow

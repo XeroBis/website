@@ -108,6 +108,8 @@
     "TOOLS": "What the MCP offers",
     "ACCESS_READ": "read",
     "ACCESS_WRITE": "write",
+    "TOOL_COUNT": "{{read}} read · {{write}} write",
+    "TOOL_COUNT_READ": "{{read}} read",
     "CREATED_TITLE": "Your new token",
     "CREATED_ONCE": "Copy it now: it won't be shown again.",
     "HOW_1": "In your MCP client, add a remote server (Streamable HTTP) with the URL {{url}}.",

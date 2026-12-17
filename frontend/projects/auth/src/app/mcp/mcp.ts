@@ -21,6 +21,8 @@ type Choice = 'none' | McpAccess;
 interface OfferedApp {
   app: GrantableApp;
   write: boolean;
+  reads: number;
+  writes: number;
   tools: McpTool[];
 }
 
@@ -161,19 +163,35 @@ interface OfferedApp {
 
         <section class="mcp-section">
           <h2>{{ 'MCP.TOOLS' | translate }}</h2>
+          <!-- Closed by default: one line per app, then one line per tool;
+               a tool opens to its description. -->
           @for (offer of offered(); track offer.app) {
-            <h3>{{ 'USERS.APP_' + offer.app.toUpperCase() | translate }}</h3>
-            <ul class="tool-list">
-              @for (tool of offer.tools; track tool.name) {
-                <li>
-                  <code>{{ tool.name }}</code>
-                  <span class="tool-access" [class.write]="tool.access === 'write'">{{
-                    'MCP.ACCESS_' + tool.access.toUpperCase() | translate
-                  }}</span>
-                  <span class="app-description">{{ tool.description }}</span>
-                </li>
-              }
-            </ul>
+            <details class="tool-app" [attr.data-testid]="'tools-' + offer.app">
+              <summary>
+                <span class="tool-app-name">{{
+                  'USERS.APP_' + offer.app.toUpperCase() | translate
+                }}</span>
+                <span class="hint">{{
+                  (offer.writes ? 'MCP.TOOL_COUNT' : 'MCP.TOOL_COUNT_READ')
+                    | translate: { read: offer.reads, write: offer.writes }
+                }}</span>
+              </summary>
+              <ul class="tool-list">
+                @for (tool of offer.tools; track tool.name) {
+                  <li>
+                    <details class="tool" [attr.data-testid]="'tool-' + tool.name">
+                      <summary>
+                        <code>{{ tool.name }}</code>
+                        <span class="tool-access" [class.write]="tool.access === 'write'">{{
+                          'MCP.ACCESS_' + tool.access.toUpperCase() | translate
+                        }}</span>
+                      </summary>
+                      <p class="app-description">{{ tool.description }}</p>
+                    </details>
+                  </li>
+                }
+              </ul>
+            </details>
           } @empty {
             <p class="hint">{{ 'MCP.NOTHING_OFFERED' | translate }}</p>
           }
@@ -233,7 +251,10 @@ export class Mcp {
       tools: tools.filter((tool) => tool.app === app),
     }))
       .filter((offer) => offer.tools.length > 0)
-      .map((offer) => ({ ...offer, write: offer.tools.some((t) => t.access === 'write') }));
+      .map((offer) => {
+        const writes = offer.tools.filter((t) => t.access === 'write').length;
+        return { ...offer, write: writes > 0, reads: offer.tools.length - writes, writes };
+      });
   });
 
   private readonly scopes = computed(

@@ -12,7 +12,8 @@ See features.md "MCP" and decisions.md "MCP server".
   `core/mcp_catalog.py`, which gives its description and app, so the auth
   app's `/mcp` page always lists exactly what is served.
 - Scopes: `_scope_tools` hides from `tools/list`, and refuses on
-  `tools/call`, every tool whose app the caller has no access to.
+  `tools/call`, every tool the caller's access doesn't reach: a read tool
+  needs read or write access to its app, a write tool write access.
 """
 
 from collections.abc import Callable, Iterator
@@ -47,8 +48,10 @@ class Caller:
     user_id: int
     scopes: dict[str, Access]
 
-    def can_read(self, app: str) -> bool:
-        return app in self.scopes
+    def can(self, app: str, access: Access) -> bool:
+        """Write access includes read."""
+        level = self.scopes.get(app)
+        return level == "write" or (level == "read" and access == "read")
 
 
 def _authenticate(token: str) -> Caller | None:
@@ -93,7 +96,7 @@ def _caller_of(ctx: ServerRequestContext) -> Caller | None:
 
 def _allowed(caller: Caller | None, tool_name: str) -> bool:
     tool = _CATALOG.get(tool_name)
-    return caller is not None and tool is not None and caller.can_read(tool.app)
+    return caller is not None and tool is not None and caller.can(tool.app, tool.access)
 
 
 async def _scope_tools(ctx: ServerRequestContext, call_next: CallNext) -> HandlerResult:
@@ -122,7 +125,7 @@ server = MCPServer(
     "alanbignon.com",
     instructions=(
         "Your data on alanbignon.com (media library for now). Every tool reads "
-        "only the data of the user whose token is used. Ids come from the list "
+        "or changes only the data of the user whose token is used. Ids come from the list "
         "tools. A title may also have a French version (title_fr). A field with no "
         "value is left out of an answer."
     ),
@@ -143,8 +146,8 @@ def mcp_tool[F: Callable[..., object]](name: str) -> Callable[[F], F]:
             description=entry.description,
             annotations=ToolAnnotations(
                 read_only_hint=entry.access == "read",
-                # Only the user's own data, never the open web.
-                open_world_hint=False,
+                # The user's own data, unless the tool searches a source.
+                open_world_hint=entry.open_world,
             ),
         )
         return fn
@@ -153,10 +156,13 @@ def mcp_tool[F: Callable[..., object]](name: str) -> Callable[[F], F]:
 
 
 @contextmanager
-def tool_user(ctx: Context, app: str) -> Iterator[tuple[Session, User]]:
-    """A DB session and the calling user, for a tool of `app`."""
+def tool_user(
+    ctx: Context, app: str, access: Access = "read"
+) -> Iterator[tuple[Session, User]]:
+    """A DB session and the calling user, for a tool of `app` that needs
+    `access` (the middleware already checked it: this is a second lock)."""
     caller = _caller_of(ctx.request_context)
-    if caller is None or not caller.can_read(app):
+    if caller is None or not caller.can(app, access):
         raise ToolError(f"No access to {app}")
     with SessionLocal() as db:
         user = db.get(User, caller.user_id)

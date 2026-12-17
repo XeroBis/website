@@ -195,7 +195,6 @@ def test_at_least_one_scope(client, mcp_user):
     "scopes",
     [
         {"cards": "read"},  # no grant (and no tools)
-        {"media": "write"},  # the MCP has no media write tool
         {"workout": "read"},  # no grant
         {"auth": "read"},  # not an app
         {"media": "admin"},  # not a level
@@ -203,6 +202,12 @@ def test_at_least_one_scope(client, mcp_user):
 )
 def test_scopes_outside_grants_and_catalogue_are_refused(client, mcp_user, scopes):
     assert create(client, scopes=scopes).status_code == 422
+
+
+def test_a_media_write_token_can_be_created(client, mcp_user):
+    r = create(client, scopes={"media": "write"})
+    assert r.status_code == 201, r.text
+    assert r.json()["scopes"] == {"media": "write"}
 
 
 def test_sixth_active_token_is_refused(client, mcp_user):

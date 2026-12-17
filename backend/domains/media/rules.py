@@ -72,6 +72,13 @@ def _known_count(counts: list[int] | None, season: int) -> int | None:
     return None
 
 
+def episodes_in_season(entry: LibraryEntry, season: int) -> int | None:
+    """The season's episode count when the catalog knows it: an episode set
+    by hand can't go past it. Seasons past the known ones are open (a new
+    season may have aired since the add)."""
+    return _known_count(entry.media_item.season_episode_counts, season)
+
+
 def at_last_known_episode(entry: LibraryEntry) -> bool:
     """On (or past) the last episode of the last known season: the app offers
     Finish instead of +1 episode. Past the known seasons (set by hand after a
