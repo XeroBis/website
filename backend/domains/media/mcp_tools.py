@@ -12,6 +12,7 @@ this module (`app.py`); names and descriptions come from `core/mcp_catalog.py`.
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import Context
@@ -66,7 +67,10 @@ def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
         notes=entry.notes,
         sessions=[
             schemas.SessionBrief(
-                started_on=s.started_on, finished_on=s.finished_on, undated=s.undated
+                id=s.id,
+                started_on=s.started_on,
+                finished_on=s.finished_on,
+                undated=s.undated,
             )
             for s in entry.sessions
         ],
@@ -350,3 +354,148 @@ def media_add_from_search(
         )
         entry, created = editing.add_from_search(db, user, body)
     return schemas.AddedEntry(created=created, entry=full(entry))
+
+
+type Clearable = Literal["rating", "notes", "series", "series_volume"]
+
+
+@mcp_tool("media_update_entry")
+def media_update_entry(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
+    rating: Annotated[int | None, Field(ge=1, le=10, description="Out of 10")] = None,
+    notes: Annotated[str | None, Field(max_length=10000)] = None,
+    owned: Annotated[bool | None, Field(description="Books only")] = None,
+    current_season: Annotated[int | None, Field(ge=1, le=999)] = None,
+    current_episode: Annotated[int | None, Field(ge=0, le=9999)] = None,
+    current_chapter: Annotated[
+        int | None, Field(ge=0, le=9999, description="Webtoons: last chapter read")
+    ] = None,
+    series_id: Annotated[int | None, Field(description="Books only")] = None,
+    series_volume: Annotated[int | None, Field(ge=0, le=9999)] = None,
+    clear: Annotated[
+        list[Clearable] | None, Field(description="Fields to empty")
+    ] = None,
+) -> schemas.EntryFull:
+    given = {
+        "rating": rating,
+        "notes": notes,
+        "owned": owned,
+        "current_season": current_season,
+        "current_episode": current_episode,
+        "current_chapter": current_chapter,
+        "series_id": series_id,
+        "series_volume": series_volume,
+    }
+    changes = {k: v for k, v in given.items() if v is not None}
+    # Clearing wins over a value given for the same field.
+    for field in clear or ():
+        if field == "series":
+            changes["series_id"] = changes["series_volume"] = None
+        else:
+            changes[field] = None
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        body = schemas.EntryUpdate(**changes)
+        return full(editing.update_entry(db, user, entry_id, body))
+
+
+@mcp_tool("media_entry_action")
+def media_entry_action(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
+    action: Literal["start", "finish", "drop", "next_episode", "next_chapter"],
+    undated: Annotated[
+        bool, Field(description="finish only: on an unknown date")
+    ] = False,
+) -> schemas.EntryFull:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        if action == "finish":
+            return full(editing.finish(db, user, entry_id, undated))
+        act = {
+            "start": editing.start,
+            "drop": editing.drop,
+            "next_episode": editing.next_episode,
+            "next_chapter": editing.next_chapter,
+        }[action]
+        return full(act(db, user, entry_id))
+
+
+@mcp_tool("media_add_session")
+def media_add_session(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
+    started_on: date | None = None,
+    finished_on: date | None = None,
+    undated: Annotated[bool, Field(description="Finished on an unknown date")] = False,
+) -> schemas.EntryFull:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        body = schemas.SessionIn(
+            started_on=started_on, finished_on=finished_on, undated=undated
+        )
+        return full(editing.add_session(db, user, entry_id, body))
+
+
+@mcp_tool("media_update_session")
+def media_update_session(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
+    session_id: Annotated[int, Field(description="From media_get_entry")],
+    started_on: date | None = None,
+    finished_on: date | None = None,
+    undated: Annotated[bool, Field(description="Finished on an unknown date")] = False,
+) -> schemas.EntryFull:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        body = schemas.SessionIn(
+            started_on=started_on, finished_on=finished_on, undated=undated
+        )
+        return full(editing.update_session(db, user, entry_id, session_id, body))
+
+
+@mcp_tool("media_create_series")
+def media_create_series(
+    ctx: Context, name: Annotated[str, Field(min_length=1, max_length=200)]
+) -> schemas.SeriesBrief:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        series = editing.create_series(db, user, schemas.SeriesIn(name=name))
+    return schemas.SeriesBrief(**_series_brief(series))
+
+
+@mcp_tool("media_rename_series")
+def media_rename_series(
+    ctx: Context,
+    series_id: Annotated[int, Field(description="From media_list_series")],
+    name: Annotated[str, Field(min_length=1, max_length=200)],
+) -> schemas.SeriesWithEntries:
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        series = editing.rename_series(db, user, series_id, schemas.SeriesIn(name=name))
+    return schemas.SeriesWithEntries(
+        **_series_brief(series), entries=[brief(e) for e in series.entries]
+    )
+
+
+@mcp_tool("media_edit_book_details")
+def media_edit_book_details(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The book's entry id")],
+    title: Annotated[str | None, Field(max_length=500)] = None,
+    creators: Annotated[str | None, Field(max_length=500)] = None,
+    year: Annotated[int | None, Field(ge=0, le=9999)] = None,
+    isbn: Annotated[str | None, Field(max_length=30)] = None,
+    genres: Annotated[list[str] | None, Field(max_length=20)] = None,
+    synopsis: Annotated[str | None, Field(max_length=10000)] = None,
+) -> schemas.EntryFull:
+    given = dict(
+        title=title,
+        creators=creators,
+        year=year,
+        isbn=isbn,
+        genres=genres,
+        synopsis=synopsis,
+    )
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        item = library.get_entry(db, user, entry_id).item
+        current = {k: getattr(item, k) for k in given}
+        body = schemas.BookDetailsIn(
+            **current | {k: v for k, v in given.items() if v is not None}
+        )
+        return full(editing.edit_book_details(db, user, entry_id, body))

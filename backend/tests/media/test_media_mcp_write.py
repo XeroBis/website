@@ -34,8 +34,8 @@ def hit(result: dict) -> dict:
 def test_a_write_token_lists_read_and_write_tools(writer):
     tools = {t["name"]: t for t in writer.rpc("tools/list")["result"]["tools"]}
     assert sorted(tools) == sorted(READ_TOOLS + WRITE_TOOLS)
-    assert WRITE_TOOLS == ["media_search_catalog", "media_add_from_search"]
-    for name in WRITE_TOOLS:
+    assert WRITE_TOOLS[:2] == ["media_search_catalog", "media_add_from_search"]
+    for name in WRITE_TOOLS[:2]:
         assert tools[name]["annotations"]["readOnlyHint"] is False
         assert tools[name]["annotations"]["openWorldHint"] is True
 
@@ -116,7 +116,7 @@ def test_add_a_webtoon_in_progress(client, web, writer):
     assert entry["status"] == "in_progress" and entry["current_chapter"] == 0
     assert entry["chapter_count"] == 120
     routed = client.get(f"{URL}/library/{entry['id']}").json()
-    assert entry == full(routed) | {"current_chapter": 0, "chapter_count": 120}
+    assert entry == full(routed)
 
 
 def test_adding_twice_returns_the_existing_entry(client, web, writer):
@@ -144,7 +144,7 @@ def test_add_an_owned_book_to_a_series_read_on_an_unknown_date(client, web, writ
     )["entry"]
     assert entry["owned"] is True and entry["series_name"] == "Piranesi"
     assert entry["series_volume"] == 1
-    assert entry["sessions"] == [{"undated": True}]
+    assert [s["undated"] for s in entry["sessions"]] == [True]
 
 
 @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ def test_write_answers_have_no_null_and_match_their_output_schema(web, writer):
         ("media_search_catalog", {"type": "webtoon", "q": "tower"}),
         ("media_add_from_search", {"type": "webtoon", "external_id": "1"}),
     ]
-    assert [name for name, _ in calls] == WRITE_TOOLS
+    assert [name for name, _ in calls] == WRITE_TOOLS[:2]
     for name, arguments in calls:
         if name == "media_search_catalog":
             web.json(ANILIST, {"data": {"Page": {"media": [anilist_media(1)]}}})

@@ -282,6 +282,7 @@ class EntryBrief(McpAnswer):
 
 
 class SessionBrief(McpAnswer):
+    id: int
     started_on: date | None = None
     finished_on: date | None = None
     undated: bool

@@ -60,10 +60,10 @@ class Mcp:
     def tool_names(self) -> list[str]:
         return [t["name"] for t in self.rpc("tools/list")["result"]["tools"]]
 
-    def call(self, name: str, **arguments) -> dict:
+    def call(self, name: str, /, **arguments) -> dict:
         return self.rpc("tools/call", {"name": name, "arguments": arguments})
 
-    def result(self, name: str, **arguments) -> dict:
+    def result(self, name: str, /, **arguments) -> dict:
         answer = self.call(name, **arguments)["result"]
         assert answer["isError"] is False, answer
         return answer["structuredContent"]
@@ -124,6 +124,7 @@ def compact(entry: dict) -> dict:
             "series_volume": entry["series_volume"],
             "current_season": entry["current_season"],
             "current_episode": entry["current_episode"],
+            "current_chapter": entry["current_chapter"],
             "progress": entry["progress"],
             "added_on": entry["added_at"][:10],
             "last_finished_on": entry["last_finished_on"],
@@ -138,11 +139,11 @@ def full(entry: dict) -> dict:
         {
             **compact(entry),
             **{k: item[k] for k in ("synopsis", "synopsis_fr", "runtime_minutes")},
-            **{k: item[k] for k in ("isbn", "season_episode_counts")},
+            **{k: item[k] for k in ("isbn", "season_episode_counts", "chapter_count")},
             "notes": entry["notes"],
             "sessions": [
                 without_nulls(
-                    {k: s[k] for k in ("started_on", "finished_on", "undated")}
+                    {k: s[k] for k in ("id", "started_on", "finished_on", "undated")}
                 )
                 for s in entry["sessions"]
             ],

@@ -103,6 +103,77 @@ TOOLS: tuple[McpTool, ...] = (
             "created false."
         ),
     ),
+    McpTool(
+        name="media_update_entry",
+        app="media",
+        access="write",
+        description=(
+            "Change an entry: rating (1–10), notes, owned (books), "
+            "current_season and current_episode (series), current_chapter "
+            "(webtoons), or file a book in a series (series_id from "
+            "media_list_series, series_volume). Only the arguments given "
+            "change; clear lists what to empty: rating, notes, series (takes "
+            "the book out of its series) or series_volume."
+        ),
+    ),
+    McpTool(
+        name="media_entry_action",
+        app="media",
+        access="write",
+        description=(
+            "Move an entry on: start (also resumes a dropped one, or starts a "
+            "new read or watch of a done one, from today), finish (today, or "
+            "on an unknown date with undated), drop, next_episode (series: +1, "
+            "rolling to the next season) or next_chapter (webtoons: +1). "
+            "Refused when it doesn't apply, with the reason."
+        ),
+    ),
+    McpTool(
+        name="media_add_session",
+        app="media",
+        access="write",
+        description=(
+            "Record a past or current read or watch of an entry, with its "
+            "start and finish dates (either may be unknown; undated: finished "
+            "on an unknown date). An entry has at most one open session (no "
+            "finish). It doesn't change the entry's status: use "
+            "media_entry_action for that."
+        ),
+    ),
+    McpTool(
+        name="media_update_session",
+        app="media",
+        access="write",
+        description=(
+            "Replace the dates of one read or watch of an entry (session ids "
+            "come from media_get_entry). Dates not given become unknown."
+        ),
+    ),
+    McpTool(
+        name="media_create_series",
+        app="media",
+        access="write",
+        description=(
+            "Create a book series (names are unique in your library). File "
+            "books in it with media_update_entry."
+        ),
+    ),
+    McpTool(
+        name="media_rename_series",
+        app="media",
+        access="write",
+        description="Rename one of your book series.",
+    ),
+    McpTool(
+        name="media_edit_book_details",
+        app="media",
+        access="write",
+        description=(
+            "Correct a book's details: title, creators, year, isbn, genres, "
+            "synopsis. Only the arguments given change; an empty text clears "
+            "it. The book's details are shared with everyone who has it."
+        ),
+    ),
 )
 
 
