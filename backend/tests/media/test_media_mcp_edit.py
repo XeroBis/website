@@ -232,9 +232,9 @@ def test_only_clearing_the_finish_reopens_a_read(client, add_manual, writer):
         writer, book["id"], started_on="2026-01-02", finished_on="2026-01-20"
     )
     reopened = update_read(writer, book["id"], read["id"], clear=["finished_on"])
-    assert reopened == {"id": read["id"], "started_on": "2026-01-02", "undated": False}
+    assert reopened == {"id": read["id"], "started_on": "2026-01-02"}
     unknown_start = update_read(writer, book["id"], read["id"], clear=["started_on"])
-    assert unknown_start == {"id": read["id"], "undated": False}
+    assert unknown_start == {"id": read["id"]}
 
 
 def test_reopening_next_to_an_open_read_is_refused(client, add_manual, writer):
@@ -495,3 +495,20 @@ def test_a_future_read_is_a_tool_error(client, add_manual, writer):
     )
     assert text.endswith("A read or watch can't start or finish in the future")
     assert client.get(f"{URL}/library/{book['id']}").json()["last_finished_on"] is None
+
+
+def test_answers_skip_fields_that_say_nothing(client, add_manual, writer):
+    """No `owned` off books (they can't be), no `undated` unless true."""
+    webtoon = add_manual(type="webtoon", title="Tower of God")
+    answer = writer.result(
+        "media_add_session", entry_id=webtoon["id"], finished_on="2026-01-01"
+    )
+    assert "owned" not in answer
+    assert answer["sessions"] == [
+        {"id": answer["sessions"][0]["id"], "finished_on": "2026-01-01"}
+    ]
+    book = add_manual(title="Dune")
+    answer = writer.result(
+        "media_entry_action", entry_id=book["id"], action="finish", undated=True
+    )
+    assert answer["owned"] is False and answer["sessions"][0]["undated"] is True

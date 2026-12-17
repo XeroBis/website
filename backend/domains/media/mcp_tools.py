@@ -41,7 +41,7 @@ def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
         genres=item.genres,
         status=entry.status,
         rating=entry.rating,
-        owned=entry.owned,
+        owned=entry.owned if item.type == MediaType.book else None,
         series_id=entry.series_id,
         series_name=entry.series_name,
         series_volume=entry.series_volume,
@@ -69,7 +69,7 @@ def changed(entry: schemas.EntryDetail) -> schemas.EntryChanged:
                 id=s.id,
                 started_on=s.started_on,
                 finished_on=s.finished_on,
-                undated=s.undated,
+                undated=s.undated or None,
             )
             for s in entry.sessions
         ],
@@ -323,7 +323,7 @@ def media_search_catalog(
         )
         for h in hits
     ]
-    return schemas.SearchHits(total=len(results), results=results)
+    return schemas.SearchHits(results=results)
 
 
 @mcp_tool("media_add_from_search")

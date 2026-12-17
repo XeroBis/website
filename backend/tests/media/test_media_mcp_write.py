@@ -74,7 +74,7 @@ def test_search_matches_the_route(client, web, add_manual, writer, params):
     )
     routed = client.get(f"{URL}/search", params=params).json()
     answer = writer.result("media_search_catalog", **params)
-    assert answer == {"total": len(routed), "results": [hit(r) for r in routed]}
+    assert answer == {"results": [hit(r) for r in routed]}
     assert routed
 
 

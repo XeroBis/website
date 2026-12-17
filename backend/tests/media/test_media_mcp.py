@@ -118,7 +118,8 @@ def compact(entry: dict) -> dict:
             "genres": item["genres"],
             "status": entry["status"],
             "rating": entry["rating"],
-            "owned": entry["owned"],
+            # Books only.
+            "owned": entry["owned"] if item["type"] == "book" else None,
             "series_id": entry["series_id"],
             "series_name": entry["series_name"],
             "series_volume": entry["series_volume"],
@@ -143,7 +144,9 @@ def full(entry: dict) -> dict:
             "notes": entry["notes"],
             "sessions": [
                 without_nulls(
-                    {k: s[k] for k in ("id", "started_on", "finished_on", "undated")}
+                    {k: s[k] for k in ("id", "started_on", "finished_on")}
+                    # Only when true.
+                    | {"undated": s["undated"] or None}
                 )
                 for s in entry["sessions"]
             ],

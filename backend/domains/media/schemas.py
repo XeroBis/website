@@ -277,7 +277,8 @@ class EntryBrief(McpAnswer):
     status: EntryStatus
     # 1–10.
     rating: int | None = None
-    owned: bool
+    # Books only: nothing else can be owned.
+    owned: bool | None = None
     series_id: int | None = None
     series_name: str | None = None
     series_volume: int | None = None
@@ -293,7 +294,8 @@ class SessionBrief(McpAnswer):
     id: int
     started_on: date | None = None
     finished_on: date | None = None
-    undated: bool
+    # Only when true: finished on an unknown date.
+    undated: bool | None = None
 
 
 class EntryChanged(EntryBrief):
@@ -383,7 +385,6 @@ class SearchHit(McpAnswer):
 
 
 class SearchHits(McpAnswer):
-    total: int
     results: list[SearchHit]
 
 
