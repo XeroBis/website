@@ -180,3 +180,42 @@ def test_search_result_not_marked_for_other_users(client, other_client, web):
         "/api/media/search", params={"type": "film", "q": "m"}
     ).json()
     assert hits[0]["library_entry_id"] is None
+
+
+def test_an_unknown_id_names_the_item_not_the_url(client, web):
+    web.routes[f"{TMDB}/movie/999999999999"] = httpx2.Response(
+        404, json={"status_message": "The resource you requested could not be found."}
+    )
+    r = client.post(
+        "/api/media/library/from-search",
+        json={"source": "tmdb", "external_id": "999999999999", "type": "film"},
+    )
+    assert r.status_code == 502
+    assert r.json()["detail"] == "No film 999999999999 on TMDB"
+
+
+def test_a_missing_google_books_volume_is_named(client, web):
+    web.routes["www.googleapis.com/books/v1/volumes/abcd1234"] = httpx2.Response(404)
+    r = client.post(
+        "/api/media/library/from-search",
+        json={"source": "googlebooks", "external_id": "abcd1234", "type": "book"},
+    )
+    assert r.json()["detail"] == "No Google Books volume abcd1234"
+
+
+def test_a_missing_anilist_entry_is_named(client, web):
+    web.routes["graphql.anilist.co/"] = httpx2.Response(
+        404, json={"data": {"Media": None}, "errors": [{"message": "Not Found."}]}
+    )
+    r = client.post(
+        "/api/media/library/from-search",
+        json={"source": "anilist", "external_id": "424242", "type": "webtoon"},
+    )
+    assert r.json()["detail"] == "No AniList entry 424242"
+
+
+def test_a_source_failure_shows_no_url(client, web):
+    web.routes[f"{TMDB}/search/tv"] = httpx2.Response(500)
+    r = client.get("/api/media/search", params={"type": "series", "q": "x"})
+    assert r.status_code == 502
+    assert r.json()["detail"] == "TMDB failed (HTTP 500), try again later"

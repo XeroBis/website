@@ -1,6 +1,6 @@
 """Request/response bodies of `/api/media` (see features.md "Media")."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -22,6 +22,7 @@ SHELF_TYPES: dict[str, tuple[MediaType, ...]] = {
 }
 OWNED_BOOKS_ONLY = "Only books can be owned"
 SERIES_BOOKS_ONLY = "Only books can be in a series"
+FUTURE_DATE = "A read or watch can't start or finish in the future"
 Chapter = Annotated[int, Field(ge=0, le=9999)]
 Volume = Annotated[int, Field(ge=0, le=9999)]
 SeriesName = Annotated[
@@ -212,6 +213,13 @@ class SessionIn(BaseModel):
 
     @model_validator(mode="after")
     def _finish_after_start(self):
+        # Tomorrow still passes: the server's date (UTC) can be a day behind
+        # the reader's.
+        latest = date.today() + timedelta(days=1)
+        if any(
+            d is not None and d > latest for d in (self.started_on, self.finished_on)
+        ):
+            raise ValueError(FUTURE_DATE)
         if self.started_on and self.finished_on and self.finished_on < self.started_on:
             raise ValueError("finished_on must not be before started_on")
         if self.finished_on is not None:
@@ -269,7 +277,8 @@ class EntryBrief(McpAnswer):
     status: EntryStatus
     # 1–10.
     rating: int | None = None
-    owned: bool
+    # Books only: nothing else can be owned.
+    owned: bool | None = None
     series_id: int | None = None
     series_name: str | None = None
     series_volume: int | None = None
@@ -282,20 +291,29 @@ class EntryBrief(McpAnswer):
 
 
 class SessionBrief(McpAnswer):
+    id: int
     started_on: date | None = None
     finished_on: date | None = None
-    undated: bool
+    # Only when true: finished on an unknown date.
+    undated: bool | None = None
 
 
-class EntryFull(EntryBrief):
-    synopsis: str | None = None
-    synopsis_fr: str | None = None
+class EntryChanged(EntryBrief):
+    """An entry after a write tool changed it: everything but the synopses,
+    which a model calling +1 chapter again and again doesn't need to reread
+    (media_get_entry gives them)."""
+
     runtime_minutes: int | None = None
     isbn: str | None = None
     season_episode_counts: list[int] | None = None
     chapter_count: int | None = None
     notes: str | None = None
     sessions: list[SessionBrief]
+
+
+class EntryFull(EntryChanged):
+    synopsis: str | None = None
+    synopsis_fr: str | None = None
 
 
 class LibraryPage(McpAnswer):
@@ -367,11 +385,10 @@ class SearchHit(McpAnswer):
 
 
 class SearchHits(McpAnswer):
-    total: int
     results: list[SearchHit]
 
 
 class AddedEntry(McpAnswer):
     # False: it was already in the library, and is left unchanged.
     created: bool
-    entry: EntryFull
+    entry: EntryChanged

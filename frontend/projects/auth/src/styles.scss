@@ -622,19 +622,64 @@ button {
   }
 }
 
+// What the MCP offers: an app, then its tools, each a <details> closed by
+// default so the list fits without scrolling.
+.tool-app {
+  border-top: var(--border);
+
+  &:last-of-type {
+    border-bottom: var(--border);
+  }
+  > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+    padding: 0.6rem 0;
+  }
+  > .tool-list {
+    padding: 0 0 0.75rem 1.2rem;
+  }
+}
+
+.tool-app-name {
+  font-weight: 800;
+}
+
+.tool-app > summary,
+.tool > summary {
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &::before {
+    content: '▸';
+    display: inline-block;
+    width: 0.8rem;
+  }
+}
+
+.tool-app[open] > summary::before,
+.tool[open] > summary::before {
+  transform: rotate(90deg);
+}
+
 .tool-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.15rem;
   margin: 0;
   padding: 0;
   list-style: none;
 
-  li {
+  .tool > summary {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.2rem 0.6rem;
+    padding: 0.15rem 0;
   }
   code {
     font-family: ui-monospace, 'JetBrains Mono', Menlo, monospace;
@@ -643,7 +688,7 @@ button {
     overflow-wrap: anywhere;
   }
   .app-description {
-    flex-basis: 100%;
+    margin: 0.1rem 0 0.4rem 0.8rem;
   }
 }
 

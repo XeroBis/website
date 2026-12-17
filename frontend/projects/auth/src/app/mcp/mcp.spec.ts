@@ -90,6 +90,30 @@ describe('Mcp', () => {
     expect(el.textContent).toContain('One entry.');
   });
 
+  it('lists the tools closed: one line per app, then per tool', async () => {
+    const tools: McpTool[] = [
+      ...TOOLS,
+      { name: 'media_entry_action', app: 'media', access: 'write', description: 'Start it.' },
+    ];
+    const el = (await render(tools)).nativeElement as HTMLElement;
+    const app = q(el, 'tools-media') as HTMLDetailsElement;
+    expect(app.open).toBe(false);
+    expect(app.querySelector('summary')?.textContent).toContain('Media');
+    expect(app.querySelector('summary')?.textContent).toContain('2 read · 1 write');
+    const tool = q(el, 'tool-media_entry_action') as HTMLDetailsElement;
+    expect(tool.open).toBe(false);
+    expect(tool.querySelector('summary')?.textContent).toContain('write');
+    expect(tool.querySelector('summary')?.textContent).not.toContain('Start it.');
+    expect(tool.querySelector('.app-description')?.textContent).toBe('Start it.');
+  });
+
+  it('counts only reads on an app without write tools', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    const summary = q(el, 'tools-media')!.querySelector('summary')!;
+    expect(summary.textContent).toContain('2 read');
+    expect(summary.textContent).not.toContain('write');
+  });
+
   it('offers only read on an app without write tools', async () => {
     const el = (await render()).nativeElement as HTMLElement;
     const radios = q(el, 'scope-media')!.querySelectorAll('input[type="radio"]');

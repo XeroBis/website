@@ -60,10 +60,10 @@ class Mcp:
     def tool_names(self) -> list[str]:
         return [t["name"] for t in self.rpc("tools/list")["result"]["tools"]]
 
-    def call(self, name: str, **arguments) -> dict:
+    def call(self, name: str, /, **arguments) -> dict:
         return self.rpc("tools/call", {"name": name, "arguments": arguments})
 
-    def result(self, name: str, **arguments) -> dict:
+    def result(self, name: str, /, **arguments) -> dict:
         answer = self.call(name, **arguments)["result"]
         assert answer["isError"] is False, answer
         return answer["structuredContent"]
@@ -118,12 +118,14 @@ def compact(entry: dict) -> dict:
             "genres": item["genres"],
             "status": entry["status"],
             "rating": entry["rating"],
-            "owned": entry["owned"],
+            # Books only.
+            "owned": entry["owned"] if item["type"] == "book" else None,
             "series_id": entry["series_id"],
             "series_name": entry["series_name"],
             "series_volume": entry["series_volume"],
             "current_season": entry["current_season"],
             "current_episode": entry["current_episode"],
+            "current_chapter": entry["current_chapter"],
             "progress": entry["progress"],
             "added_on": entry["added_at"][:10],
             "last_finished_on": entry["last_finished_on"],
@@ -138,16 +140,24 @@ def full(entry: dict) -> dict:
         {
             **compact(entry),
             **{k: item[k] for k in ("synopsis", "synopsis_fr", "runtime_minutes")},
-            **{k: item[k] for k in ("isbn", "season_episode_counts")},
+            **{k: item[k] for k in ("isbn", "season_episode_counts", "chapter_count")},
             "notes": entry["notes"],
             "sessions": [
                 without_nulls(
-                    {k: s[k] for k in ("started_on", "finished_on", "undated")}
+                    {k: s[k] for k in ("id", "started_on", "finished_on")}
+                    # Only when true.
+                    | {"undated": s["undated"] or None}
                 )
                 for s in entry["sessions"]
             ],
         }
     )
+
+
+def changed(entry: dict) -> dict:
+    """An `/api/media/library/{id}` entry as a write tool gives it: no
+    synopses."""
+    return {k: v for k, v in full(entry).items() if not k.startswith("synopsis")}
 
 
 def page(entries: list[dict], offset: int = 0, next_offset: int | None = None):
