@@ -108,6 +108,8 @@
     "TOOLS": "Ce que propose le MCP",
     "ACCESS_READ": "lecture",
     "ACCESS_WRITE": "écriture",
+    "TOOL_COUNT": "{{read}} en lecture · {{write}} en écriture",
+    "TOOL_COUNT_READ": "{{read}} en lecture",
     "CREATED_TITLE": "Votre nouveau jeton",
     "CREATED_ONCE": "Copiez-le maintenant : il ne sera plus affiché.",
     "HOW_1": "Dans votre client MCP, ajoutez un serveur distant (Streamable HTTP) avec l'URL {{url}}.",

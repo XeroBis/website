@@ -29,7 +29,7 @@ Neo-brutalist: a cobalt grid background (cobalt lines on ink black in dark), one
   - the server URL (`https://mcp.alanbignon.com`) with a Copy button, and a note: a token lasts 30 days, then a new one goes in the client's settings;
   - **Create a token**: a label (1–50) and, for each of the user's apps the MCP has tools for, None / Read (/ Read & write, only where the MCP has write tools). The button stays disabled until there is a label and one app. The token is then shown **once**, in a dialog with a Copy button and how to use it in an MCP client (a remote Streamable HTTP server at the URL, header `Authorization: Bearer <token>`); closing it forgets the token. Errors: 5 active tokens already, invalid choice, too many creations, session expired;
   - **Active tokens**, newest first: label, scopes, created, expires, last used (or "never used"), Revoke with an inline confirmation. "No active token." when empty;
-  - **What the MCP offers**: its tools on the user's apps, grouped by app, each with its name, a read/write mark and one line of description (served by the backend from the MCP's own tool list). "The MCP offers nothing for your apps yet." when empty.
+  - **What the MCP offers**: its tools on the user's apps (served by the backend from the MCP's own tool list), closed by default so the list fits without scrolling: one line per app with its counts ("6 read · 9 write", or "6 read"), which opens to one line per tool (its name and a read/write mark), which opens to the tool's description. Native `<details>`, so the keyboard opens them too. "The MCP offers nothing for your apps yet." when empty.
 - Any other path → `/`.
 
 ### API (`/api/auth`)
