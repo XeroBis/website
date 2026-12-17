@@ -163,7 +163,23 @@ def test_start_finish_drop_resume_and_read_again(client, add_manual, writer):
     assert client.get(f"{URL}/library/{book['id']}").json()["status"] == "done"
 
 
-def test_add_and_edit_sessions(client, add_manual, writer):
+def add_read(writer, entry_id: int, **dates) -> dict:
+    """Records a read and returns its session."""
+    sessions = writer.result("media_add_session", entry_id=entry_id, **dates)[
+        "sessions"
+    ]
+    return sessions[-1]
+
+
+def update_read(writer, entry_id: int, session_id: int, **changes) -> dict:
+    """Updates a read and returns that session."""
+    answer = writer.result(
+        "media_update_session", entry_id=entry_id, session_id=session_id, **changes
+    )
+    return next(s for s in answer["sessions"] if s["id"] == session_id)
+
+
+def test_add_a_read_with_dates(client, add_manual, writer):
     book = add_manual(title="Dune")
     answer = writer.result(
         "media_add_session",
@@ -173,16 +189,86 @@ def test_add_and_edit_sessions(client, add_manual, writer):
     )
     [session] = answer["sessions"]
     assert session["started_on"] == "2026-01-02"
-    answer = writer.result(
+    assert session["finished_on"] == "2026-01-20"
+    assert answer == routed(client, book["id"])
+
+
+def test_changing_one_date_keeps_the_other(client, add_manual, writer):
+    book = add_manual(title="Dune")
+    read = add_read(
+        writer, book["id"], started_on="2026-01-02", finished_on="2026-01-20"
+    )
+    moved = update_read(writer, book["id"], read["id"], started_on="2026-01-05")
+    assert moved == read | {"started_on": "2026-01-05"}
+    moved = update_read(writer, book["id"], read["id"], finished_on="2026-01-25")
+    assert moved == read | {"started_on": "2026-01-05", "finished_on": "2026-01-25"}
+    stored = client.get(f"{URL}/library/{book['id']}").json()["sessions"]
+    assert stored[0]["finished_on"] == "2026-01-25"
+
+
+def test_undated_and_a_finish_date_replace_each_other(client, add_manual, writer):
+    book = add_manual(title="Dune")
+    read = add_read(
+        writer, book["id"], started_on="2026-01-02", finished_on="2026-01-20"
+    )
+    undated = update_read(writer, book["id"], read["id"], undated=True)
+    assert undated == {"id": read["id"], "started_on": "2026-01-02", "undated": True}
+    dated = update_read(writer, book["id"], read["id"], finished_on="2026-01-30")
+    assert dated == read | {"finished_on": "2026-01-30"}
+    message = refused(
+        writer,
         "media_update_session",
         entry_id=book["id"],
-        session_id=session["id"],
-        started_on="2026-01-05",
+        session_id=read["id"],
+        finished_on="2026-02-01",
+        undated=True,
     )
-    assert answer["sessions"] == [
-        {"id": session["id"], "started_on": "2026-01-05", "undated": False}
-    ]
-    assert answer == routed(client, book["id"])
+    assert message.endswith("Give finished_on or undated, not both")
+
+
+def test_only_clearing_the_finish_reopens_a_read(client, add_manual, writer):
+    book = add_manual(title="Dune")
+    read = add_read(
+        writer, book["id"], started_on="2026-01-02", finished_on="2026-01-20"
+    )
+    reopened = update_read(writer, book["id"], read["id"], clear=["finished_on"])
+    assert reopened == {"id": read["id"], "started_on": "2026-01-02", "undated": False}
+    unknown_start = update_read(writer, book["id"], read["id"], clear=["started_on"])
+    assert unknown_start == {"id": read["id"], "undated": False}
+
+
+def test_reopening_next_to_an_open_read_is_refused(client, add_manual, writer):
+    book = add_manual(title="Dune", status="in_progress")
+    done = add_read(
+        writer, book["id"], started_on="2025-01-02", finished_on="2025-01-20"
+    )
+    message = refused(
+        writer,
+        "media_update_session",
+        entry_id=book["id"],
+        session_id=done["id"],
+        clear=["finished_on"],
+    )
+    assert message.endswith("This entry already has an open session")
+    sessions = client.get(f"{URL}/library/{book['id']}").json()["sessions"]
+    assert sum(s["finished_on"] is None for s in sessions) == 1
+
+
+def test_a_finish_before_the_kept_start_is_refused(client, add_manual, writer):
+    book = add_manual(title="Dune")
+    read = add_read(
+        writer, book["id"], started_on="2026-01-10", finished_on="2026-01-20"
+    )
+    message = refused(
+        writer,
+        "media_update_session",
+        entry_id=book["id"],
+        session_id=read["id"],
+        finished_on="2026-01-05",
+    )
+    assert message.endswith("finished_on must not be before started_on")
+    stored = client.get(f"{URL}/library/{book['id']}").json()["sessions"]
+    assert stored[0]["finished_on"] == "2026-01-20"
 
 
 def test_session_refusals(client, add_manual, writer):

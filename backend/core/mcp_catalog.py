@@ -145,8 +145,12 @@ TOOLS: tuple[McpTool, ...] = (
         app="media",
         access="write",
         description=(
-            "Replace the dates of one read or watch of an entry (session ids "
-            "come from media_get_entry). Dates not given become unknown."
+            "Change the dates of one read or watch of an entry (session ids "
+            "come from media_get_entry). Only the dates given change: "
+            "finished_on sets the finish, undated marks it finished on an "
+            "unknown date, and clear makes a date unknown. Clearing "
+            "finished_on reopens the read; nothing else does. It doesn't "
+            "change the entry's status: use media_entry_action for that."
         ),
     ),
     McpTool(

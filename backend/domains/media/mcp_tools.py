@@ -435,6 +435,9 @@ def media_add_session(
         return full(editing.add_session(db, user, entry_id, body))
 
 
+type SessionDate = Literal["started_on", "finished_on"]
+
+
 @mcp_tool("media_update_session")
 def media_update_session(
     ctx: Context,
@@ -442,12 +445,38 @@ def media_update_session(
     session_id: Annotated[int, Field(description="From media_get_entry")],
     started_on: date | None = None,
     finished_on: date | None = None,
-    undated: Annotated[bool, Field(description="Finished on an unknown date")] = False,
+    undated: Annotated[
+        bool, Field(description="True: finished on an unknown date")
+    ] = False,
+    clear: Annotated[
+        list[SessionDate] | None,
+        Field(description="Dates to make unknown; finished_on reopens it"),
+    ] = None,
 ) -> schemas.EntryFull:
+    # Partial, unlike the route's full replace: a date left out must not be
+    # erased, and a finished read must not reopen unless asked to.
+    if finished_on is not None and undated:
+        raise ToolError("Give finished_on or undated, not both")
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
-        body = schemas.SessionIn(
-            started_on=started_on, finished_on=finished_on, undated=undated
-        )
+        sessions = library.get_entry(db, user, entry_id).sessions
+        current = next((s for s in sessions if s.id == session_id), None)
+        if current is None:
+            raise library.NotFoundError("Session not found")
+        dates = {
+            "started_on": started_on or current.started_on,
+            "finished_on": finished_on or current.finished_on,
+            "undated": current.undated,
+        }
+        if finished_on is not None:
+            dates["undated"] = False
+        if undated:
+            dates["finished_on"], dates["undated"] = None, True
+        # Clearing wins over a date given for the same field.
+        for field in clear or ():
+            dates[field] = None
+            if field == "finished_on":
+                dates["undated"] = False
+        body = schemas.SessionIn(**dates)
         return full(editing.update_session(db, user, entry_id, session_id, body))
 
 
