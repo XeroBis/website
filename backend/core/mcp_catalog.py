@@ -83,7 +83,10 @@ TOOLS: tuple[McpTool, ...] = (
         description=(
             "Search a catalog to add from: Google Books for books (by text, or "
             "by isbn; lang picks the edition language, page the next 20), TMDB "
-            "for films and series, AniList for webtoons. Each result says "
+            "for films and series, AniList for webtoons. TMDB and AniList "
+            "match titles only (original and alternative titles too): search "
+            '"Paprika", not "Paprika Satoshi Kon"; check the year and '
+            "creators in the results to pick the right one. Each result says "
             "whether it is already in your library (library_entry_id, "
             "library_status). Add one with media_add_from_search."
         ),

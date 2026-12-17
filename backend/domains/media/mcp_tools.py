@@ -287,7 +287,12 @@ def media_search_catalog(
     type: Annotated[MediaType, Field(description="What to search for")],
     q: Annotated[
         str | None,
-        Field(min_length=1, max_length=200, description="Title, author, keywords"),
+        Field(
+            min_length=1,
+            max_length=200,
+            description="Books: words from the title, author or text. Films, "
+            "series and webtoons: the title only (no director, year or cast)",
+        ),
     ] = None,
     isbn: Annotated[
         str | None,
