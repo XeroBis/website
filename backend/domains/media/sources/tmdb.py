@@ -11,7 +11,7 @@ import httpx2
 from core.config import settings
 from domains.media.models import MediaSource, MediaType
 from domains.media.sources import http
-from domains.media.sources.http import SourceError
+from domains.media.sources.http import NotAtSourceError, SourceError
 from domains.media.sources.types import Details, SearchHit
 
 API = "https://api.themoviedb.org/3"
@@ -34,7 +34,7 @@ def _get(c: httpx2.Client, path: str, **params) -> dict:
         r = c.get(path, params=params)
         r.raise_for_status()
     except httpx2.HTTPError as exc:
-        raise SourceError(f"TMDB request failed: {exc}") from exc
+        raise http.failure("TMDB", exc) from exc
     return r.json()
 
 
@@ -127,11 +127,17 @@ def details(media_type: MediaType, external_id: str) -> Details:
     synopsis from a second fr-FR request."""
     kind = _kind(media_type)
     append = "credits" if media_type == MediaType.film else None
-    with _client() as c:
-        data = _get(
-            c, f"/{kind}/{external_id}", language="en-US", append_to_response=append
-        )
-        fr = _get(c, f"/{kind}/{external_id}", language="fr-FR")
+    try:
+        with _client() as c:
+            data = _get(
+                c,
+                f"/{kind}/{external_id}",
+                language="en-US",
+                append_to_response=append,
+            )
+            fr = _get(c, f"/{kind}/{external_id}", language="fr-FR")
+    except NotAtSourceError as exc:
+        raise NotAtSourceError(f"No {media_type.value} {external_id} on TMDB") from exc
 
     title, original = _title(data, media_type)
     title = title or original or ""

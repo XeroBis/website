@@ -113,7 +113,9 @@ TOOLS: tuple[McpTool, ...] = (
             "(webtoons), or file a book in a series (series_id from "
             "media_list_series, series_volume). Only the arguments given "
             "change; clear lists what to empty: rating, notes, series (takes "
-            "the book out of its series) or series_volume."
+            "the book out of its series) or series_volume, never together "
+            "with a value for the same field. An episode can't go past its "
+            "season's known count."
         ),
     ),
     McpTool(

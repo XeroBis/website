@@ -13,7 +13,7 @@ import httpx2
 
 from domains.media.models import MediaSource, MediaType
 from domains.media.sources import http
-from domains.media.sources.http import SourceError
+from domains.media.sources.http import NotAtSourceError, SourceError
 from domains.media.sources.text import plain_text
 from domains.media.sources.types import Details, SearchHit
 
@@ -59,7 +59,7 @@ def _post(query: str, variables: dict) -> dict:
             r = c.post(API, json={"query": query, "variables": variables})
             r.raise_for_status()
     except httpx2.HTTPError as exc:
-        raise SourceError(f"AniList request failed: {exc}") from exc
+        raise http.failure("AniList", exc) from exc
     return r.json().get("data") or {}
 
 
@@ -111,7 +111,10 @@ def search(query: str) -> list[SearchHit]:
 def details(external_id: str) -> Details:
     if not MEDIA_ID.match(external_id):
         raise SourceError(f"Not an AniList id: {external_id}")
-    media = _post(DETAILS_QUERY, {"id": int(external_id)}).get("Media")
+    try:
+        media = _post(DETAILS_QUERY, {"id": int(external_id)}).get("Media")
+    except NotAtSourceError:
+        media = None
     if not media:
         raise SourceError(f"No AniList entry {external_id}")
     title = _title(media)

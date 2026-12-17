@@ -151,6 +151,12 @@ def full(entry: dict) -> dict:
     )
 
 
+def changed(entry: dict) -> dict:
+    """An `/api/media/library/{id}` entry as a write tool gives it: no
+    synopses."""
+    return {k: v for k, v in full(entry).items() if not k.startswith("synopsis")}
+
+
 def page(entries: list[dict], offset: int = 0, next_offset: int | None = None):
     return without_nulls(
         {

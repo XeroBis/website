@@ -9,7 +9,7 @@ import pytest
 
 from core.mcp_catalog import TOOLS
 from tests.media.conftest import URL
-from tests.media.test_media_mcp import Mcp, full, has_null, new_token
+from tests.media.test_media_mcp import Mcp, changed, has_null, new_token
 
 EDIT_TOOLS = [
     "media_update_entry",
@@ -37,7 +37,7 @@ def refused(mcp: Mcp, name: str, /, **arguments) -> str:
 
 
 def routed(client, entry_id: int) -> dict:
-    return full(client.get(f"{URL}/library/{entry_id}").json())
+    return changed(client.get(f"{URL}/library/{entry_id}").json())
 
 
 def test_edit_tools_are_write_tools_on_the_users_data(writer):
@@ -402,3 +402,96 @@ def test_edit_answers_have_no_null_and_match_their_output_schema(
         assert not has_null(structured), name
         assert not has_null(json.loads(answer["content"][0]["text"])), name
         jsonschema.validate(structured, schemas[name])
+
+
+@pytest.mark.parametrize(
+    "tool, args, message",
+    [
+        (
+            "media_update_entry",
+            {"rating": 5, "clear": ["rating"]},
+            "Give rating or clear it, not both",
+        ),
+        (
+            "media_update_entry",
+            {"notes": "x", "clear": ["notes"]},
+            "Give notes or clear it, not both",
+        ),
+        (
+            "media_update_entry",
+            {"series_volume": 2, "clear": ["series"]},
+            "Give series or clear it, not both",
+        ),
+        (
+            "media_add_session",
+            {"finished_on": "2026-01-01", "undated": True},
+            "Give finished_on or undated, not both",
+        ),
+    ],
+)
+def test_contradictory_arguments_are_refused(
+    client, add_manual, writer, tool, args, message
+):
+    book = add_manual(title="Dune")
+    url = f"{URL}/library/{book['id']}"
+    assert client.patch(url, json={"rating": 7, "notes": "Kept."}).status_code == 200
+    assert refused(writer, tool, entry_id=book["id"], **args).endswith(message)
+    stored = client.get(url).json()
+    assert (stored["rating"], stored["notes"], stored["sessions"]) == (7, "Kept.", [])
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"started_on": "2026-01-03", "clear": ["started_on"]}, "started_on"),
+        ({"finished_on": "2026-01-25", "clear": ["finished_on"]}, "finished_on"),
+        ({"undated": True, "clear": ["finished_on"]}, "finished_on"),
+    ],
+)
+def test_a_session_date_given_and_cleared_is_refused(
+    client, add_manual, writer, changes, message
+):
+    book = add_manual(title="Dune")
+    read = add_read(
+        writer, book["id"], started_on="2026-01-02", finished_on="2026-01-20"
+    )
+    text = refused(
+        writer,
+        "media_update_session",
+        entry_id=book["id"],
+        session_id=read["id"],
+        **changes,
+    )
+    assert text.endswith(f"Give {message} or clear it, not both")
+    [stored] = client.get(f"{URL}/library/{book['id']}").json()["sessions"]
+    assert (stored["started_on"], stored["finished_on"]) == ("2026-01-02", "2026-01-20")
+
+
+def test_clearing_a_series_and_its_volume_together_is_fine(client, add_manual, writer):
+    series = writer.result("media_create_series", name="Dune")
+    book = add_manual(title="Dune", series_id=series["id"], series_volume=1)
+    out = writer.result(
+        "media_update_entry", entry_id=book["id"], clear=["series", "series_volume"]
+    )
+    assert "series_id" not in out and "series_volume" not in out
+
+
+def test_an_episode_past_the_season_is_a_tool_error(client, add_series, writer):
+    show = add_series([10, 10])
+    text = refused(
+        writer,
+        "media_update_entry",
+        entry_id=show["id"],
+        current_season=2,
+        current_episode=15,
+    )
+    assert text.endswith("Season 2 has 10 episodes")
+
+
+def test_a_future_read_is_a_tool_error(client, add_manual, writer):
+    book = add_manual(title="Dune")
+    text = refused(
+        writer, "media_add_session", entry_id=book["id"], finished_on="2030-01-01"
+    )
+    assert text.endswith("A read or watch can't start or finish in the future")
+    assert client.get(f"{URL}/library/{book['id']}").json()["last_finished_on"] is None

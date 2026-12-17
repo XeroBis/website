@@ -10,7 +10,7 @@ too much for a model to read. Registered on the site's MCP server by importing
 this module (`app.py`); names and descriptions come from `core/mcp_catalog.py`.
 """
 
-from collections.abc import Iterator
+from collections.abc import Container, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date
 from typing import Annotated, Literal
@@ -54,12 +54,11 @@ def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
     )
 
 
-def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
+def changed(entry: schemas.EntryDetail) -> schemas.EntryChanged:
+    """What a write tool answers: the entry without its synopses."""
     item = entry.item
-    return schemas.EntryFull(
+    return schemas.EntryChanged(
         **brief(entry).model_dump(),
-        synopsis=item.synopsis,
-        synopsis_fr=item.synopsis_fr,
         runtime_minutes=item.runtime_minutes,
         isbn=item.isbn,
         season_episode_counts=item.season_episode_counts,
@@ -74,6 +73,15 @@ def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
             )
             for s in entry.sessions
         ],
+    )
+
+
+def full(entry: schemas.EntryDetail) -> schemas.EntryFull:
+    item = entry.item
+    return schemas.EntryFull(
+        **changed(entry).model_dump(),
+        synopsis=item.synopsis,
+        synopsis_fr=item.synopsis_fr,
     )
 
 
@@ -353,7 +361,19 @@ def media_add_from_search(
             series_volume=series_volume,
         )
         entry, created = editing.add_from_search(db, user, body)
-    return schemas.AddedEntry(created=created, entry=full(entry))
+    return schemas.AddedEntry(created=created, entry=changed(entry))
+
+
+def _refuse_both(given: Container[str], fields: Sequence[str], clear: str) -> None:
+    """A value and a clear for the same field: a contradiction, not a choice
+    to make for the caller."""
+    if any(f in given for f in fields):
+        raise ToolError(f"Give {clear} or clear it, not both")
+
+
+def _refuse_finish_and_undated(finished_on: date | None, undated: bool) -> None:
+    if finished_on is not None and undated:
+        raise ToolError("Give finished_on or undated, not both")
 
 
 type Clearable = Literal["rating", "notes", "series", "series_volume"]
@@ -376,7 +396,7 @@ def media_update_entry(
     clear: Annotated[
         list[Clearable] | None, Field(description="Fields to empty")
     ] = None,
-) -> schemas.EntryFull:
+) -> schemas.EntryChanged:
     given = {
         "rating": rating,
         "notes": notes,
@@ -388,15 +408,14 @@ def media_update_entry(
         "series_volume": series_volume,
     }
     changes = {k: v for k, v in given.items() if v is not None}
-    # Clearing wins over a value given for the same field.
+    provided = set(changes)
     for field in clear or ():
-        if field == "series":
-            changes["series_id"] = changes["series_volume"] = None
-        else:
-            changes[field] = None
+        fields = ("series_id", "series_volume") if field == "series" else (field,)
+        _refuse_both(provided, fields, field)
+        changes.update(dict.fromkeys(fields))
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
         body = schemas.EntryUpdate(**changes)
-        return full(editing.update_entry(db, user, entry_id, body))
+        return changed(editing.update_entry(db, user, entry_id, body))
 
 
 @mcp_tool("media_entry_action")
@@ -407,17 +426,17 @@ def media_entry_action(
     undated: Annotated[
         bool, Field(description="finish only: on an unknown date")
     ] = False,
-) -> schemas.EntryFull:
+) -> schemas.EntryChanged:
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
         if action == "finish":
-            return full(editing.finish(db, user, entry_id, undated))
+            return changed(editing.finish(db, user, entry_id, undated))
         act = {
             "start": editing.start,
             "drop": editing.drop,
             "next_episode": editing.next_episode,
             "next_chapter": editing.next_chapter,
         }[action]
-        return full(act(db, user, entry_id))
+        return changed(act(db, user, entry_id))
 
 
 @mcp_tool("media_add_session")
@@ -427,12 +446,13 @@ def media_add_session(
     started_on: date | None = None,
     finished_on: date | None = None,
     undated: Annotated[bool, Field(description="Finished on an unknown date")] = False,
-) -> schemas.EntryFull:
+) -> schemas.EntryChanged:
+    _refuse_finish_and_undated(finished_on, undated)
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
         body = schemas.SessionIn(
             started_on=started_on, finished_on=finished_on, undated=undated
         )
-        return full(editing.add_session(db, user, entry_id, body))
+        return changed(editing.add_session(db, user, entry_id, body))
 
 
 type SessionDate = Literal["started_on", "finished_on"]
@@ -452,11 +472,16 @@ def media_update_session(
         list[SessionDate] | None,
         Field(description="Dates to make unknown; finished_on reopens it"),
     ] = None,
-) -> schemas.EntryFull:
+) -> schemas.EntryChanged:
     # Partial, unlike the route's full replace: a date left out must not be
     # erased, and a finished read must not reopen unless asked to.
-    if finished_on is not None and undated:
-        raise ToolError("Give finished_on or undated, not both")
+    _refuse_finish_and_undated(finished_on, undated)
+    # undated sets the finish too (to unknown).
+    given = {"started_on"} if started_on else set()
+    if finished_on or undated:
+        given.add("finished_on")
+    for field in clear or ():
+        _refuse_both(given, (field,), field)
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
         sessions = library.get_entry(db, user, entry_id).sessions
         current = next((s for s in sessions if s.id == session_id), None)
@@ -471,13 +496,12 @@ def media_update_session(
             dates["undated"] = False
         if undated:
             dates["finished_on"], dates["undated"] = None, True
-        # Clearing wins over a date given for the same field.
         for field in clear or ():
             dates[field] = None
             if field == "finished_on":
                 dates["undated"] = False
         body = schemas.SessionIn(**dates)
-        return full(editing.update_session(db, user, entry_id, session_id, body))
+        return changed(editing.update_session(db, user, entry_id, session_id, body))
 
 
 @mcp_tool("media_create_series")
@@ -512,7 +536,7 @@ def media_edit_book_details(
     isbn: Annotated[str | None, Field(max_length=30)] = None,
     genres: Annotated[list[str] | None, Field(max_length=20)] = None,
     synopsis: Annotated[str | None, Field(max_length=10000)] = None,
-) -> schemas.EntryFull:
+) -> schemas.EntryChanged:
     given = dict(
         title=title,
         creators=creators,
@@ -527,4 +551,4 @@ def media_edit_book_details(
         body = schemas.BookDetailsIn(
             **current | {k: v for k, v in given.items() if v is not None}
         )
-        return full(editing.edit_book_details(db, user, entry_id, body))
+        return changed(editing.edit_book_details(db, user, entry_id, body))

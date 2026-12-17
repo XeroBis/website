@@ -236,6 +236,11 @@ def update_entry(
     if {"current_season", "current_episode"} & changes.keys():
         if media_type != MediaType.series:
             raise InvalidError(SEASON_SERIES_ONLY)
+        season = changes.get("current_season") or entry.current_season or 1
+        episode = changes.get("current_episode", entry.current_episode) or 0
+        count = rules.episodes_in_season(entry, season)
+        if count is not None and episode > count:
+            raise InvalidError(f"Season {season} has {count} episodes")
     if "current_chapter" in changes and media_type != MediaType.webtoon:
         raise InvalidError(CHAPTER_WEBTOONS_ONLY)
     book = media_type == MediaType.book

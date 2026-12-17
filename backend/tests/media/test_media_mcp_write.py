@@ -4,12 +4,13 @@ routes' rules and give the routes' refusals as tool errors."""
 
 import json
 
+import httpx2
 import jsonschema
 import pytest
 
 from core.mcp_catalog import TOOLS
 from tests.media.conftest import BOOKS, URL, gb_book, gb_volume, tmdb_film
-from tests.media.test_media_mcp import Mcp, full, has_null, new_token
+from tests.media.test_media_mcp import Mcp, changed, has_null, new_token
 from tests.media.test_media_webtoons import ANILIST, anilist_details, anilist_media
 
 READ_TOOLS = [t.name for t in TOOLS if t.app == "media" and t.access == "read"]
@@ -116,7 +117,8 @@ def test_add_a_webtoon_in_progress(client, web, writer):
     assert entry["status"] == "in_progress" and entry["current_chapter"] == 0
     assert entry["chapter_count"] == 120
     routed = client.get(f"{URL}/library/{entry['id']}").json()
-    assert entry == full(routed)
+    assert entry == changed(routed)
+    assert "synopsis" in routed["item"] and routed["item"]["synopsis"]
 
 
 def test_adding_twice_returns_the_existing_entry(client, web, writer):
@@ -206,3 +208,22 @@ def test_write_answers_have_no_null_and_match_their_output_schema(web, writer):
         assert not has_null(structured), name
         assert not has_null(json.loads(answer["content"][0]["text"])), name
         jsonschema.validate(structured, schemas[name])
+
+
+def test_an_unknown_id_is_a_plain_tool_error(client, web, writer):
+    web.routes["api.themoviedb.org/3/movie/999999999999"] = httpx2.Response(404)
+    message = writer.call(
+        "media_add_from_search", type="film", external_id="999999999999"
+    )["result"]["content"][0]["text"]
+    assert message.endswith("No film 999999999999 on TMDB")
+    assert "themoviedb.org" not in message and "mozilla" not in message
+    assert client.get(f"{URL}/library").json() == []
+
+
+def test_write_answers_leave_the_synopses_out(client, web, writer):
+    anilist_details(web, 85143)
+    entry = writer.result("media_add_from_search", type="webtoon", external_id="85143")[
+        "entry"
+    ]
+    assert not {"synopsis", "synopsis_fr"} & entry.keys()
+    assert writer.result("media_get_entry", entry_id=entry["id"])["synopsis"]
