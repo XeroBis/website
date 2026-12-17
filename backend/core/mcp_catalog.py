@@ -183,6 +183,81 @@ TOOLS: tuple[McpTool, ...] = (
             "it. The book's details are shared with everyone who has it."
         ),
     ),
+    McpTool(
+        name="cards_search_catalog",
+        app="cards",
+        access="read",
+        description=(
+            "Search every Pokémon card of the catalog, owned or not, one page "
+            "at a time: by name (English or French), set code, number, rarity, "
+            "print or supertype. Each result has its prints and, when you own "
+            "it, the copies owned per print. For the next page, pass next_page "
+            "as page (it is left out on the last page). Ids are catalog ids."
+        ),
+    ),
+    McpTool(
+        name="cards_get_card",
+        app="cards",
+        access="read",
+        description=(
+            "One catalog card: its set, series, prints, and your copies per "
+            "print, in decks per print and available (outside decks)."
+        ),
+    ),
+    McpTool(
+        name="cards_search_collection",
+        app="cards",
+        access="read",
+        description=(
+            "Your card collection, one page at a time, with the catalog "
+            "search's filters plus availability: each card with its copies per "
+            "print, in decks per print and available. Totals count copies of "
+            "every matching card and of the whole collection."
+        ),
+    ),
+    McpTool(
+        name="cards_list_sets",
+        app="cards",
+        access="read",
+        description=(
+            "Every set, newest first (World Championships last), with your "
+            "completion: owned and total selected cards, and the percent. By "
+            "default a card counts when owned in any print, normal numbering "
+            "only (secret rares aside); with prints or every_print, each print "
+            "counts on its own, all numbering. rarity narrows the selection."
+        ),
+    ),
+    McpTool(
+        name="cards_set_missing",
+        app="cards",
+        access="read",
+        description=(
+            "The cards of one or more sets you own no copy of, per print "
+            "(default standard): by set, then number. Cards on purchase lists "
+            "not received yet count as owned unless include_incoming is false. "
+            "Paged like the searches."
+        ),
+    ),
+    McpTool(
+        name="cards_collection_history",
+        app="cards",
+        access="read",
+        description=(
+            "Every change to your collection, newest first: the card, print, "
+            "action (added, increased, decreased, removed), source (manual, "
+            "purchase, sale, import) and the quantities before and after. "
+            "Search by card name; paged like the searches."
+        ),
+    ),
+    McpTool(
+        name="cards_list_filters",
+        app="cards",
+        access="read",
+        description=(
+            "The values the cards tools filter on: series, rarities, prints "
+            "and supertypes, as the catalog spells them."
+        ),
+    ),
 )
 
 

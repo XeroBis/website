@@ -179,6 +179,14 @@ def rarities(db: Session) -> list[str]:
     )
 
 
+def series(db: Session) -> list[str]:
+    """Every series of the catalog, by name."""
+    column = m.CardCatalog.series
+    return list(
+        db.scalars(select(column).distinct().where(column.isnot(None)).order_by(column))
+    )
+
+
 def variant_types(db: Session) -> list[str]:
     """Non-standard prints present anywhere in the catalog, in display order."""
     column = m.CardCatalogVariant.variant_type
@@ -318,6 +326,8 @@ def list_sets(
             card_count=row.card_count,
             release_date=row.release_date,
             **display.set_asset_paths(row.series, row.set_code),
+            completion_owned=row.owned,
+            completion_total=row.total,
             completion_percent=(
                 round(row.owned / row.total * 100) if row.total else None
             ),

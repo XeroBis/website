@@ -12,6 +12,7 @@ from core.config import settings
 from core.rate_limit import limiter
 from domains.auth import mcp as auth_mcp
 from domains.auth import router as auth
+from domains.cards import mcp_tools as cards_mcp_tools  # noqa: F401 (registers tools)
 from domains.cards import router as cards
 from domains.health import router as health
 from domains.media import mcp_tools as media_mcp_tools  # noqa: F401 (registers tools)

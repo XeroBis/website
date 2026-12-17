@@ -1,4 +1,5 @@
-"""Request and response bodies for `/api/cards`."""
+"""Request and response bodies for `/api/cards`, and the cards MCP tools'
+answers."""
 
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -13,6 +14,8 @@ from pydantic import (
     field_validator,
     model_serializer,
 )
+
+from core.mcp_answers import McpAnswer
 
 
 def midnight_utc(value: date | datetime) -> datetime:
@@ -95,7 +98,10 @@ class SetOut(BaseModel):
     logo_path: str | None
     logo_path_fr: str | None
     symbol_path: str | None
-    # Null when no card matches the completion selection.
+    # The selected cards (or prints) owned and in all; percent null when
+    # no card matches the completion selection.
+    completion_owned: int
+    completion_total: int
     completion_percent: int | None
 
 
@@ -1085,3 +1091,128 @@ class OnSalePrint(BaseModel):
     catalog_id: int
     variant_type: str
     quantity: int
+
+
+# ── MCP answers (features.md "Cards", "MCP tools") ───────────────────────────
+# Compact shapes for a model to read: English names with the French ones
+# beside them, no image paths or timestamps it can't use. Null fields are
+# left out (`McpAnswer`), hence the `None` defaults.
+
+
+class CardBrief(McpAnswer):
+    """A catalog card; `id` is its catalog id."""
+
+    id: int
+    name: str
+    # Only when it differs from the English name.
+    name_fr: str | None = None
+    set_code: str
+    set_name: str
+    set_name_fr: str | None = None
+    number: str
+    rarity: str | None = None
+    supertype: str | None = None
+    # The prints the card comes in, in display order.
+    prints: list[str]
+
+
+class CatalogResult(CardBrief):
+    # Copies owned per print; left out when none.
+    owned: dict[str, int] | None = None
+
+
+class CatalogResults(McpAnswer):
+    total: int
+    page: int
+    next_page: int | None = None
+    cards: list[CatalogResult]
+
+
+class CardDetail(CatalogResult):
+    series: str | None = None
+    release_date: date | None = None
+    # The set's normal numbering (secret rares are numbered past it).
+    set_card_count: int | None = None
+    # Copies in the user's normal decks, per print; left out when none.
+    in_decks: dict[str, int] | None = None
+    # Copies outside decks, over every print; left out when not owned.
+    available: int | None = None
+
+
+class CollectionCard(CardBrief):
+    owned: dict[str, int]
+    quantity: int
+    in_decks: dict[str, int] | None = None
+    available: int
+
+
+class CollectionResults(McpAnswer):
+    total: int
+    page: int
+    next_page: int | None = None
+    # Copies of every matching card, and of the whole collection.
+    total_quantity: int
+    collection_total_quantity: int
+    cards: list[CollectionCard]
+
+
+class SetBrief(McpAnswer):
+    set_code: str
+    set_name: str
+    set_name_fr: str | None = None
+    series: str | None = None
+    release_date: date | None = None
+    card_count: int | None = None
+    owned: int
+    total: int
+    completion_percent: int | None = None
+
+
+class SetList(McpAnswer):
+    total: int
+    sets: list[SetBrief]
+
+
+class MissingCard(McpAnswer):
+    id: int
+    name: str
+    name_fr: str | None = None
+    set_code: str
+    number: str
+    rarity: str | None = None
+    print: str
+
+
+class MissingCards(McpAnswer):
+    total: int
+    page: int
+    next_page: int | None = None
+    cards: list[MissingCard]
+
+
+class HistoryEvent(McpAnswer):
+    at: datetime
+    card_id: int
+    name: str
+    name_fr: str | None = None
+    set_code: str
+    number: str
+    print: str
+    action: str
+    source: str
+    old_quantity: int | None = None
+    new_quantity: int | None = None
+
+
+class HistoryResults(McpAnswer):
+    total: int
+    page: int
+    next_page: int | None = None
+    events: list[HistoryEvent]
+
+
+class FilterValues(McpAnswer):
+    series: list[str]
+    rarities: list[str]
+    prints: list[str]
+    supertypes: list[str]

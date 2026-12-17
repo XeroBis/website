@@ -106,6 +106,35 @@ def cards_out(
     return result
 
 
+def owned_by_print(
+    db: Session, user: User, catalog_ids: Sequence[int]
+) -> dict[int, dict[str, int]]:
+    """Copies the user owns of each of these catalog cards, per print (cards
+    not owned are left out)."""
+    if not catalog_ids:
+        return {}
+    vq = m.CardVariantQuantity
+    rows = db.execute(
+        select(m.Card.catalog_id, vq.variant_type, vq.quantity)
+        .join(vq, vq.card_id == m.Card.id)
+        .where(m.Card.user_id == user.id, m.Card.catalog_id.in_(catalog_ids))
+    )
+    owned: dict[int, dict[str, int]] = {}
+    for catalog_id, variant, quantity in rows:
+        owned.setdefault(catalog_id, {})[variant] = quantity
+    return owned
+
+
+def owned_card(db: Session, user: User, catalog_id: int) -> s.CardOut | None:
+    """The user's copies of one catalog card, or None when not owned."""
+    card = db.scalar(
+        with_details(select(m.Card)).where(
+            m.Card.user_id == user.id, m.Card.catalog_id == catalog_id
+        )
+    )
+    return cards_out(db, [card], user.language)[0] if card else None
+
+
 def filter_options(db: Session, user: User) -> s.CollectionFilterOptions:
     """Sets, rarities and non-standard prints the user owns."""
     owned_catalog = select().select_from(m.Card).join(m.Card.catalog_card)
