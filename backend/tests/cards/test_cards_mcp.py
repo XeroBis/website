@@ -239,6 +239,24 @@ def test_list_sets_matches_the_route(client, cat, alice_mcp):
     assert only == {"total": 0, "sets": []}
 
 
+def test_list_sets_counts_each_print_never_any_print(client, cat, alice_mcp):
+    # Owned only in reverse: not owned in the standard print, the default.
+    add(client, cat["sprigatito"], "reverse")
+    add(client, cat["fuecoco"])
+
+    def svi(**arguments: object) -> tuple[int, int]:
+        sets = alice_mcp.result("cards_list_sets", **arguments)["sets"]
+        row = next(s for s in sets if s["set_code"] == "SVI")
+        return row["completion_owned"], row["completion_total"]
+
+    assert svi() == (1, 2)
+    assert svi(prints=["reverse"]) == (1, 2)
+    assert svi(prints=["standard", "reverse"]) == (2, 4)
+    assert svi(every_print=True) == (2, 4)
+    missing = alice_mcp.result("cards_set_missing", set_codes=["SVI"])
+    assert [c["name"] for c in missing["cards"]] == ["Sprigatito"]
+
+
 def test_list_sets_leaves_out_promos_energies_and_worlds(cat, alice_mcp):
     add_catalog_card(set_code="SVP", set_name="Promos Scarlet & Violet")
     add_catalog_card(set_code="SVE", set_name="Scarlet & Violet Energy")

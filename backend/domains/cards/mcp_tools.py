@@ -289,8 +289,8 @@ def cards_list_sets(
     prints: Annotated[
         list[str] | None,
         Field(
-            description="Count each of these prints on its own, "
-            "instead of a card owned in any print"
+            description="The prints to count, each on its own (default standard), "
+            "e.g. standard and reverse"
         ),
     ] = None,
     every_print: Annotated[
@@ -304,7 +304,8 @@ def cards_list_sets(
             db,
             user,
             rarity=rarity or list(SET_PAGE_RARITIES),
-            variant_type=prints,
+            # Always print by print: never a card owned in any print.
+            variant_type=prints or (None if every_print else ["standard"]),
             reverse=every_print,
             include_incoming=include_incoming,
             exclude_deck_allocated=exclude_deck_copies,

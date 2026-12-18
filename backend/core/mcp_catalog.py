@@ -220,11 +220,12 @@ TOOLS: tuple[McpTool, ...] = (
         app="cards",
         access="read",
         description=(
-            "Every set to complete, newest first, with your completion: owned and total selected cards, and the percent, as on "
-            "the Sets page. By default the selection is the normal numbering "
-            "(Common to Double Rare; rarity changes it) and a card counts when "
-            "owned in any print; with prints or every_print, each print counts "
-            "on its own. Cards on purchase lists not received yet count as "
+            "Every set to complete, newest first, with your completion: owned "
+            "and total selected prints, and the percent. By default the "
+            "selection is the normal numbering (Common to Double Rare; rarity "
+            "changes it) in the standard print, as cards_set_missing. Each "
+            "print counts on its own: pass prints (e.g. standard and reverse) "
+            "to add them up, or every_print for all of them. Cards on purchase lists not received yet count as "
             "owned unless include_incoming is false. Promos, energies and World "
             "Championships sets aren't listed."
         ),
