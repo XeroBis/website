@@ -332,12 +332,14 @@
 @if (saleMode()) {
   <aside
     class="sale-panel surface"
+    abDraggablePanel="setDetailSalePanel"
     [class.expanded]="salePanelExpanded()"
     [attr.aria-label]="'sets.sale.toggle' | translate"
   >
     <button
       type="button"
       class="sale-panel-header"
+      data-drag-handle
       (click)="salePanelExpanded.set(!salePanelExpanded())"
     >
       <span>{{ 'sets.sale.toggle' | translate }}</span>

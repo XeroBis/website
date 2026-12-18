@@ -1,45 +1,37 @@
 """The shared catalog: browse/search, sets with the user's completion, missing
 numbers, filter options, one card's details and where it's used. Any cards
-user reads; only admins correct a name."""
+user reads; only admins correct a name. The reads live in
+`domains/cards/catalog.py`; these routes parse, call and map its errors."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import and_, case, desc, distinct, exists, func, or_, select, true
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import and_, exists, func, select
+from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.deps import require_admin
 from core.models import User
-from domains.cards import decklists, display, search
+from domains.cards import catalog, decklists, display, search
 from domains.cards import models as m
 from domains.cards import schemas as s
 from domains.cards.access import cards_user, not_found
-from domains.cards.routers.purchase_lists import incoming_copies
-from domains.cards.variant_order import ALL_VARIANT_TYPES, variant_sort_key
+from domains.cards.variant_order import variant_sort_key
 
 router = APIRouter(prefix="/catalog", tags=["cards"])
 
 
-def catalog_out(card: m.CardCatalog, language: str | None) -> s.CatalogCardOut:
-    """A catalog card with its display fields in the viewer's language."""
-    out = s.CatalogCardOut.model_validate(card)
-    out.name = display.card_name(card, language)
-    out.set_name = display.set_name(card.set_name, card.set_name_fr, language)
-    out.image_path = display.image_path(card, language)
-    return out
-
-
-def _check_variant_types(variant_types: list[str] | None) -> None:
-    if variant_types and any(v not in ALL_VARIANT_TYPES for v in variant_types):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown variant type"
-        )
-
-
-def _owned_by(user_id: int):
-    """ON clause joining a catalog card to the user's collection row."""
-    return and_(m.Card.catalog_id == m.CardCatalog.id, m.Card.user_id == user_id)
+@contextmanager
+def _http_errors() -> Iterator[None]:
+    """The catalog's domain errors as the API's 404 and 422."""
+    try:
+        yield
+    except catalog.NotFoundError as err:
+        raise not_found(str(err)) from err
+    except catalog.InvalidError as err:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from err
 
 
 # ── browse ───────────────────────────────────────────────────────────────────
@@ -62,37 +54,19 @@ def browse_catalog(
     user: User = Depends(cards_user),
     db: Session = Depends(get_db),
 ):
-    conditions = search.card_filters(
-        search_term, set_code, set_name, supertype, rarity, card_number
-    )
-    if variant_type:
-        conditions.append(
-            m.CardCatalog.variants.any(
-                m.CardCatalogVariant.variant_type.in_(variant_type)
-            )
-        )
-
-    # COUNT(*) OVER () rides on the page query instead of a second count. It
-    # only exists on returned rows, so a page past the end counts separately.
-    rows = db.execute(
-        select(m.CardCatalog, func.count().over().label("total"))
-        .where(*conditions)
-        .options(selectinload(m.CardCatalog.variants))
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
-    if rows:
-        total = rows[0].total
-    else:
-        total = db.scalar(
-            select(func.count()).select_from(m.CardCatalog).where(*conditions)
-        )
-    return s.CatalogPage(
-        total=total,
+    return catalog.browse(
+        db,
+        user,
+        search_term=search_term,
+        set_code=set_code,
+        set_name=set_name,
+        supertype=supertype,
+        rarity=rarity,
+        card_number=card_number,
+        variant_type=variant_type,
+        sort=sort,
         page=page,
         page_size=page_size,
-        items=[catalog_out(row[0], user.language) for row in rows],
     )
 
 
@@ -115,160 +89,17 @@ def list_sets(
     user: User = Depends(cards_user),
     db: Session = Depends(get_db),
 ):
-    """One row per set, newest first, World Championships sets last, with the
-    user's completion of the selected cards (see data-model.md "Rules").
-    `include_incoming`: a card (or print) on an incoming purchase list counts
-    as owned. `exclude_deck_allocated`: copies (of a print) in normal decks
-    don't count, so a print is owned only with copies left outside decks.
-
-    - No `variant_type`/`reverse`: a card counts when owned in any print;
-      without `rarity`, only normal numbering (number ≤ card_count) counts.
-    - `variant_type`: each existing selected print counts on its own, owned
-      when that exact print has a positive quantity; all numbering.
-    - `reverse` without `variant_type`: the same over every print.
-    """
-    _check_variant_types(variant_type)
-    card = m.CardCatalog
-    number = search.numeric_card_number()
-    by_print = bool(variant_type) or reverse
-    if by_print:
-        included = card.rarity.in_(rarity) if rarity else true()
-    elif rarity:
-        included = card.rarity.in_(rarity)
-    else:
-        included = and_(number.isnot(None), number <= card.card_count)
-
-    series = func.max(card.series)
-    release_date = func.min(card.release_date)
-    query = select(
-        card.set_code,
-        card.set_name,
-        func.max(card.set_name_fr).label("set_name_fr"),
-        series.label("series"),
-        func.max(card.card_count).label("card_count"),
-        release_date.label("release_date"),
-    ).outerjoin(m.Card, _owned_by(user.id))
-    if by_print:
-        query = query.outerjoin(
-            m.CardCatalogVariant, m.CardCatalogVariant.card_catalog_id == card.id
-        ).outerjoin(
-            m.CardVariantQuantity,
-            and_(
-                m.CardVariantQuantity.card_id == m.Card.id,
-                m.CardVariantQuantity.variant_type == m.CardCatalogVariant.variant_type,
-            ),
+    """Every set with the user's completion: see `catalog.list_sets`."""
+    with _http_errors():
+        return catalog.list_sets(
+            db,
+            user,
+            rarity=rarity,
+            variant_type=variant_type,
+            reverse=reverse,
+            include_incoming=include_incoming,
+            exclude_deck_allocated=exclude_deck_allocated,
         )
-        if variant_type:
-            included = and_(
-                included, m.CardCatalogVariant.variant_type.in_(variant_type)
-            )
-        has = m.CardVariantQuantity.quantity > 0
-        if exclude_deck_allocated:
-            in_decks = _deck_copies_per_print()
-            query = query.outerjoin(
-                in_decks,
-                and_(
-                    in_decks.c.card_id == m.Card.id,
-                    in_decks.c.variant_type == m.CardCatalogVariant.variant_type,
-                ),
-            )
-            has = (
-                m.CardVariantQuantity.quantity - func.coalesce(in_decks.c.copies, 0) > 0
-            )
-        if include_incoming:
-            incoming = _incoming_per_print(user.id)
-            query = query.outerjoin(
-                incoming,
-                and_(
-                    incoming.c.catalog_id == card.id,
-                    incoming.c.variant_type == m.CardCatalogVariant.variant_type,
-                ),
-            )
-            has = or_(has, incoming.c.copies > 0)
-        owned = and_(included, has)
-        unit = m.CardCatalogVariant.id
-    else:
-        has = m.Card.variant_quantities.any(m.CardVariantQuantity.quantity > 0)
-        if exclude_deck_allocated:
-            vq = m.CardVariantQuantity
-            in_decks = _deck_copies_per_print()
-            has = (
-                select(vq.card_id)
-                .outerjoin(
-                    in_decks,
-                    and_(
-                        in_decks.c.card_id == vq.card_id,
-                        in_decks.c.variant_type == vq.variant_type,
-                    ),
-                )
-                .where(
-                    vq.card_id == m.Card.id,
-                    vq.quantity - func.coalesce(in_decks.c.copies, 0) > 0,
-                )
-                .exists()
-            )
-        if include_incoming:
-            incoming = incoming_copies(user.id)
-            query = query.outerjoin(incoming, incoming.c.catalog_id == card.id)
-            has = or_(has, incoming.c.copies > 0)
-        owned = and_(included, has)
-        unit = card.id
-    query = query.add_columns(
-        func.count(case((included, unit))).label("total"),
-        func.count(case((owned, unit))).label("owned"),
-    )
-    rows = db.execute(
-        query.group_by(card.set_code, card.set_name).order_by(
-            case((series == "World Championships", 1), else_=0),
-            desc(release_date).nulls_last(),
-            card.set_name,
-        )
-    ).all()
-    return [
-        s.SetOut(
-            set_code=row.set_code,
-            set_name=display.set_name(row.set_name, row.set_name_fr, user.language),
-            set_name_fr=row.set_name_fr,
-            series=row.series,
-            series_display_name=display.series_name(row.series, user.language),
-            card_count=row.card_count,
-            release_date=row.release_date,
-            **display.set_asset_paths(row.series, row.set_code),
-            completion_percent=(
-                round(row.owned / row.total * 100) if row.total else None
-            ),
-        )
-        for row in rows
-    ]
-
-
-def _deck_copies_per_print():
-    """Subquery `(card_id, variant_type, copies)`: copies in normal decks per
-    owned card and print (phantom deck rows have no `card_id`)."""
-    row = m.DeckCard
-    return (
-        select(
-            row.card_id,
-            row.variant_type,
-            func.sum(row.quantity_in_deck).label("copies"),
-        )
-        .where(row.card_id.isnot(None))
-        .group_by(row.card_id, row.variant_type)
-        .subquery()
-    )
-
-
-def _incoming_per_print(user_id: int):
-    """Subquery `(catalog_id, variant_type, copies)`: the user's copies on
-    lists not received, per print."""
-    row = m.PurchaseListCard
-    return (
-        select(row.catalog_id, row.variant_type, func.sum(row.quantity).label("copies"))
-        .join(m.PurchaseList, m.PurchaseList.id == row.purchase_list_id)
-        .where(m.PurchaseList.user_id == user_id, m.PurchaseList.received_at.is_(None))
-        .group_by(row.catalog_id, row.variant_type)
-        .subquery()
-    )
 
 
 @router.get("/sets/{set_code}/cards", response_model=list[s.CatalogCardOut])
@@ -276,15 +107,8 @@ def list_set_cards(
     set_code: str, user: User = Depends(cards_user), db: Session = Depends(get_db)
 ):
     """Every card of a set, by number (numeric first, then the others)."""
-    cards = db.scalars(
-        select(m.CardCatalog)
-        .where(m.CardCatalog.set_code == set_code)
-        .options(selectinload(m.CardCatalog.variants))
-        .order_by(search.numeric_card_number().nulls_last(), m.CardCatalog.card_number)
-    ).all()
-    if not cards:
-        raise not_found("Set")
-    return [catalog_out(card, user.language) for card in cards]
+    with _http_errors():
+        return catalog.set_cards(db, user, set_code)
 
 
 # ── missing cards as text ────────────────────────────────────────────────────
@@ -293,85 +117,8 @@ def list_set_cards(
 MISSING_BLOCK_SIZE = 150
 
 
-def _missing_query(
-    user_id: int,
-    rarity: list[str] | None,
-    exclude_deck_allocated: bool,
-    include_incoming: bool,
-    variant_type: str,
-    set_codes: list[str] | None = None,
-):
-    """Cards printed in `variant_type` (of `set_codes`, else every set) the
-    user owns 0 times in that exact print; `exclude_deck_allocated` doesn't
-    count copies (of that print) in normal decks; `include_incoming` counts
-    copies on incoming purchase lists as owned."""
-    vq = m.CardVariantQuantity
-    owned_copies = (
-        select(vq.card_id, func.sum(vq.quantity).label("copies"))
-        .where(vq.variant_type == variant_type)
-        .group_by(vq.card_id)
-        .subquery()
-    )
-    have = func.coalesce(owned_copies.c.copies, 0)
-    query = (
-        select(m.CardCatalog)
-        .outerjoin(m.Card, _owned_by(user_id))
-        .outerjoin(owned_copies, owned_copies.c.card_id == m.Card.id)
-        .where(
-            m.CardCatalog.variants.any(
-                m.CardCatalogVariant.variant_type == variant_type
-            )
-        )
-    )
-    if set_codes is not None:
-        query = query.where(m.CardCatalog.set_code.in_(set_codes))
-    if exclude_deck_allocated:
-        in_decks = (
-            select(
-                m.DeckCard.card_id,
-                func.sum(m.DeckCard.quantity_in_deck).label("copies"),
-            )
-            .where(
-                m.DeckCard.card_id.isnot(None),
-                m.DeckCard.variant_type == variant_type,
-            )
-            .group_by(m.DeckCard.card_id)
-            .subquery()
-        )
-        query = query.outerjoin(in_decks, in_decks.c.card_id == m.Card.id)
-        have = have - func.coalesce(in_decks.c.copies, 0)
-    if include_incoming:
-        incoming = incoming_copies(user_id, variant_type)
-        query = query.outerjoin(incoming, incoming.c.catalog_id == m.CardCatalog.id)
-        have = have + func.coalesce(incoming.c.copies, 0)
-    query = query.where(have <= 0)
-    if rarity:
-        query = query.where(m.CardCatalog.rarity.in_(rarity))
-    return query
-
-
-def _selected_prints(variant_type: list[str] | None) -> list[str]:
-    """The selected prints, deduplicated in display order (default standard)."""
-    _check_variant_types(variant_type)
-    return sorted(set(variant_type or ["standard"]), key=variant_sort_key)
-
-
 def _print_label(variant_type: str) -> str:
     return variant_type.replace("_", " ").title()
-
-
-def _missing_line_order(line: tuple[m.CardCatalog, str], set_rank: dict[str, int]):
-    """By set (`set_rank`), then number (numeric first), then print."""
-    card, variant = line
-    number = card.card_number
-    numeric = int(number) if number.isdigit() else None
-    return (
-        set_rank[card.set_code],
-        numeric is None,
-        numeric or 0,
-        number,
-        variant_sort_key(variant),
-    )
 
 
 @router.get("/sets/missing/summary", response_model=list[s.SetMissingOut])
@@ -390,37 +137,16 @@ def sets_missing_summary(
 ):
     """Per set with something missing, the cards the export would list and
     the selected cards, one per (card, print)."""
-    totals: dict[str, int] = {}
-    missing: dict[str, int] = {}
-    for variant in _selected_prints(variant_type):
-        printed = (
-            select(m.CardCatalog.set_code, func.count())
-            .join(m.CardCatalogVariant)
-            .where(m.CardCatalogVariant.variant_type == variant)
-            .group_by(m.CardCatalog.set_code)
+    with _http_errors():
+        return catalog.missing_summary(
+            db,
+            user,
+            rarity=rarity,
+            variant_type=variant_type,
+            set_code=set_code,
+            exclude_deck_allocated=exclude_deck_allocated,
+            include_incoming=include_incoming,
         )
-        if rarity:
-            printed = printed.where(m.CardCatalog.rarity.in_(rarity))
-        if set_code:
-            printed = printed.where(m.CardCatalog.set_code.in_(set_code))
-        for code, count in db.execute(printed):
-            totals[code] = totals.get(code, 0) + count
-        cards = _missing_query(
-            user.id, rarity, exclude_deck_allocated, include_incoming, variant, set_code
-        ).subquery()
-        for code, count in db.execute(
-            select(cards.c.set_code, func.count()).group_by(cards.c.set_code)
-        ):
-            missing[code] = missing.get(code, 0) + count
-    return [
-        s.SetMissingOut(
-            set_code=code,
-            missing=count,
-            total=totals[code],
-            completion_percent=round((totals[code] - count) / totals[code] * 100),
-        )
-        for code, count in sorted(missing.items())
-    ]
 
 
 @router.post("/sets/missing/text", response_class=Response)
@@ -447,42 +173,26 @@ def export_sets_missing_text(
     the next one, and any other print has its own. Cardnexus refuses any line
     that isn't a card, so its lists are neither headed nor cut: one block
     per list."""
-    prints = _selected_prints(variant_type)
-    card = m.CardCatalog
-    # The Sets page's order: newest first, World Championships last.
-    known = db.scalars(
-        select(card.set_code)
-        .where(card.set_code.in_(body.set_codes))
-        .group_by(card.set_code, card.set_name)
-        .order_by(
-            case((func.max(card.series) == "World Championships", 1), else_=0),
-            desc(func.min(card.release_date)).nulls_last(),
-            card.set_name,
+    with _http_errors():
+        prints = catalog.selected_prints(variant_type)
+        missing = catalog.missing_cards(
+            db,
+            user,
+            body.set_codes,
+            prints=prints,
+            rarity=rarity,
+            exclude_deck_allocated=exclude_deck_allocated,
+            include_incoming=include_incoming,
         )
-    ).all()
-    unknown = sorted(set(body.set_codes) - set(known))
-    if unknown:
-        raise not_found(f"Set {', '.join(unknown)}")
-    set_rank = {code: i for i, code in enumerate(known)}
     # Standard never shares a list with a reverse, and all the reverses go
     # together, so each list is imported with a single print setting.
     lists: dict[str, list[tuple[m.CardCatalog, str]]] = {}
-    for variant in prints:
-        cards = db.scalars(
-            _missing_query(
-                user.id,
-                rarity,
-                exclude_deck_allocated,
-                include_incoming,
-                variant,
-                known,
-            )
-        ).all()
+    for card, variant in missing:
         key = "reverse" if variant.startswith("reverse") else variant
-        lists.setdefault(key, []).extend((card, variant) for card in cards)
+        lists.setdefault(key, []).append((card, variant))
     blocks = []
     for key in sorted(lists, key=variant_sort_key):
-        lines = sorted(lists[key], key=lambda line: _missing_line_order(line, set_rank))
+        lines = lists[key]
         label = " + ".join(
             _print_label(v) for v in prints if any(line[1] == v for line in lines)
         )
@@ -553,7 +263,8 @@ def list_missing_intervals(
     with `include_incoming`)."""
     requested = variant_type or ("reverse" if reverse else None)
     if requested is not None:
-        _check_variant_types([requested])
+        with _http_errors():
+            catalog.check_variant_types([requested])
     number = search.numeric_card_number()
     query = (
         select(
@@ -566,7 +277,7 @@ def list_missing_intervals(
             m.CardCatalog.rarity,
             m.Card.id.label("owned_card_id"),
         )
-        .outerjoin(m.Card, _owned_by(user.id))
+        .outerjoin(m.Card, catalog.owned_by(user.id))
         .where(number.isnot(None))
     )
     if requested:
@@ -588,7 +299,7 @@ def list_missing_intervals(
         )
 
     if include_incoming:
-        incoming = incoming_copies(user.id, requested)
+        incoming = catalog.incoming_copies(user.id, requested)
         query = query.add_columns(incoming.c.copies.label("incoming")).outerjoin(
             incoming, incoming.c.catalog_id == m.CardCatalog.id
         )
@@ -637,43 +348,34 @@ def list_missing_intervals(
 
 @router.get("/supertypes", response_model=list[str])
 def list_supertypes(_: User = Depends(cards_user), db: Session = Depends(get_db)):
-    column = m.CardCatalog.supertype
-    return db.scalars(
-        select(distinct(column)).where(column.isnot(None)).order_by(column)
-    ).all()
+    return catalog.supertypes(db)
 
 
 @router.get("/rarities", response_model=list[str])
 def list_rarities(_: User = Depends(cards_user), db: Session = Depends(get_db)):
-    column = m.CardCatalog.rarity
-    return db.scalars(
-        select(distinct(column)).where(column.isnot(None)).order_by(column)
-    ).all()
+    return catalog.rarities(db)
 
 
 @router.get("/variant-types", response_model=list[str])
 def list_variant_types(_: User = Depends(cards_user), db: Session = Depends(get_db)):
     """Non-standard prints present anywhere in the catalog, in display order."""
-    column = m.CardCatalogVariant.variant_type
-    types = db.scalars(select(distinct(column)).where(column != "standard")).all()
-    return sorted(types, key=variant_sort_key)
+    return catalog.variant_types(db)
 
 
 # ── one card ─────────────────────────────────────────────────────────────────
 
 
 def _catalog_card_or_404(db: Session, catalog_id: int) -> m.CardCatalog:
-    card = db.get(m.CardCatalog, catalog_id)
-    if card is None:
-        raise not_found("Card")
-    return card
+    with _http_errors():
+        return catalog.catalog_card(db, catalog_id)
 
 
 @router.get("/{catalog_id}", response_model=s.CatalogCardOut)
 def get_catalog_card(
     catalog_id: int, user: User = Depends(cards_user), db: Session = Depends(get_db)
 ):
-    return catalog_out(_catalog_card_or_404(db, catalog_id), user.language)
+    with _http_errors():
+        return catalog.get_card(db, user, catalog_id)
 
 
 @router.patch("/{catalog_id}", response_model=s.CatalogCardOut)
@@ -691,7 +393,7 @@ def update_catalog_card_name(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Name is empty")
     card.name = name
     db.commit()
-    return catalog_out(card, user.language)
+    return catalog.catalog_out(card, user.language)
 
 
 @router.get("/{catalog_id}/variants", response_model=list[s.CatalogVariantOut])

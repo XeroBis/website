@@ -12,11 +12,10 @@ from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from core.database import get_db
 from core.models import User
-from domains.cards import deck_rules, display, search
+from domains.cards import collection, deck_rules, search
 from domains.cards import models as m
 from domains.cards import schemas as s
 from domains.cards.access import cards_user, not_found, owned
-from domains.cards.variant_order import variant_sort_key
 
 logger = logging.getLogger(__name__)
 
@@ -78,14 +77,6 @@ def set_quantity(
     )
 
 
-def _with_details(query):
-    """Load what CardOut needs in batched queries."""
-    return query.options(
-        selectinload(m.Card.catalog_card).selectinload(m.CardCatalog.variants),
-        selectinload(m.Card.variant_quantities),
-    )
-
-
 def cards_for(
     db: Session, user_id: int, catalog_cards: dict[int, m.CardCatalog]
 ) -> dict[int, m.Card]:
@@ -94,7 +85,7 @@ def cards_for(
     cards = {
         card.catalog_id: card
         for card in db.scalars(
-            _with_details(select(m.Card)).where(
+            collection.with_details(select(m.Card)).where(
                 m.Card.user_id == user_id, m.Card.catalog_id.in_(catalog_cards)
             )
         )
@@ -124,89 +115,15 @@ def _prints_to_add(catalog_card: m.CardCatalog, item: s.CardAdd) -> list[str]:
 # ── output ───────────────────────────────────────────────────────────────────
 
 
-def _cards_out(
-    db: Session, cards: list[m.Card], language: str | None
-) -> list[s.CardOut]:
-    """CardOut for each card, with allocations and decks for all of them in
-    two grouped queries. `cards` need their details loaded (_with_details)."""
-    ids = [card.id for card in cards]
-    allocated: dict[int, dict[str, int]] = {}
-    for (card_id, variant), copies in deck_rules.allocated_by_print(db, ids).items():
-        allocated.setdefault(card_id, {})[variant] = copies
-    decks: dict[int, list[s.DeckUsage]] = {}
-    if ids:
-        rows = db.execute(
-            select(
-                m.DeckCard.card_id,
-                m.Deck.id,
-                m.Deck.name,
-                func.sum(m.DeckCard.quantity_in_deck),
-            )
-            .join(m.Deck, m.Deck.id == m.DeckCard.deck_id)
-            .where(m.DeckCard.card_id.in_(ids))
-            .group_by(m.DeckCard.card_id, m.Deck.id)
-            .order_by(m.Deck.name)
-        )
-        for card_id, deck_id, deck_name, copies in rows:
-            decks.setdefault(card_id, []).append(
-                s.DeckUsage(
-                    deck_id=deck_id, deck_name=deck_name, quantity_in_deck=copies
-                )
-            )
-
-    result = []
-    for card in cards:
-        catalog = card.catalog_card
-        scans = {v.variant_type: v for v in catalog.variants}
-        quantity = sum(vq.quantity for vq in card.variant_quantities)
-        by_print = allocated.get(card.id, {})
-        result.append(
-            s.CardOut(
-                id=card.id,
-                catalog_id=card.catalog_id,
-                variants=[
-                    s.OwnedVariantOut(
-                        variant_type=vq.variant_type,
-                        quantity=vq.quantity,
-                        image_path_fr=getattr(
-                            scans.get(vq.variant_type), "image_path_fr", None
-                        ),
-                        image_path_us=getattr(
-                            scans.get(vq.variant_type), "image_path_us", None
-                        ),
-                    )
-                    for vq in card.variant_quantities
-                ],
-                quantity=quantity,
-                created_at=card.created_at,
-                name=display.card_name(catalog, language),
-                set_name=display.set_name(
-                    catalog.set_name, catalog.set_name_fr, language
-                ),
-                set_code=catalog.set_code,
-                card_number=catalog.card_number,
-                image_path=display.image_path(catalog, language),
-                supertype=catalog.supertype,
-                rarity=catalog.rarity,
-                series=catalog.series,
-                card_count=catalog.card_count,
-                release_date=catalog.release_date,
-                allocated=sum(by_print.values()),
-                allocated_variants=by_print,
-                available=quantity - sum(by_print.values()),
-                decks=decks.get(card.id, []),
-            )
-        )
-    return result
-
-
 def _reloaded(db: Session, cards: list[m.Card]) -> list[m.Card]:
     """The same cards after a commit, details reloaded in one go, same
     order."""
     ids = [card.id for card in cards]
     by_id = {
         card.id: card
-        for card in db.scalars(_with_details(select(m.Card)).where(m.Card.id.in_(ids)))
+        for card in db.scalars(
+            collection.with_details(select(m.Card)).where(m.Card.id.in_(ids))
+        )
     }
     return [by_id[card_id] for card_id in ids]
 
@@ -234,7 +151,7 @@ def list_cards(
     )
     if set_code:
         query = query.where(m.CardCatalog.set_code == set_code)
-    return _cards_out(db, db.scalars(query).all(), user.language)
+    return collection.cards_out(db, db.scalars(query).all(), user.language)
 
 
 @router.get("/filter-options", response_model=s.CollectionFilterOptions)
@@ -242,41 +159,7 @@ def collection_filter_options(
     user: User = Depends(cards_user), db: Session = Depends(get_db)
 ):
     """Sets, rarities and non-standard prints the user owns."""
-    owned_catalog = select().select_from(m.Card).join(m.Card.catalog_card)
-    owned_catalog = owned_catalog.where(m.Card.user_id == user.id)
-    sets = db.execute(
-        owned_catalog.add_columns(
-            m.CardCatalog.set_code,
-            m.CardCatalog.set_name,
-            func.max(m.CardCatalog.set_name_fr).label("set_name_fr"),
-        ).group_by(m.CardCatalog.set_code, m.CardCatalog.set_name)
-    ).all()
-    rarity = m.CardCatalog.rarity
-    rarities = db.scalars(
-        owned_catalog.add_columns(rarity)
-        .where(rarity.isnot(None))
-        .distinct()
-        .order_by(rarity)
-    ).all()
-    variant = m.CardVariantQuantity.variant_type
-    prints = db.scalars(
-        select(variant)
-        .distinct()
-        .join(m.Card, m.Card.id == m.CardVariantQuantity.card_id)
-        .where(m.Card.user_id == user.id, variant != "standard")
-    ).all()
-    set_options = [
-        s.SetOption(
-            set_code=row.set_code,
-            set_name=display.set_name(row.set_name, row.set_name_fr, user.language),
-        )
-        for row in sets
-    ]
-    return s.CollectionFilterOptions(
-        sets=sorted(set_options, key=lambda o: (o.set_name.lower(), o.set_code)),
-        rarities=rarities,
-        owned_variant_types=sorted(prints, key=variant_sort_key),
-    )
+    return collection.filter_options(db, user)
 
 
 @router.get("/search", response_model=s.CardPage)
@@ -301,82 +184,20 @@ def search_collection(
 ):
     """The Collection page: the catalog browse's filters and sorts over the
     user's cards, plus availability and owned prints."""
-    vq = m.CardVariantQuantity
-    owned_copies = (
-        select(vq.card_id, func.sum(vq.quantity).label("quantity"))
-        .join(m.Card, m.Card.id == vq.card_id)
-        .where(m.Card.user_id == user.id)
-        .group_by(vq.card_id)
-        .subquery()
-    )
-    in_decks = (
-        select(
-            m.DeckCard.card_id,
-            func.sum(m.DeckCard.quantity_in_deck).label("allocated"),
-        )
-        .join(m.Card, m.Card.id == m.DeckCard.card_id)
-        .where(m.Card.user_id == user.id)
-        .group_by(m.DeckCard.card_id)
-        .subquery()
-    )
-    conditions = [
-        m.Card.user_id == user.id,
-        *search.card_filters(
-            search_term, set_code, set_name, supertype, rarity, card_number
-        ),
-    ]
-    if variant_type:
-        conditions.append(
-            m.Card.variant_quantities.any(vq.variant_type.in_(variant_type))
-        )
-    if available:
-        spare = owned_copies.c.quantity - func.coalesce(in_decks.c.allocated, 0)
-        conditions.append(spare > 0 if available == "available" else spare <= 0)
-
-    def filtered(*columns):
-        # owned_copies and in_decks have one row per card, so the joins add
-        # no duplicates for the window sums to count twice.
-        return (
-            select(*columns)
-            .select_from(m.Card)
-            .join(m.Card.catalog_card)
-            .join(owned_copies, owned_copies.c.card_id == m.Card.id)
-            .outerjoin(in_decks, in_decks.c.card_id == m.Card.id)
-            .where(*conditions)
-        )
-
-    rows = db.execute(
-        filtered(
-            m.Card,
-            func.count().over().label("total"),
-            func.sum(owned_copies.c.quantity).over().label("total_quantity"),
-        )
-        .options(
-            contains_eager(m.Card.catalog_card).selectinload(m.CardCatalog.variants),
-            selectinload(m.Card.variant_quantities),
-        )
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
-    if rows:
-        total, total_quantity = rows[0].total, rows[0].total_quantity
-    else:
-        total, total_quantity = db.execute(
-            filtered(func.count(), func.coalesce(func.sum(owned_copies.c.quantity), 0))
-        ).one()
-    collection_total = db.scalar(
-        select(func.coalesce(func.sum(vq.quantity), 0))
-        .join(m.Card, m.Card.id == vq.card_id)
-        .where(m.Card.user_id == user.id)
-    )
-    return s.CardPage(
-        total=total,
+    return collection.search_cards(
+        db,
+        user,
+        search_term=search_term,
+        set_code=set_code,
+        set_name=set_name,
+        supertype=supertype,
+        rarity=rarity,
+        card_number=card_number,
+        variant_type=variant_type,
+        available=available,
+        sort=sort,
         page=page,
         page_size=page_size,
-        total_quantity=total_quantity,
-        collection_total_quantity=collection_total,
-        items=_cards_out(db, [row[0] for row in rows], user.language),
     )
 
 
@@ -390,51 +211,8 @@ def collection_history(
 ):
     """Every ownership change, newest first; `search` matches the card name
     like the catalog search."""
-    history = m.CollectionHistory
-    conditions = [history.user_id == user.id]
-    if search_term:
-        conditions.append(search.name_filter(search_term))
-    query = (
-        select(history, m.CardCatalog)
-        .join(m.CardCatalog, m.CardCatalog.id == history.catalog_id)
-        .where(*conditions)
-    )
-    rows = db.execute(
-        query.add_columns(func.count().over().label("total"))
-        .order_by(history.created_at.desc(), history.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
-    if rows:
-        total = rows[0].total
-    else:
-        total = db.scalar(
-            select(func.count())
-            .select_from(history)
-            .join(m.CardCatalog, m.CardCatalog.id == history.catalog_id)
-            .where(*conditions)
-        )
-    language = user.language
-    return s.CollectionHistoryPage(
-        total=total,
-        page=page,
-        page_size=page_size,
-        items=[
-            s.CollectionHistoryOut(
-                id=entry.id,
-                catalog_id=entry.catalog_id,
-                variant_type=entry.variant_type,
-                action=entry.action,
-                source=entry.source,
-                old_quantity=entry.old_quantity,
-                new_quantity=entry.new_quantity,
-                created_at=entry.created_at,
-                name=display.card_name(card, language),
-                set_name=display.set_name(card.set_name, card.set_name_fr, language),
-                image_path=display.image_path(card, language),
-            )
-            for entry, card, _ in rows
-        ],
+    return collection.history(
+        db, user, search_term=search_term, page=page, page_size=page_size
     )
 
 
@@ -573,7 +351,7 @@ def add_card(
             "manual",
         )
     db.commit()
-    return _cards_out(db, _reloaded(db, [card]), user.language)[0]
+    return collection.cards_out(db, _reloaded(db, [card]), user.language)[0]
 
 
 @router.post(
@@ -628,7 +406,7 @@ def bulk_add_cards(
         )
     db.commit()
     result = _reloaded(db, [cards[catalog_id] for catalog_id in catalog_ids])
-    return _cards_out(db, result, user.language)
+    return collection.cards_out(db, result, user.language)
 
 
 # ── reset ────────────────────────────────────────────────────────────────────
@@ -696,7 +474,7 @@ def get_card(
     card_id: int, user: User = Depends(cards_user), db: Session = Depends(get_db)
 ):
     card = _owned_card(db, card_id, user.id)
-    return _cards_out(db, [card], user.language)[0]
+    return collection.cards_out(db, [card], user.language)[0]
 
 
 @router.put("/{card_id}", response_model=s.CardOut | None)
@@ -733,7 +511,7 @@ def set_card_quantity(
         db.commit()
         return None
     db.commit()
-    return _cards_out(db, _reloaded(db, [card]), user.language)[0]
+    return collection.cards_out(db, _reloaded(db, [card]), user.language)[0]
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)

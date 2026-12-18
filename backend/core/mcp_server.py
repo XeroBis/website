@@ -124,10 +124,11 @@ async def _scope_tools(ctx: ServerRequestContext, call_next: CallNext) -> Handle
 server = MCPServer(
     "alanbignon.com",
     instructions=(
-        "Your data on alanbignon.com (media library for now). Every tool reads "
-        "or changes only the data of the user whose token is used. Ids come from the list "
-        "tools. A title may also have a French version (title_fr). A field with no "
-        "value is left out of an answer."
+        "Your data on alanbignon.com: media library, Pokémon card collection. "
+        "Every tool reads or changes only the data of the user whose token is "
+        "used. Ids come from the list and search tools. A title or name may also "
+        "have a French version (title_fr, name_fr). A field with no value is left "
+        "out of an answer."
     ),
     middleware=[_scope_tools],
 )

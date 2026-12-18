@@ -259,12 +259,9 @@
   gap: var(--space-2);
 }
 
-// Sale mode: a panel fixed on the right, like Browse's "Add to collection".
+// Sale mode: a panel floating over the cards, top right until the user drags
+// it by its header (DraggablePanelDirective); a bottom bar on phones.
 $sale-panel-width: 300px;
-
-.set-detail-page.with-sale-panel {
-  margin-right: calc(#{$sale-panel-width} + var(--space-4));
-}
 
 .sale-panel {
   position: fixed;
@@ -292,7 +289,13 @@ $sale-panel-width: 300px;
   color: inherit;
   background: none;
   border: none;
-  cursor: default;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
 
   .card-count {
     font-weight: 400;
@@ -407,7 +410,6 @@ $sale-panel-width: 300px;
 
 @media (max-width: 900px) {
   .set-detail-page.with-sale-panel {
-    margin-right: 0;
     padding-bottom: 5rem;
   }
 
@@ -445,6 +447,12 @@ $sale-panel-width: 300px;
   .sale-panel-header {
     margin-bottom: 0;
     cursor: pointer;
+    touch-action: auto;
+    user-select: auto;
+
+    &:active {
+      cursor: pointer;
+    }
 
     &::after {
       content: '▲';

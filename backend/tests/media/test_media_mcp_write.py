@@ -9,8 +9,9 @@ import jsonschema
 import pytest
 
 from core.mcp_catalog import TOOLS
+from tests.mcp_client import Mcp, new_token
 from tests.media.conftest import BOOKS, URL, gb_book, gb_volume, tmdb_film
-from tests.media.test_media_mcp import Mcp, changed, has_null, new_token
+from tests.media.test_media_mcp import changed, has_null
 from tests.media.test_media_webtoons import ANILIST, anilist_details, anilist_media
 
 READ_TOOLS = [t.name for t in TOOLS if t.app == "media" and t.access == "read"]

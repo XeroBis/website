@@ -14,9 +14,6 @@
  * not a real tier. */
 const RARITY_CATEGORY_OVERRIDES: Record<string, string> = {
   'Amazing Rare': 'Ultra Rare',
-  // The DATA source uses the French label, while the manually supplied
-  // icon follows the English category filename (`futurist-rare.png`).
-  'Futuriste Rare': 'Futurist Rare',
   'Holo Rare V': 'Ultra Rare',
   'Holo Rare VMAX': 'Ultra Rare',
   'Holo Rare VSTAR': 'Ultra Rare',
@@ -32,9 +29,6 @@ const RARITY_CATEGORY_OVERRIDES: Record<string, string> = {
   'Rare Prism Star': 'Ultra Rare',
   'Rare Shining': 'Ultra Rare',
   'Rare ShinyGX': 'Ultra Rare',
-  // The imported label is abbreviated, while its manually supplied icon
-  // uses the expanded category filename (`rgb-rare.png`).
-  RGB: 'RGB Rare',
   'Shiny Rare V or VMAX': 'Ultra Rare',
   'Special Full Art': 'Rare Secret',
   'Trainer Gallery Holo Rare': 'Rare Secret',
@@ -75,8 +69,8 @@ const RARITY_CATEGORY_ORDER: string[] = [
   'Black White Rare',
   'Mega Attack Rare',
   'Mega Hyper Rare',
-  'Futurist Rare',
-  'Secrète',
+  'Futuristic Rare',
+  'Classic Collection',
   'RGB Rare',
   'Promo',
   'No Rarity',
