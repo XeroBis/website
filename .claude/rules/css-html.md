@@ -35,7 +35,7 @@ paths:
 - **Nothing jumps when a state changes.** A field error, message, spinner, badge or button whose text changes has its space reserved (`min-height`, `visibility`, fixed width of a loading button) or sits in an overlay. ([source](https://web.dev/articles/cls))
 - Design every screen for all its states, not only the initial one: empty, loading, field errors (form sent empty), server error, long text, empty list, full list, 320 px, dark mode.
 - Images, avatars and icons have explicit dimensions; long text is truncated (`text-overflow`) or wraps, never overflows.
-- Claude doesn't launch the app to check visuals (no `run` skill in this project). When a change is visual, list the states to check in the PR description and ask the user to check them.
+- Claude checks a visual change with the `screenshot` skill (never the `run` skill): desktop and phone, every state the change touches, dark mode when colours change. It reads the shots and fixes what's wrong; the PR description still lists the states for the user to look at.
 
 ## Learned from official docs
 <!-- Filled by the learn-doc skill: one line per rule, with source link and date. -->

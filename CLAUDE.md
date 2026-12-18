@@ -48,4 +48,4 @@ The app itself runs in Docker (`make up HOT=<app>`). The backend container runs 
 
 ## No `run` Skill
 
-**Never invoke the `run` skill in this project.** To verify a change, use the test suites, the container logs, or ask the user how they'd like it checked.
+**Never invoke the `run` skill in this project.** To verify a change, use the test suites and the container logs; for a visual frontend change, the `screenshot` skill (Playwright on the host, shots read by Claude). Otherwise ask the user how they'd like it checked.
