@@ -187,12 +187,14 @@ def search_cards(
     variant_type: Sequence[str] | None = None,
     available: Availability | None = None,
     sort: str = "name_asc",
+    name_language: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> s.CardPage:
     """The Collection page: the catalog browse's filters and sorts over the
     user's cards, plus availability (some copy outside decks, or none) and
-    owned prints (`variant_type`)."""
+    owned prints (`variant_type`). Name sorts follow `name_language`
+    (default the account's language)."""
     vq = m.CardVariantQuantity
     owned_copies = (
         select(vq.card_id, func.sum(vq.quantity).label("quantity"))
@@ -247,7 +249,9 @@ def search_cards(
             contains_eager(m.Card.catalog_card).selectinload(m.CardCatalog.variants),
             selectinload(m.Card.variant_quantities),
         )
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
+        .order_by(
+            *search.order_by(sort, search.name_column(name_language or user.language))
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()

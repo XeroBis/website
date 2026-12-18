@@ -69,6 +69,13 @@ IncludeIncoming = Annotated[
     bool,
     Field(description="Copies on purchase lists not received yet count as owned"),
 ]
+NameLang = Annotated[
+    Literal["en", "fr"],
+    Field(
+        description="The name name_asc and name_desc sort on: en, or fr (the "
+        "English name when a card has no French one)"
+    ),
+]
 ExcludeDecks = Annotated[
     bool,
     Field(description="Copies in decks don't count as owned (only spare copies)"),
@@ -155,6 +162,7 @@ def cards_search_catalog(
         list[str] | None, Field(description="Pokémon, Trainer or Energy")
     ] = None,
     sort: Annotated[Sort, Field(description="Order of the results")] = "name_asc",
+    name_lang: NameLang = "en",
     page: Page = 1,
     page_size: PageSize = PAGE_SIZE,
 ) -> s.CatalogResults:
@@ -170,6 +178,7 @@ def cards_search_catalog(
             card_number=number,
             variant_type=prints,
             sort=sort,
+            name_language=name_lang,
             page=page,
             page_size=page_size,
         )
@@ -236,6 +245,7 @@ def cards_search_collection(
         ),
     ] = None,
     sort: Annotated[Sort, Field(description="Order of the results")] = "name_asc",
+    name_lang: NameLang = "en",
     page: Page = 1,
     page_size: PageSize = PAGE_SIZE,
 ) -> s.CollectionResults:
@@ -252,6 +262,7 @@ def cards_search_collection(
             variant_type=prints,
             available=available,
             sort=sort,
+            name_language=name_lang,
             page=page,
             page_size=page_size,
         )

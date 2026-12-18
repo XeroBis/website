@@ -171,6 +171,25 @@ def test_search_catalog_pages_and_filters(client, cat, alice_mcp):
     assert route["total"] == first["total"]
 
 
+def test_name_sorts_follow_name_lang(client, cat, alice_mcp):
+    add(client, cat["sprigatito"])
+    add(client, cat["fuecoco"])
+    for tool in ("cards_search_catalog", "cards_search_collection"):
+        english = alice_mcp.result(tool, set_code="SVI", rarity=["Common"])
+        assert [c["name"] for c in english["cards"]] == ["Fuecoco", "Sprigatito"]
+        french = alice_mcp.result(
+            tool, set_code="SVI", name_lang="fr", rarity=["Common"]
+        )
+        assert [c["name_fr"] for c in french["cards"]] == ["Chochodile", "Poussacha"]
+        backwards = alice_mcp.result(
+            tool, set_code="SVI", sort="name_desc", name_lang="fr", rarity=["Common"]
+        )
+        assert [c["name_fr"] for c in backwards["cards"]] == [
+            "Poussacha",
+            "Chochodile",
+        ]
+
+
 def test_an_unknown_print_is_a_tool_error(cat, alice_mcp):
     answer = alice_mcp.call("cards_search_catalog", prints=["golden"])["result"]
     assert answer["isError"] is True

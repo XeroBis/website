@@ -108,11 +108,13 @@ def browse(
     card_number: str | None = None,
     variant_type: Sequence[str] | None = None,
     sort: str = "name_asc",
+    name_language: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> s.CatalogPage:
     """One page of the catalog under the browse filters; `variant_type`:
-    cards printed in one of these prints."""
+    cards printed in one of these prints. Name sorts follow `name_language`
+    (default the account's language)."""
     conditions = search.card_filters(
         search_term, set_code, set_name, supertype, rarity, card_number
     )
@@ -129,7 +131,9 @@ def browse(
         select(m.CardCatalog, func.count().over().label("total"))
         .where(*conditions)
         .options(selectinload(m.CardCatalog.variants))
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
+        .order_by(
+            *search.order_by(sort, search.name_column(name_language or user.language))
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
