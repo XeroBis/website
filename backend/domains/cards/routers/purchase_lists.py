@@ -23,20 +23,6 @@ def invalid(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
-def incoming_copies(user_id: int, variant_type: str | None = None):
-    """Subquery `(catalog_id, copies)`: the user's copies on lists not
-    received, over every print or only `variant_type`."""
-    row = m.PurchaseListCard
-    query = (
-        select(row.catalog_id, func.sum(row.quantity).label("copies"))
-        .join(m.PurchaseList, m.PurchaseList.id == row.purchase_list_id)
-        .where(m.PurchaseList.user_id == user_id, m.PurchaseList.received_at.is_(None))
-    )
-    if variant_type is not None:
-        query = query.where(row.variant_type == variant_type)
-    return query.group_by(row.catalog_id).subquery()
-
-
 # ── loading and output ───────────────────────────────────────────────────────
 
 

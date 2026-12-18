@@ -50,6 +50,9 @@ website/
 │   │   ├── cards/              #   /api/cards routes, `cards` schema models,
 │   │   │                       #   variant_order.py (print variants + display order), access.py, names.py (name
 │   │   │                       #   normalization), display.py (FR/EN display fields), search.py (name match + sorts),
+│   │   │                       #   catalog.py + collection.py (read side: browse, one card, filter values, set
+│   │   │                       #   completion, missing cards; collection search, filter options, history; FastAPI-free,
+│   │   │                       #   shared by the routes and the MCP tools),
 │   │   │                       #   routers/ (catalog, catalog_admin, images, collection, decks, …),
 │   │   │                       #   refresh/ (catalog jobs: source.py parses the saved HTML, html_import, scans,
 │   │   │                       #   thumbnails, set_assets, variant_icons, card_details via http.py (httpx2), jobs.py
