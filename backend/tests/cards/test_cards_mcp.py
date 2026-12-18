@@ -182,6 +182,7 @@ def test_get_card_with_decks_and_availability(client, cat, alice_mcp):
     put_in_deck(make_deck(client.user_id), card["id"], 2)
     answer = alice_mcp.result("cards_get_card", card_id=cat["fuecoco"])
     assert answer["owned"] == {"standard": 3}
+    assert answer["quantity"] == 3
     assert answer["in_decks"] == {"standard": 2}
     assert answer["available"] == 1
     assert answer["series"] == "Scarlet & Violet"
@@ -192,6 +193,7 @@ def test_get_card_with_decks_and_availability(client, cat, alice_mcp):
 def test_get_card_not_owned_and_unknown(cat, alice_mcp):
     answer = alice_mcp.result("cards_get_card", card_id=cat["pikachu"])
     assert "owned" not in answer and "available" not in answer
+    assert "quantity" not in answer
     assert "name_fr" not in answer  # same as the English name
     error = alice_mcp.call("cards_get_card", card_id=999_999)["result"]
     assert error["isError"] is True
@@ -237,6 +239,19 @@ def test_list_sets_matches_the_route(client, cat, alice_mcp):
     assert only == {"total": 0, "sets": []}
 
 
+def test_list_sets_leaves_out_promos_energies_and_worlds(cat, alice_mcp):
+    add_catalog_card(set_code="SVP", set_name="Promos Scarlet & Violet")
+    add_catalog_card(set_code="SVE", set_name="Scarlet & Violet Energy")
+    add_catalog_card(set_code="Energies", set_name="Energies", series="Energies")
+    add_catalog_card(
+        set_code="WC24",
+        set_name="World Championships 2024",
+        series="World Championships",
+    )
+    sets = alice_mcp.result("cards_list_sets")["sets"]
+    assert [s["set_code"] for s in sets] == ["PAL", "SVI"]
+
+
 def test_list_sets_cuts_by_rarity_not_card_count(client, alice_mcp):
     # The catalog's card_count counts the secret rares too.
     add_catalog_card(set_code="BLK", card_number="1", card_count=2)
@@ -276,11 +291,11 @@ def test_set_missing_in_order_with_incoming(client, cat, alice_mcp):
     )
     assert r.status_code == 201, r.text
     answer = alice_mcp.result("cards_set_missing", set_codes=["SVI", "PAL"])
-    # PAL first (newer), then by number; Pikachu is incoming, so not missing.
+    # PAL first (newer), then by number; Pikachu is incoming, so not missing;
+    # the Special Illustration Rare is past the normal numbering.
     assert [(c["set_code"], c["number"]) for c in answer["cards"]] == [
         ("PAL", "58"),
         ("SVI", "1"),
-        ("SVI", "3"),
     ]
     assert answer["cards"][1]["name_fr"] == "Poussacha"
     assert answer["cards"][1]["print"] == "standard"
@@ -295,7 +310,21 @@ def test_set_missing_in_order_with_incoming(client, cat, alice_mcp):
         ("1", "reverse"),
         ("2", "reverse"),
     }
-    paged = alice_mcp.result("cards_set_missing", set_codes=["SVI"], page_size=1)
+    both = alice_mcp.result(
+        "cards_set_missing", set_codes=["SVI"], prints=["reverse", "standard"]
+    )
+    assert [(c["number"], c["print"]) for c in both["cards"]] == [
+        ("1", "standard"),
+        ("1", "reverse"),
+        ("2", "reverse"),
+    ]
+    secret = alice_mcp.result(
+        "cards_set_missing", set_codes=["SVI"], rarity=["Special Illustration Rare"]
+    )
+    assert [c["number"] for c in secret["cards"]] == ["3"]
+    paged = alice_mcp.result(
+        "cards_set_missing", set_codes=["SVI"], prints=["reverse"], page_size=1
+    )
     assert paged["total"] == 2 and paged["next_page"] == 2
 
 
@@ -348,7 +377,7 @@ def test_another_users_collection_is_never_seen(client, other_client, cat):
         )
         assert svi["completion_owned"] == 0
         missing = bob.result("cards_set_missing", set_codes=["SVI"])
-        assert missing["total"] == 3
+        assert missing["total"] == 2
     finally:
         bob.close()
 

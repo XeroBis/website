@@ -1133,6 +1133,8 @@ class CardDetail(CatalogResult):
     release_date: date | None = None
     # The set's normal numbering (secret rares are numbered past it).
     set_card_count: int | None = None
+    # Copies over every print; left out when not owned.
+    quantity: int | None = None
     # Copies in the user's normal decks, per print; left out when none.
     in_decks: dict[str, int] | None = None
     # Copies outside decks, over every print; left out when not owned.

@@ -24,18 +24,21 @@ from core.mcp_server import mcp_tool, tool_user
 from domains.cards import catalog, collection
 from domains.cards import models as m
 from domains.cards import schemas as s
+from domains.cards.refresh.source import ENERGIES_SERIES, WORLD_CHAMPIONSHIPS_SERIES
 from domains.cards.variant_order import variant_sort_key
 
 APP = "cards"
 PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
-MISSING_PAGE_SIZE = 100
-MAX_MISSING_PAGE_SIZE = 500
 MAX_SETS = 10
 # What the Sets page and a set page select at first: the cards up to Double
 # Rare, the set's normal numbering (frontend `set-filter-defaults.util.ts`).
 # The catalog's card_count includes the secret rares, so it can't be the cut.
 SET_PAGE_RARITIES = ("Common", "Uncommon", "Rare", "Pikachu rare", "Double Rare")
+# Left out of cards_list_sets: promos and energies have no set to complete,
+# and World Championships decks are reprints.
+UNLISTED_SERIES = (ENERGIES_SERIES, WORLD_CHAMPIONSHIPS_SERIES)
+UNLISTED_SETS = ("SVP", "SVE", "MEP", "PRSWSH")
 
 type Sort = Literal[
     "name_asc",
@@ -54,6 +57,13 @@ PageSize = Annotated[int, Field(ge=1, le=MAX_PAGE_SIZE, description="Cards per p
 Rarities = Annotated[
     list[str] | None,
     Field(description="Exact rarities, as cards_list_filters gives them"),
+]
+SetRarities = Annotated[
+    list[str] | None,
+    Field(
+        description="Exact rarities, as cards_list_filters gives them "
+        f"(default {', '.join(SET_PAGE_RARITIES)})"
+    ),
 ]
 IncludeIncoming = Annotated[
     bool,
@@ -193,6 +203,7 @@ def cards_get_card(
         return s.CardDetail(
             **_brief_fields(card),
             owned=_in_order(owned) or None,
+            quantity=mine.quantity if mine else None,
             series=card.series,
             release_date=card.release_date,
             set_card_count=card.card_count,
@@ -274,13 +285,7 @@ def cards_list_sets(
             description="Only one series, e.g. Scarlet & Violet (cards_list_filters)"
         ),
     ] = None,
-    rarity: Annotated[
-        list[str] | None,
-        Field(
-            description="Exact rarities, as cards_list_filters gives them "
-            f"(default {', '.join(SET_PAGE_RARITIES)})"
-        ),
-    ] = None,
+    rarity: SetRarities = None,
     prints: Annotated[
         list[str] | None,
         Field(
@@ -325,7 +330,9 @@ def cards_list_sets(
             completion_percent=row.completion_percent,
         )
         for row in sets
-        if series is None or row.series == series
+        if (series is None or row.series == series)
+        and row.series not in UNLISTED_SERIES
+        and row.set_code not in UNLISTED_SETS
     ]
     return s.SetList(total=len(briefs), sets=briefs)
 
@@ -343,15 +350,16 @@ def cards_set_missing(
     ],
     prints: Annotated[
         list[str] | None,
-        Field(description="The prints to check, each on its own (default standard)"),
+        Field(
+            description="The prints to check, each on its own (default standard), "
+            "e.g. standard and reverse"
+        ),
     ] = None,
-    rarity: Rarities = None,
+    rarity: SetRarities = None,
     include_incoming: IncludeIncoming = True,
     exclude_deck_copies: ExcludeDecks = False,
     page: Page = 1,
-    page_size: Annotated[
-        int, Field(ge=1, le=MAX_MISSING_PAGE_SIZE, description="Cards per page")
-    ] = MISSING_PAGE_SIZE,
+    page_size: PageSize = PAGE_SIZE,
 ) -> s.MissingCards:
     with tool_user(ctx, APP) as (db, user), _catalog_errors():
         lines = catalog.missing_cards(
@@ -359,7 +367,7 @@ def cards_set_missing(
             user,
             set_codes,
             prints=catalog.selected_prints(prints),
-            rarity=rarity,
+            rarity=rarity or list(SET_PAGE_RARITIES),
             exclude_deck_allocated=exclude_deck_copies,
             include_incoming=include_incoming,
         )
