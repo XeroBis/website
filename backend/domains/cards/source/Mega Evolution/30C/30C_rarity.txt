@@ -155,38 +155,38 @@ id,rarity,supertype
 154,Special Illustration Rare,Pokémon
 155,Special Illustration Rare,Pokémon
 156,Special Illustration Rare,Pokémon
-157,Futuriste Rare,Pokémon
-158,Futuriste Rare,Pokémon
-159,Secrète,Pokémon
-160,Secrète,Pokémon
-161,Secrète,Trainer
-162,Secrète,Pokémon
-163,Secrète,Pokémon
-164,Secrète,Pokémon
-165,Secrète,Pokémon
-166,Secrète,Pokémon
-167,Secrète,Pokémon
-168,Secrète,Pokémon
-169,Secrète,Pokémon
-170,Secrète,Pokémon
-171,Secrète,Pokémon
-172,Secrète,Pokémon
-173,Secrète,Pokémon
-174,Secrète,Pokémon
-175,Secrète,Pokémon
-176,Secrète,Trainer
-177,Secrète,Pokémon
-178,Secrète,Pokémon
-179,Secrète,Pokémon
-180,Secrète,Pokémon
-181,Secrète,Pokémon
-182,Secrète,Pokémon
-183,Secrète,Pokémon
-184,Secrète,Pokémon
-185,Secrète,Pokémon
-186,Secrète,Pokémon
-187,Secrète,Pokémon
-188,Secrète,Pokémon
-189,RGB,Pokémon
-190,RGB,Pokémon
-191,RGB,Pokémon
+157,Futuristic Rare,Pokémon
+158,Futuristic Rare,Pokémon
+159,Classic Collection,Pokémon
+160,Classic Collection,Pokémon
+161,Classic Collection,Trainer
+162,Classic Collection,Pokémon
+163,Classic Collection,Pokémon
+164,Classic Collection,Pokémon
+165,Classic Collection,Pokémon
+166,Classic Collection,Pokémon
+167,Classic Collection,Pokémon
+168,Classic Collection,Pokémon
+169,Classic Collection,Pokémon
+170,Classic Collection,Pokémon
+171,Classic Collection,Pokémon
+172,Classic Collection,Pokémon
+173,Classic Collection,Pokémon
+174,Classic Collection,Pokémon
+175,Classic Collection,Pokémon
+176,Classic Collection,Trainer
+177,Classic Collection,Pokémon
+178,Classic Collection,Pokémon
+179,Classic Collection,Pokémon
+180,Classic Collection,Pokémon
+181,Classic Collection,Pokémon
+182,Classic Collection,Pokémon
+183,Classic Collection,Pokémon
+184,Classic Collection,Pokémon
+185,Classic Collection,Pokémon
+186,Classic Collection,Pokémon
+187,Classic Collection,Pokémon
+188,Classic Collection,Pokémon
+189,RGB Rare,Pokémon
+190,RGB Rare,Pokémon
+191,RGB Rare,Pokémon
