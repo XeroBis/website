@@ -20,6 +20,7 @@ allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git fetc
 3. **Size**: changed lines excluding `backend/alembic/versions/*`, `uv.lock`, `package-lock.json`, `**/i18n/*.json` (`git diff --numstat origin/main...HEAD`). Over 200: mention it; over 1000: recommend splitting and ask before going on. Flag a mix of topics (refactor + feature).
 4. **Docs**: if the diff changes behaviour, data model, structure or a tech choice and touches nothing in `documentation/`, stop and fix that first (CLAUDE.md "Documentation Rule").
 5. **Checks**: `make lint` (it auto-fixes: if it changes files, commit them with the `commit` skill), `make b-test` if `backend/` changed (needs `docker compose up -d db`), `make f-test` if `frontend/` changed. On failure: stop, show the errors, fix them on the branch.
+   - **Screenshots**: if the diff changes what a page looks like (`frontend/projects/**` templates, styles or components), run the `screenshot` skill on the states it touches and fix what the shots show wrong before going on.
 6. **Issue**: number from the branch name (`feature/12-…` → 12); `gh issue view <n>` to check the PR covers its Acceptance list. Mention anything left out.
 7. **Title**: commit format (`feat(media): wishlist of books to buy`); the app scope rule from CLAUDE.md applies.
 8. **Body**, a few lines, no template, no AI mention:

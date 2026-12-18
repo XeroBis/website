@@ -82,7 +82,8 @@ website/
 │                               #   msmtprc.template, dumps/ (gitignored)
 ├── .claude/                    # Claude Code setup: settings.json (hooks, permissions), hooks/ (git guard, env-file
 │                               #   guard, format on edit, ruff before each reply, issue context at session start),
-│                               #   rules/ (per-path coding rules), skills/ (issue, issues, branch, commit, pr, review-pr…),
+│                               #   rules/ (per-path coding rules), skills/ (issue, issues, branch, commit, pr, review-pr,
+│                               #   screenshot…),
 │                               #   worktrees/ (git worktrees, gitignored)
 ├── .github/workflows/ci.yml    # lint + backend + frontend tests; on main, then SSH deploy
 ├── .github/workflows/audit.yml # pip-audit + npm audit of runtime deps (push to main, weekly)
@@ -197,3 +198,11 @@ The saved pokecardex HTML the catalog is imported from is tracked in the repo (`
 - Every compiler runs with `NODE_OPTIONS=--max-old-space-size=768` (raise it if a build runs out of memory), `NG_BUILD_MAX_WORKERS=1` and `NG_BUILD_PARALLEL_TS=0`; type checking stays on.
 
 The container takes about 1.3 GiB, against about 4.5 GiB when all six apps ran `ng serve`.
+
+### Screenshots (screenshot skill)
+
+Claude checks a visual change with the `screenshot` skill (`.claude/skills/screenshot/`):
+
+- `preview.sh start <app>` picks the server: the stack's own port when the stack runs from the same checkout with `HOT=<app>`; otherwise a preview container `screenshot-preview-<app>` (`website-frontend` image, `website_default` network) running `ng serve` of that checkout's `frontend/` on the app's port + 10 (4610 to 4615), `/api` to the running backend. `preview.sh stop <app>` removes it. A worktree branch is shot this way without touching the stack.
+- `shoot.py` runs Playwright for Python on the host (`uv run --no-project --with playwright`), logs in through `/api/auth/login` with the dev account (`make seed-user` defaults, or `SCREENSHOT_EMAIL` / `SCREENSHOT_PASSWORD`), runs a steps script Claude writes for the change and saves PNGs in the session scratchpad. Nothing is committed.
+- Host setup, once: `uv run --no-project --with playwright python -m playwright install chromium`, then `sudo apt-get install -y libnss3 libnspr4 libasound2t64` (Chromium's system libraries).
