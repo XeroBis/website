@@ -8,8 +8,9 @@ import jsonschema
 import pytest
 
 from core.mcp_catalog import TOOLS
+from tests.mcp_client import Mcp, new_token
 from tests.media.conftest import URL
-from tests.media.test_media_mcp import Mcp, changed, has_null, new_token
+from tests.media.test_media_mcp import changed, has_null
 
 EDIT_TOOLS = [
     "media_update_entry",

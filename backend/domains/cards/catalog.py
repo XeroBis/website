@@ -108,11 +108,13 @@ def browse(
     card_number: str | None = None,
     variant_type: Sequence[str] | None = None,
     sort: str = "name_asc",
+    name_language: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> s.CatalogPage:
     """One page of the catalog under the browse filters; `variant_type`:
-    cards printed in one of these prints."""
+    cards printed in one of these prints. Name sorts follow `name_language`
+    (default the account's language)."""
     conditions = search.card_filters(
         search_term, set_code, set_name, supertype, rarity, card_number
     )
@@ -129,7 +131,9 @@ def browse(
         select(m.CardCatalog, func.count().over().label("total"))
         .where(*conditions)
         .options(selectinload(m.CardCatalog.variants))
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
+        .order_by(
+            *search.order_by(sort, search.name_column(name_language or user.language))
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
@@ -174,6 +178,14 @@ def supertypes(db: Session) -> list[str]:
 
 def rarities(db: Session) -> list[str]:
     column = m.CardCatalog.rarity
+    return list(
+        db.scalars(select(column).distinct().where(column.isnot(None)).order_by(column))
+    )
+
+
+def series(db: Session) -> list[str]:
+    """Every series of the catalog, by name."""
+    column = m.CardCatalog.series
     return list(
         db.scalars(select(column).distinct().where(column.isnot(None)).order_by(column))
     )
@@ -318,6 +330,8 @@ def list_sets(
             card_count=row.card_count,
             release_date=row.release_date,
             **display.set_asset_paths(row.series, row.set_code),
+            completion_owned=row.owned,
+            completion_total=row.total,
             completion_percent=(
                 round(row.owned / row.total * 100) if row.total else None
             ),

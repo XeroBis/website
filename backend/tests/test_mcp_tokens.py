@@ -194,7 +194,7 @@ def test_at_least_one_scope(client, mcp_user):
 @pytest.mark.parametrize(
     "scopes",
     [
-        {"cards": "read"},  # no grant (and no tools)
+        {"cards": "read"},  # no grant
         {"workout": "read"},  # no grant
         {"auth": "read"},  # not an app
         {"media": "admin"},  # not a level

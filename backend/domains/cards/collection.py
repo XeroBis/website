@@ -106,6 +106,35 @@ def cards_out(
     return result
 
 
+def owned_by_print(
+    db: Session, user: User, catalog_ids: Sequence[int]
+) -> dict[int, dict[str, int]]:
+    """Copies the user owns of each of these catalog cards, per print (cards
+    not owned are left out)."""
+    if not catalog_ids:
+        return {}
+    vq = m.CardVariantQuantity
+    rows = db.execute(
+        select(m.Card.catalog_id, vq.variant_type, vq.quantity)
+        .join(vq, vq.card_id == m.Card.id)
+        .where(m.Card.user_id == user.id, m.Card.catalog_id.in_(catalog_ids))
+    )
+    owned: dict[int, dict[str, int]] = {}
+    for catalog_id, variant, quantity in rows:
+        owned.setdefault(catalog_id, {})[variant] = quantity
+    return owned
+
+
+def owned_card(db: Session, user: User, catalog_id: int) -> s.CardOut | None:
+    """The user's copies of one catalog card, or None when not owned."""
+    card = db.scalar(
+        with_details(select(m.Card)).where(
+            m.Card.user_id == user.id, m.Card.catalog_id == catalog_id
+        )
+    )
+    return cards_out(db, [card], user.language)[0] if card else None
+
+
 def filter_options(db: Session, user: User) -> s.CollectionFilterOptions:
     """Sets, rarities and non-standard prints the user owns."""
     owned_catalog = select().select_from(m.Card).join(m.Card.catalog_card)
@@ -158,12 +187,14 @@ def search_cards(
     variant_type: Sequence[str] | None = None,
     available: Availability | None = None,
     sort: str = "name_asc",
+    name_language: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> s.CardPage:
     """The Collection page: the catalog browse's filters and sorts over the
     user's cards, plus availability (some copy outside decks, or none) and
-    owned prints (`variant_type`)."""
+    owned prints (`variant_type`). Name sorts follow `name_language`
+    (default the account's language)."""
     vq = m.CardVariantQuantity
     owned_copies = (
         select(vq.card_id, func.sum(vq.quantity).label("quantity"))
@@ -218,7 +249,9 @@ def search_cards(
             contains_eager(m.Card.catalog_card).selectinload(m.CardCatalog.variants),
             selectinload(m.Card.variant_quantities),
         )
-        .order_by(*search.order_by(sort, search.name_column(user.language)))
+        .order_by(
+            *search.order_by(sort, search.name_column(name_language or user.language))
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
