@@ -221,10 +221,12 @@ TOOLS: tuple[McpTool, ...] = (
         access="read",
         description=(
             "Every set, newest first (World Championships last), with your "
-            "completion: owned and total selected cards, and the percent. By "
-            "default a card counts when owned in any print, normal numbering "
-            "only (secret rares aside); with prints or every_print, each print "
-            "counts on its own, all numbering. rarity narrows the selection."
+            "completion: owned and total selected cards, and the percent, as on "
+            "the Sets page. By default the selection is the normal numbering "
+            "(Common to Double Rare; rarity changes it) and a card counts when "
+            "owned in any print; with prints or every_print, each print counts "
+            "on its own. Cards on purchase lists not received yet count as "
+            "owned unless include_incoming is false."
         ),
     ),
     McpTool(
@@ -245,7 +247,8 @@ TOOLS: tuple[McpTool, ...] = (
         description=(
             "Every change to your collection, newest first: the card, print, "
             "action (added, increased, decreased, removed), source (manual, "
-            "purchase, sale, import) and the quantities before and after. "
+            "purchase, sale, import) and the quantities before and after (0: "
+            "none owned). "
             "Search by card name; paged like the searches."
         ),
     ),
@@ -255,7 +258,8 @@ TOOLS: tuple[McpTool, ...] = (
         access="read",
         description=(
             "The values the cards tools filter on: series, rarities, prints "
-            "and supertypes, as the catalog spells them."
+            "and supertypes, as the catalog spells them. kind asks for one of "
+            "these lists only."
         ),
     ),
 )

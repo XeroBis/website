@@ -11,6 +11,7 @@ from sqlalchemy import delete
 from core import database
 from core.mcp_catalog import TOOLS
 from core.models import UserApp
+from domains.cards.mcp_tools import SET_PAGE_RARITIES
 from tests.cards.conftest import URL, add_catalog_card, make_deck, own, put_in_deck
 from tests.mcp_client import Mcp, has_null, new_token
 
@@ -26,8 +27,8 @@ def alice_mcp(client):
 
 @pytest.fixture
 def cat() -> dict[str, int]:
-    """A small catalog: two cards of SVI (one past the normal numbering), one
-    of PAL with French names, and a Trainer."""
+    """A small catalog: three cards of SVI with French names (one a Special
+    Illustration Rare), and two of PAL, one a Trainer."""
     return {
         "sprigatito": add_catalog_card(
             card_number="1",
@@ -216,17 +217,55 @@ def test_search_collection_matches_the_route(client, cat, alice_mcp):
 def test_list_sets_matches_the_route(client, cat, alice_mcp):
     add(client, cat["sprigatito"])
     answer = alice_mcp.result("cards_list_sets")
-    route = client.get(f"{URL}/catalog/sets").json()
+    route = client.get(
+        f"{URL}/catalog/sets",
+        params={"rarity": list(SET_PAGE_RARITIES), "include_incoming": True},
+    ).json()
     assert [s["set_code"] for s in answer["sets"]] == [s["set_code"] for s in route]
     svi = next(s for s in answer["sets"] if s["set_code"] == "SVI")
-    # Normal numbering only: the secret rare (3 > 2) isn't counted.
-    assert (svi["owned"], svi["total"], svi["completion_percent"]) == (1, 2, 50)
-    assert svi["set_name_fr"] == "Écarlate et Violet"
+    # Up to Double Rare, as the Sets page: the Special Illustration Rare isn't.
+    assert (
+        svi["completion_owned"],
+        svi["completion_total"],
+        svi["completion_percent"],
+    ) == (1, 2, 50)
+    assert svi["set_name_fr"] == "Écarlate et Violet" and "card_count" not in svi
     by_print = alice_mcp.result("cards_list_sets", prints=["reverse"])
     svi = next(s for s in by_print["sets"] if s["set_code"] == "SVI")
-    assert (svi["owned"], svi["total"]) == (0, 2)
+    assert (svi["completion_owned"], svi["completion_total"]) == (0, 2)
     only = alice_mcp.result("cards_list_sets", series="Nope")
     assert only == {"total": 0, "sets": []}
+
+
+def test_list_sets_cuts_by_rarity_not_card_count(client, alice_mcp):
+    # The catalog's card_count counts the secret rares too.
+    add_catalog_card(set_code="BLK", card_number="1", card_count=2)
+    hyper = add_catalog_card(
+        set_code="BLK", card_number="2", rarity="Hyper Rare", card_count=2
+    )
+    add(client, hyper)
+    blk = alice_mcp.result("cards_list_sets")["sets"][0]
+    assert (blk["completion_owned"], blk["completion_total"]) == (0, 1)
+    every = alice_mcp.result("cards_list_sets", rarity=["Common", "Hyper Rare"])
+    assert (
+        every["sets"][0]["completion_owned"],
+        every["sets"][0]["completion_total"],
+    ) == (1, 2)
+
+
+def test_list_sets_counts_incoming_by_default(client, cat, alice_mcp):
+    plist = client.post(f"{URL}/purchase-lists", json={"name": "Order"}).json()
+    r = client.post(
+        f"{URL}/purchase-lists/{plist['id']}/cards", json={"catalog_id": cat["pikachu"]}
+    )
+    assert r.status_code == 201, r.text
+
+    def pal(**arguments: object) -> int:
+        sets = alice_mcp.result("cards_list_sets", **arguments)["sets"]
+        return next(s for s in sets if s["set_code"] == "PAL")["completion_owned"]
+
+    assert pal() == 1
+    assert pal(include_incoming=False) == 0
 
 
 def test_set_missing_in_order_with_incoming(client, cat, alice_mcp):
@@ -278,7 +317,7 @@ def test_collection_history_matches_the_route(client, cat, alice_mcp):
     assert (newest["old_quantity"], newest["new_quantity"]) == (1, 3)
     assert newest["set_code"] == "SVI" and newest["print"] == "standard"
     first = answer["events"][1]
-    assert first["action"] == "added" and "old_quantity" not in first
+    assert (first["action"], first["old_quantity"]) == ("added", 0)
 
 
 def test_list_filters(cat, alice_mcp):
@@ -289,6 +328,8 @@ def test_list_filters(cat, alice_mcp):
         "prints": ["standard", "reverse"],
         "supertypes": ["Pokémon", "Trainer"],
     }
+    only = alice_mcp.result("cards_list_filters", kind="prints")
+    assert only == {"prints": ["standard", "reverse"]}
 
 
 def test_another_users_collection_is_never_seen(client, other_client, cat):
@@ -305,7 +346,7 @@ def test_another_users_collection_is_never_seen(client, other_client, cat):
         svi = next(
             s for s in bob.result("cards_list_sets")["sets"] if s["set_code"] == "SVI"
         )
-        assert svi["owned"] == 0
+        assert svi["completion_owned"] == 0
         missing = bob.result("cards_set_missing", set_codes=["SVI"])
         assert missing["total"] == 3
     finally:

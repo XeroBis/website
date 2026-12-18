@@ -32,6 +32,10 @@ MAX_PAGE_SIZE = 100
 MISSING_PAGE_SIZE = 100
 MAX_MISSING_PAGE_SIZE = 500
 MAX_SETS = 10
+# What the Sets page and a set page select at first: the cards up to Double
+# Rare, the set's normal numbering (frontend `set-filter-defaults.util.ts`).
+# The catalog's card_count includes the secret rares, so it can't be the cut.
+SET_PAGE_RARITIES = ("Common", "Uncommon", "Rare", "Pikachu rare", "Double Rare")
 
 type Sort = Literal[
     "name_asc",
@@ -270,25 +274,31 @@ def cards_list_sets(
             description="Only one series, e.g. Scarlet & Violet (cards_list_filters)"
         ),
     ] = None,
-    rarity: Rarities = None,
+    rarity: Annotated[
+        list[str] | None,
+        Field(
+            description="Exact rarities, as cards_list_filters gives them "
+            f"(default {', '.join(SET_PAGE_RARITIES)})"
+        ),
+    ] = None,
     prints: Annotated[
         list[str] | None,
         Field(
-            description="Count each of these prints on its own (all numbering), "
+            description="Count each of these prints on its own, "
             "instead of a card owned in any print"
         ),
     ] = None,
     every_print: Annotated[
         bool, Field(description="Count every print of every card on its own")
     ] = False,
-    include_incoming: IncludeIncoming = False,
+    include_incoming: IncludeIncoming = True,
     exclude_deck_copies: ExcludeDecks = False,
 ) -> s.SetList:
     with tool_user(ctx, APP) as (db, user), _catalog_errors():
         sets = catalog.list_sets(
             db,
             user,
-            rarity=rarity,
+            rarity=rarity or list(SET_PAGE_RARITIES),
             variant_type=prints,
             reverse=every_print,
             include_incoming=include_incoming,
@@ -310,9 +320,8 @@ def cards_list_sets(
             ),
             series=row.series,
             release_date=row.release_date,
-            card_count=row.card_count,
-            owned=row.completion_owned,
-            total=row.completion_total,
+            completion_owned=row.completion_owned,
+            completion_total=row.completion_total,
             completion_percent=row.completion_percent,
         )
         for row in sets
@@ -405,8 +414,9 @@ def cards_collection_history(
                     print=event.variant_type,
                     action=event.action,
                     source=event.source,
-                    old_quantity=event.old_quantity,
-                    new_quantity=event.new_quantity,
+                    # None before an addition and after a removal: none owned.
+                    old_quantity=event.old_quantity or 0,
+                    new_quantity=event.new_quantity or 0,
                 )
             )
     return s.HistoryResults(
@@ -418,11 +428,24 @@ def cards_collection_history(
 
 
 @mcp_tool("cards_list_filters")
-def cards_list_filters(ctx: Context) -> s.FilterValues:
+def cards_list_filters(
+    ctx: Context,
+    kind: Annotated[
+        Literal["series", "rarities", "prints", "supertypes"] | None,
+        Field(description="Only this list (default all four)"),
+    ] = None,
+) -> s.FilterValues:
+    lists = {
+        "series": catalog.series,
+        "rarities": catalog.rarities,
+        "prints": lambda db: ["standard", *catalog.variant_types(db)],
+        "supertypes": catalog.supertypes,
+    }
     with tool_user(ctx, APP) as (db, _):
         return s.FilterValues(
-            series=catalog.series(db),
-            rarities=catalog.rarities(db),
-            prints=["standard", *catalog.variant_types(db)],
-            supertypes=catalog.supertypes(db),
+            **{
+                name: read(db)
+                for name, read in lists.items()
+                if kind is None or name == kind
+            }
         )

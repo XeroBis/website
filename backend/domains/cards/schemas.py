@@ -1162,9 +1162,8 @@ class SetBrief(McpAnswer):
     set_name_fr: str | None = None
     series: str | None = None
     release_date: date | None = None
-    card_count: int | None = None
-    owned: int
-    total: int
+    completion_owned: int
+    completion_total: int
     completion_percent: int | None = None
 
 
@@ -1200,8 +1199,8 @@ class HistoryEvent(McpAnswer):
     print: str
     action: str
     source: str
-    old_quantity: int | None = None
-    new_quantity: int | None = None
+    old_quantity: int
+    new_quantity: int
 
 
 class HistoryResults(McpAnswer):
@@ -1212,7 +1211,7 @@ class HistoryResults(McpAnswer):
 
 
 class FilterValues(McpAnswer):
-    series: list[str]
-    rarities: list[str]
-    prints: list[str]
-    supertypes: list[str]
+    series: list[str] | None = None
+    rarities: list[str] | None = None
+    prints: list[str] | None = None
+    supertypes: list[str] | None = None
