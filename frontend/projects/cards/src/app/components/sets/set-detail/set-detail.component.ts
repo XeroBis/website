@@ -51,6 +51,7 @@ import {
   SetGridAdapter,
   SetView,
 } from '../set-card-grid/set-card-grid.component';
+import { DraggablePanelDirective } from '../../shared/draggable-panel/draggable-panel.directive';
 import { ModalComponent } from '../../shared/modal/modal.component';
 import { MissingExportModalComponent } from '../missing-export-modal/missing-export-modal.component';
 import {
@@ -95,6 +96,7 @@ function readStoredView(): SetView {
     FormsModule,
     RouterLink,
     CardDetailComponent,
+    DraggablePanelDirective,
     CardOrderComponent,
     SetCardGridComponent,
     SetFiltersComponent,
