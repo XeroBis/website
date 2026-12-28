@@ -527,6 +527,7 @@ Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('
 - Paint mixer: paint names trimmed, 1–40 chars, unique per user regardless of case; recipe names 1–100 chars. Colours are `#rrggbb`.
 - Big files are fine as long as the browser has the memory; a tool shows a spinner and disables its button while it works.
 - Transfer: files of 1 byte to 500 MB, 5 GB in all per user; texts 1–20,000 characters, not only spaces (the Send button stays disabled otherwise).
+- Room planner: names 1–100 characters; a room has 1–50 rectangles, each at least 20 cm a side, and a ceiling height of 50–1000 cm; a piece has 1–50 boxes of at least 1 cm a side; at most 500 pieces per layout, 20 layouts per room, 50 rooms and 100 catalogue pieces (data-model.md `tools`).
 
 ### API (`/api/tools`, Transfer)
 
@@ -534,4 +535,15 @@ Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('
 - `POST /transfer/files?name=<file name>`: the file as the raw body (`Content-Type` its type, `Content-Length` required). 201 with the file row; 413 past 500 MB, 409 past the quota, 400 for an empty file or a name that is empty once cleaned.
 - `GET /transfer/files/{id}`: the file, always `Content-Disposition: attachment` (with the UTF-8 name), `Content-Type: application/octet-stream` and `X-Content-Type-Options: nosniff`, so an uploaded HTML or SVG never runs on the site's origin.
 - `DELETE /transfer/files/{id}`, `POST /transfer/snippets` (`{"text": …}`), `DELETE /transfer/snippets/{id}`: 204 / 201 / 204.
+
+### API (`/api/tools`, room planner)
+
+The page that uses these comes next (issue #74). Bodies and shapes: data-model.md `tools.rooms`, `tools.room_layouts`, `tools.furniture`.
+
+- `GET /rooms`: the user's rooms, last changed first, each with its layouts' ids and names (not their items).
+- `POST /rooms` (`{name, height, rects, layouts?}`): 201 with the room and its layouts; without `layouts` it gets an empty "Layout 1" (an import sends them all at once). `GET /rooms/{id}`: the room with every layout and its items.
+- `PATCH /rooms/{id}` (`name`, `height`, `rects`, only those sent), `DELETE /rooms/{id}` (204, its layouts too), `POST /rooms/{id}/duplicate` (201, the copy with every layout).
+- `POST /rooms/{id}/layouts` (`{name, items?}`, 201), `PATCH /rooms/{id}/layouts/{layout_id}` (`name`, `items`: the whole list, saved as sent), `DELETE /rooms/{id}/layouts/{layout_id}` (204; 409 for the last one).
+- `GET /furniture` (by name), `POST /furniture` (`{name, boxes}`, 201), `PATCH /furniture/{id}`, `DELETE /furniture/{id}` (204).
+- Another user's room, layout or piece, or a layout asked for under another room, is a 404. Past a limit: 409 ("At most 50 rooms").
 

@@ -496,3 +496,9 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **Over**: names in the account's language like the routes (a French account would get French names only, and a model matching a card it read elsewhere in English would miss it); CardNexus-format lines in the missing cards answer (a model builds them from the structured fields); decks, purchases, lists and combats now (later, ideas.md); write tools.
 - **Why**: the collection, sets and missing cards are what gets asked about most, and reading them needs no rule beyond the routes'.
 
+## Tools: room planner saved as JSON documents (2026-12-28)
+
+- **What**: the room planner (#74) keeps three tables in `tools`: `rooms` (name, ceiling height, `rects` jsonb), `room_layouts` (name, `items` jsonb) and `furniture` (name, `boxes` jsonb). The page sends a room's shape and a layout's items whole; Pydantic checks their shape and bounds at the edge (`schemas.py`). A placed piece carries a copy of its boxes, with the catalogue piece's id only for information.
+- **Over**: a row per rectangle, per placed piece and per box (dozens of rows rewritten on every drag, with nothing ever queried inside them); placed pieces pointing at the catalogue (editing a catalogue piece would silently move or resize it in every room, and deleting one would need a rule for the rooms using it).
+- **Why**: the editor works on the whole document and autosaves it; the database only needs to keep, list and scope it. Copies follow the paint mixer's recipes, which copy their paints.
+

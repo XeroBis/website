@@ -38,7 +38,8 @@ website/
 │   │   ├── auth/               #   /api/auth routes, mcp.py (/api/auth/mcp: tokens, tools), schemas,
 │   │   │                       #   seed.py (`make seed-user`, `seed-basic-user`)
 │   │   ├── portfolio/          #   /api/portfolio routes, `portfolio` schema models
-│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets),
+│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets,
+│   │   │                       #   rooms.py: the room planner's rooms, layouts and furniture),
 │   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
 │   │   │                       #   library.py (read side: library, genres, entry, series queries + serializers,
