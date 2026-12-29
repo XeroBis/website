@@ -1959,6 +1959,12 @@ ab-header {
     gap: 0.25rem;
     font-size: 0.8rem;
 
+    // The app-wide `.field input { flex: 1 1 0 }` would collapse the input's
+    // height in this column layout.
+    input {
+      flex: none;
+    }
+
     &.inline {
       flex-direction: row;
       align-items: center;
@@ -1989,7 +1995,8 @@ ab-header {
     font-size: 0.75rem;
     text-align: center;
   }
-  input {
+  // `.rooms &` matches the specificity of the shared `.rooms` input rule.
+  .rooms & input {
     height: 2rem;
     padding: 0 0.35rem;
     font-size: 0.85rem;
@@ -2019,6 +2026,7 @@ ab-header {
 .trio {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
