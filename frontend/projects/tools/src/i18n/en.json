@@ -8,7 +8,8 @@
     "pdfToImages": "PDF → images",
     "sign": "Sign / add image",
     "paint": "Paint mixer",
-    "transfer": "Transfer"
+    "transfer": "Transfer",
+    "rooms": "Room planner"
   },
   "home": {
     "title": "PDF tools",
@@ -62,6 +63,12 @@
       "desc": "Send files and texts from one of your devices and pick them up on another.",
       "title": "Transfer",
       "lead": "Add files or paste a text here, then get them on your phone or computer. Only you can see them."
+    },
+    "rooms": {
+      "name": "Rooms",
+      "desc": "Draw a room, place your furniture and see it in 3D. Keep several layouts per room.",
+      "title": "Room planner",
+      "lead": "Draw the room's shape, place furniture on the plan and see it in 3D. Everything is saved on your account."
     }
   },
   "common": {
@@ -249,5 +256,100 @@
     "encrypted": "{{name}} is password-protected: skipped.",
     "invalid": "{{name}} couldn't be read (damaged?): skipped.",
     "failed": "Something went wrong. Nothing was downloaded."
+  },
+  "rooms": {
+    "no3d": "The 3D view needs WebGL, which this browser doesn't offer.",
+    "loading": "Loading your rooms…",
+    "empty": "No room yet. Create one, then draw its shape and place your furniture.",
+    "dismiss": "Dismiss",
+    "room": "Room",
+    "name": "Name",
+    "newRoom": "New room",
+    "newRoomName": "Room {{n}}",
+    "duplicate": "Duplicate",
+    "export": "Export",
+    "import": "Import",
+    "deleteRoom": "Delete this room",
+    "confirmDelete": "Delete?",
+    "cancel": "Cancel",
+    "state": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "error": "Not saved: check your connection"
+    },
+    "layouts": "Layouts",
+    "layoutName": "Layout {{n}}",
+    "layoutNameLabel": "Layout name",
+    "copyName": "{{name}} (copy)",
+    "newLayout": "New layout",
+    "duplicateLayout": "Duplicate layout",
+    "deleteLayout": "Delete layout",
+    "lastLayout": "A room keeps at least one layout",
+    "shapeTitle": "Room shape (cm)",
+    "shapeHint": "The floor is all these rectangles together: overlap or touch them to make an L, T or U shape.",
+    "width": "Width",
+    "depth": "Depth",
+    "height": "Ceiling",
+    "pieceHeight": "Height",
+    "rectField": {
+      "x": "Rectangle {{n}}: X",
+      "y": "Rectangle {{n}}: Y",
+      "w": "Rectangle {{n}}: width",
+      "d": "Rectangle {{n}}: depth"
+    },
+    "removeRect": "Remove rectangle {{n}}",
+    "addRect": "Add rectangle",
+    "stats": "Floor {{floor}} m² (overall {{width}} × {{depth}} cm) · furniture on the floor ≈ {{used}} m² ({{percent}} %)",
+    "colliding": "{{n}} colliding",
+    "off": "{{n}} off the floor",
+    "addTitle": "Add furniture",
+    "add": "Add",
+    "preset": {
+      "label": "Furniture to add",
+      "doubleBed": "Double bed",
+      "singleBed": "Single bed",
+      "sofa": "Sofa",
+      "armchair": "Armchair",
+      "desk": "Desk",
+      "chair": "Chair",
+      "diningTable": "Dining table",
+      "coffeeTable": "Coffee table",
+      "wardrobe": "Wardrobe",
+      "bookshelf": "Bookshelf",
+      "nightstand": "Nightstand",
+      "tvStand": "TV stand",
+      "box": "Box"
+    },
+    "piecesTitle": "Furniture",
+    "noPieces": "Nothing placed in this layout yet.",
+    "collides": "Collides with another piece",
+    "offFloor": "Not fully on the floor",
+    "selectedTitle": "Selected",
+    "sizeOf": "{{w}} × {{d}} × {{h}} cm",
+    "place": {
+      "x": "Centre X",
+      "y": "Centre Y",
+      "z": "Off the floor"
+    },
+    "rotation": "Rotation",
+    "color": "Colour",
+    "rotate": "Rotate 90°",
+    "remove": "Remove",
+    "mode": {
+      "items": "Furniture",
+      "room": "Room shape"
+    },
+    "hint": {
+      "items": "Drag to move (5 cm steps, Alt for 1 cm) · R rotates · Delete removes · arrows nudge 1 cm (Shift 10) · wall lengths in cm · dashed: raised · red: collision · orange: off the floor",
+      "room": "Drag a rectangle to move it, its edges to resize it · arrows nudge · Delete removes it · Esc goes back to the furniture",
+      "scene": "Drag to orbit · right-drag to pan · scroll to zoom · click a piece to select it ·"
+    },
+    "resetView": "Reset view",
+    "error": {
+      "load": "Your rooms couldn't be loaded. Reload the page to try again.",
+      "save": "That didn't work. Check your connection and try again.",
+      "gone": "This room no longer exists.",
+      "notRoom": "This file isn't a room exported from here."
+    }
   }
 }

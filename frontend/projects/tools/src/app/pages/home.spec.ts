@@ -4,7 +4,7 @@ import { setup, text } from '../testing';
 import { Home } from './home';
 
 describe('Home', () => {
-  it('lists the eight tools', async () => {
+  it('lists the nine tools', async () => {
     setup();
     const fixture = TestBed.createComponent(Home);
     await fixture.whenStable();
@@ -19,6 +19,7 @@ describe('Home', () => {
       '/sign',
       '/paint',
       '/transfer',
+      '/rooms',
     ]);
     expect(text(cards[0].querySelector('.tool-name'))).toBe('Fusionner');
   });

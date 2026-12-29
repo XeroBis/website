@@ -1,0 +1,271 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { Component, input, output } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
+import { Item, RoomDetail, RoomSummary } from '../rooms/model';
+import { RoomPlan } from '../rooms/plan';
+import { Saver } from '../rooms/saver';
+import { RoomScene } from '../rooms/scene';
+import { catchDownloads, click, fileOf, pick, settle, setup, text } from '../testing';
+import { Rooms } from './rooms';
+
+// Specs have no canvas nor WebGL: the two views are stand-ins with the same API.
+@Component({ selector: 'ab-room-plan', template: '' })
+class FakePlan {
+  readonly rects = input<unknown>();
+  readonly geometry = input<unknown>();
+  readonly items = input<Item[]>([]);
+  readonly mode = input<unknown>();
+  readonly selectedId = input<unknown>();
+  readonly selectedRect = input<unknown>();
+  readonly collisions = input<unknown>();
+  readonly offFloor = input<unknown>();
+  readonly selectItem = output<number | null>();
+  readonly moveItem = output<{ id: number; x: number; y: number }>();
+  readonly selectRect = output<number>();
+  readonly changeRect = output<unknown>();
+}
+
+@Component({ selector: 'ab-room-scene', template: '' })
+class FakeScene {
+  readonly geometry = input<unknown>();
+  readonly height = input<unknown>();
+  readonly items = input<unknown>();
+  readonly selectedId = input<unknown>();
+  readonly collisions = input<unknown>();
+  readonly offFloor = input<unknown>();
+  readonly roomId = input<unknown>();
+  readonly selectItem = output<number | null>();
+  frame(): void {}
+}
+
+const DESK: Item = {
+  id: 1,
+  name: 'Bureau',
+  x: 100,
+  y: 100,
+  z: 0,
+  rot: 0,
+  boxes: [{ x: 0, y: 0, z: 0, w: 120, d: 60, h: 75, color: '#e0af68' }],
+  furniture_id: null,
+};
+
+const ROOM: RoomDetail = {
+  id: 3,
+  name: 'Chambre',
+  height: 250,
+  rects: [{ x: 0, y: 0, w: 400, d: 350 }],
+  updated_at: '2026-12-28T10:00:00Z',
+  layouts: [{ id: 7, name: 'Agencement 1', items: [DESK], updated_at: '2026-12-28T10:00:00Z' }],
+};
+const SUMMARY: RoomSummary = { ...ROOM, layouts: [{ id: 7, name: 'Agencement 1' }] };
+
+describe('Rooms', () => {
+  let fixture: ComponentFixture<Rooms>;
+  let el: HTMLElement;
+  let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  async function start(rooms: RoomSummary[], open: string | undefined = undefined) {
+    TestBed.overrideComponent(Rooms, {
+      remove: { imports: [RoomPlan, RoomScene] },
+      add: { imports: [FakePlan, FakeScene] },
+    });
+    ({ http } = setup());
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(Rooms);
+    el = fixture.nativeElement;
+    if (open) fixture.componentRef.setInput('room', open);
+    http.expectOne('/api/tools/rooms').flush(rooms);
+    await settle(fixture);
+  }
+
+  async function openRoom() {
+    await start([SUMMARY], '3');
+    http.expectOne('/api/tools/rooms/3').flush(ROOM);
+    await settle(fixture);
+  }
+
+  /** Saves what the page waits to save now, instead of after the delay. */
+  const saver = () => (fixture.componentInstance as unknown as { saver: Saver }).saver;
+
+  afterEach(() => {
+    http.match('/api/auth/me');
+    http.verify();
+    vi.restoreAllMocks();
+  });
+
+  it('offers to create a first room, named in the user language', async () => {
+    await start([]);
+    expect(text(el.querySelector('.rooms-empty'))).toContain('Aucune pièce');
+    click(el, 'Nouvelle pièce');
+    await settle(fixture);
+    const req = http.expectOne({ method: 'POST', url: '/api/tools/rooms' });
+    expect(req.request.body).toEqual({
+      name: 'Pièce 1',
+      height: 250,
+      rects: [{ x: 0, y: 0, w: 400, d: 350 }],
+      layouts: [{ name: 'Agencement 1', items: [] }],
+    });
+    req.flush({ ...ROOM, layouts: [{ ...ROOM.layouts[0], items: [] }] });
+    await settle(fixture);
+    expect(navigate).toHaveBeenCalledWith(['/rooms'], {
+      queryParams: { room: 3 },
+      replaceUrl: false,
+    });
+    expect(text(el.querySelector('.layout-tab.on'))).toBe('Agencement 1');
+  });
+
+  it('opens the last changed room when the URL names none', async () => {
+    await start([SUMMARY]);
+    expect(navigate).toHaveBeenCalledWith(['/rooms'], {
+      queryParams: { room: 3 },
+      replaceUrl: true,
+    });
+  });
+
+  it('shows the open room, its layouts and its pieces', async () => {
+    await openRoom();
+    expect(el.querySelector<HTMLInputElement>('.rooms-bar input')!.value).toBe('Chambre');
+    expect(text(el.querySelector('.layout-tab.on'))).toBe('Agencement 1');
+    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau']);
+    expect(text(el.querySelector('.rooms-side .hint:last-of-type'))).toContain('Sol 14.00 m²');
+  });
+
+  it('places a preset and saves the layout', async () => {
+    await openRoom();
+    const select = el.querySelector<HTMLSelectElement>('.rooms-side .rooms-row select')!;
+    select.value = 'sofa';
+    select.dispatchEvent(new Event('change'));
+    click(el, 'Ajouter');
+    await settle(fixture);
+    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau', 'Canapé']);
+    expect(text(el.querySelector('.save-state'))).toBe('Enregistrement…');
+
+    const saved = saver().flush();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
+    const items = req.request.body.items as Item[];
+    expect(items.map((i) => [i.id, i.name, i.x, i.y])).toEqual([
+      [1, 'Bureau', 100, 100],
+      [2, 'Canapé', 200, 175],
+    ]);
+    expect(items[1].boxes).toEqual([{ x: 0, y: 0, z: 0, w: 200, d: 90, h: 85, color: '#bb9af7' }]);
+    req.flush({ ...ROOM.layouts[0], items });
+    await saved;
+    await settle(fixture);
+    expect(text(el.querySelector('.save-state'))).toBe('Enregistré');
+  });
+
+  it('edits the selected piece and keeps it on the floor when moved', async () => {
+    await openRoom();
+    click(el, '.piece');
+    await settle(fixture);
+    const plan = fixture.debugElement.query((d) => d.componentInstance instanceof FakePlan)
+      .componentInstance as FakePlan;
+    plan.moveItem.emit({ id: 1, x: -500, y: 100 });
+    click(el, 'Tourner de 90°');
+    await settle(fixture);
+    const fields = el.querySelectorAll<HTMLInputElement>('.piece-editor .trio input');
+    // Size, then the centre (stopped against the left wall: half its width), then colour.
+    expect([...fields].map((f) => f.value)).toEqual([
+      '120',
+      '60',
+      '75',
+      '60',
+      '100',
+      '0',
+      '#e0af68',
+    ]);
+
+    saver().flush();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
+    expect(req.request.body.items[0]).toMatchObject({ x: 60, y: 100, rot: 90 });
+    req.flush(ROOM.layouts[0]);
+  });
+
+  it('saves the room shape and height', async () => {
+    await openRoom();
+    const height = [...el.querySelectorAll<HTMLInputElement>('.rooms-side input')].find(
+      (i) => i.min === '50',
+    )!;
+    height.value = '240';
+    height.dispatchEvent(new Event('change'));
+    click(el, 'Ajouter un rectangle');
+    await settle(fixture);
+    saver().flush();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3' });
+    expect(req.request.body).toEqual({
+      name: 'Chambre',
+      height: 240,
+      rects: [
+        { x: 0, y: 0, w: 400, d: 350 },
+        { x: 400, y: 0, w: 150, d: 150 },
+      ],
+    });
+    req.flush(ROOM);
+  });
+
+  it('adds a layout, and deletes one only when another is left', async () => {
+    await openRoom();
+    const remove = [...el.querySelectorAll<HTMLButtonElement>('.layout-bar .btn-small')].find(
+      (b) => text(b) === "Supprimer l'agencement",
+    )!;
+    expect(remove.disabled).toBe(true);
+
+    click(el, 'Nouvel agencement');
+    await settle(fixture);
+    const req = http.expectOne({ method: 'POST', url: '/api/tools/rooms/3/layouts' });
+    expect(req.request.body).toEqual({ name: 'Agencement 2', items: [] });
+    req.flush({ id: 8, name: 'Agencement 2', items: [], updated_at: '' });
+    await settle(fixture);
+    expect(text(el.querySelector('.layout-tab.on'))).toBe('Agencement 2');
+    expect(el.querySelectorAll('.piece-name')).toHaveLength(0);
+
+    click(el, "Supprimer l'agencement");
+    await settle(fixture);
+    click(el, 'Supprimer ?');
+    await settle(fixture);
+    http.expectOne({ method: 'DELETE', url: '/api/tools/rooms/3/layouts/8' }).flush(null);
+    await settle(fixture);
+    expect([...el.querySelectorAll('.layout-tab')].map(text)).toEqual(['Agencement 1']);
+  });
+
+  it('deletes the room after asking', async () => {
+    await openRoom();
+    click(el, 'Supprimer cette pièce');
+    await settle(fixture);
+    click(el, 'Supprimer ?');
+    await settle(fixture);
+    http.expectOne({ method: 'DELETE', url: '/api/tools/rooms/3' }).flush(null);
+    await settle(fixture);
+    expect(navigate).toHaveBeenCalledWith(['/rooms'], { replaceUrl: true });
+    expect(el.querySelector('.rooms-empty')).not.toBeNull();
+  });
+
+  it('exports the room and refuses a file that is not one', async () => {
+    await openRoom();
+    const downloads = catchDownloads();
+    click(el, 'Exporter');
+    expect(downloads.map((d) => d.name)).toEqual(['Chambre.json']);
+    expect(JSON.parse(await downloads[0].blob.text())).toMatchObject({
+      name: 'Chambre',
+      height: 250,
+    });
+
+    pick(el, [fileOf('{"hello": 1}', 'x.json', 'application/json')]);
+    await settle(fixture);
+    expect(text(el.querySelector('.notice'))).toContain("Ce fichier n'est pas une pièce");
+  });
+
+  it("shows the server's reason when a change is refused", async () => {
+    await openRoom();
+    click(el, 'Dupliquer');
+    await settle(fixture);
+    http
+      .expectOne({ method: 'POST', url: '/api/tools/rooms/3/duplicate' })
+      .flush({ detail: 'At most 50 rooms' }, { status: 409, statusText: 'Conflict' });
+    await settle(fixture);
+    expect(text(el.querySelector('.notice'))).toContain('At most 50 rooms');
+  });
+});
