@@ -302,23 +302,12 @@
     "stats": "Sol {{floor}} m² (en tout {{width}} × {{depth}} cm) · meubles au sol ≈ {{used}} m² ({{percent}} %)",
     "colliding": "{{n}} en collision",
     "off": "{{n}} hors du sol",
-    "addTitle": "Ajouter un meuble",
+    "addTitle": "Ajouter un meuble (cm)",
     "add": "Ajouter",
-    "preset": {
-      "label": "Meuble à ajouter",
-      "doubleBed": "Lit double",
-      "singleBed": "Lit simple",
-      "sofa": "Canapé",
-      "armchair": "Fauteuil",
-      "desk": "Bureau",
-      "chair": "Chaise",
-      "diningTable": "Table à manger",
-      "coffeeTable": "Table basse",
-      "wardrobe": "Armoire",
-      "bookshelf": "Bibliothèque",
-      "nightstand": "Table de chevet",
-      "tvStand": "Meuble TV",
-      "box": "Boîte"
+    "addNote": {
+      "noName": "Donnez un nom au meuble.",
+      "longName": "100 caractères au maximum.",
+      "size": "Chaque dimension va de 1 à 10 000 cm."
     },
     "piecesTitle": "Meubles",
     "noPieces": "Rien n'est encore placé dans cet agencement.",

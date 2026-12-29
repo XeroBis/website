@@ -302,23 +302,12 @@
     "stats": "Floor {{floor}} m² (overall {{width}} × {{depth}} cm) · furniture on the floor ≈ {{used}} m² ({{percent}} %)",
     "colliding": "{{n}} colliding",
     "off": "{{n}} off the floor",
-    "addTitle": "Add furniture",
+    "addTitle": "Add furniture (cm)",
     "add": "Add",
-    "preset": {
-      "label": "Furniture to add",
-      "doubleBed": "Double bed",
-      "singleBed": "Single bed",
-      "sofa": "Sofa",
-      "armchair": "Armchair",
-      "desk": "Desk",
-      "chair": "Chair",
-      "diningTable": "Dining table",
-      "coffeeTable": "Coffee table",
-      "wardrobe": "Wardrobe",
-      "bookshelf": "Bookshelf",
-      "nightstand": "Nightstand",
-      "tvStand": "TV stand",
-      "box": "Box"
+    "addNote": {
+      "noName": "Give the piece a name.",
+      "longName": "100 characters at most.",
+      "size": "Each size is from 1 to 10,000 cm."
     },
     "piecesTitle": "Furniture",
     "noPieces": "Nothing placed in this layout yet.",

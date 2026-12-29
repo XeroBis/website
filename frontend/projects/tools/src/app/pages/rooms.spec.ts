@@ -133,14 +133,18 @@ describe('Rooms', () => {
     expect(text(el.querySelector('.rooms-side .hint:last-of-type'))).toContain('Sol 14.00 m²');
   });
 
-  it('places a preset and saves the layout', async () => {
+  it('places a piece by name and size and saves the layout', async () => {
     await openRoom();
-    const select = el.querySelector<HTMLSelectElement>('.rooms-side .rooms-row select')!;
-    select.value = 'sofa';
-    select.dispatchEvent(new Event('change'));
-    click(el, 'Ajouter');
+    expect(el.querySelector('ab-add-piece select')).toBeNull();
+    const fields = el.querySelectorAll<HTMLInputElement>('ab-add-piece input');
+    ['Rack', '120', '140', '210'].forEach((value, i) => {
+      fields[i].value = value;
+      fields[i].dispatchEvent(new Event('input'));
+    });
     await settle(fixture);
-    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau', 'Canapé']);
+    el.querySelector<HTMLButtonElement>('ab-add-piece button')!.click();
+    await settle(fixture);
+    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau', 'Rack']);
     expect(text(el.querySelector('.save-state'))).toBe('Enregistrement…');
 
     const saved = saver().flush();
@@ -148,9 +152,11 @@ describe('Rooms', () => {
     const items = req.request.body.items as Item[];
     expect(items.map((i) => [i.id, i.name, i.x, i.y])).toEqual([
       [1, 'Bureau', 100, 100],
-      [2, 'Canapé', 200, 175],
+      [2, 'Rack', 200, 175],
     ]);
-    expect(items[1].boxes).toEqual([{ x: 0, y: 0, z: 0, w: 200, d: 90, h: 85, color: '#bb9af7' }]);
+    expect(items[1].boxes).toEqual([
+      { x: 0, y: 0, z: 0, w: 120, d: 140, h: 210, color: '#bb9af7' },
+    ]);
     req.flush({ ...ROOM.layouts[0], items });
     await saved;
     await settle(fixture);

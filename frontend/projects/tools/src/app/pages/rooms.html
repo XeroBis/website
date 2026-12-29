@@ -230,20 +230,7 @@
 
           <section>
             <h2>{{ 'rooms.addTitle' | translate }}</h2>
-            <div class="rooms-row">
-              <select
-                [value]="preset()"
-                (change)="preset.set($any($event.target).value)"
-                [attr.aria-label]="'rooms.preset.label' | translate"
-              >
-                @for (p of presets; track p.key) {
-                  <option [value]="p.key">{{ 'rooms.preset.' + p.key | translate }}</option>
-                }
-              </select>
-              <button type="button" class="btn-primary" (click)="addPreset()">
-                <ab-icon name="plus" /> {{ 'rooms.add' | translate }}
-              </button>
-            </div>
+            <ab-add-piece (add)="addPiece($event)" />
           </section>
 
           <section>
