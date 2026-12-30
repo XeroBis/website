@@ -613,6 +613,60 @@ def test_special_prints_make_the_standard_v1():
     )
 
 
+@pytest.mark.parametrize(
+    ("set_code", "set_name", "number", "name"),
+    [
+        ("SVI", "Scarlet & Violet", "176", "Judge"),
+        ("PAL", "Paldea Evolved", "190", "Jet Energy"),
+        ("PAL", "Paldea Evolved", "191", "Luminous Energy"),
+    ],
+)
+def test_cards_sold_unversioned_despite_special_prints(
+    set_code, set_name, number, name
+):
+    card = add_catalog_card(
+        set_code=set_code,
+        set_name=set_name,
+        card_number=number,
+        name=name,
+        supertype="Energy" if name.endswith("Energy") else "Trainer",
+        variants=("standard", "reverse", "stamp_pokemon_tcg_gym"),
+    )
+    text = cardmarket(card)
+    assert text == f"1x {name} ({set_name})"
+    assert parsed(text) == [card]
+
+
+@pytest.mark.parametrize(
+    ("name", "product"),
+    [
+        ("Legendary Marine Trench", "Legendary Trench"),
+        ("Adventuring Lantern", "Adventure Lantern"),
+        ("Delicious Onigiri", "Tasty Rice Ball"),
+    ],
+)
+def test_delta_reign_product_names(name, product):
+    card = add_catalog_card(
+        set_code="DLR", set_name="Delta Reign", name=name, supertype="Trainer"
+    )
+    text = cardmarket(card)
+    assert text == f"1x {product} (Delta Reign)"
+    assert parsed(text) == [card]
+
+
+def test_temporal_forces_pineco_bracket():
+    card = add_catalog_card(
+        set_code="TEF",
+        set_name="Temporal Forces",
+        card_number="002",
+        name="Pineco",
+        details=moves("Ram"),
+    )
+    text = cardmarket(card)
+    assert text == "1x Pineco [Ram | SV5M] (Temporal Forces)"
+    assert parsed(text) == [card]
+
+
 # ── set missing-cards exports ────────────────────────────────────────────────
 
 
