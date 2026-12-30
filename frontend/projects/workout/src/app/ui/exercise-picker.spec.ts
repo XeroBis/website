@@ -44,20 +44,21 @@ describe('ExercisePicker', () => {
     exercise(1, 'Bench press', [barbell]),
     exercise(2, 'Push-up', []),
     exercise(3, 'Rope pushdown', [rope]),
+    exercise(4, 'Rope curl', [rope]),
   ];
 
   it('filters by equipment, together with the text', async () => {
     const { fixture, input, filter, chip, names } = await setup(catalog);
     filter!.click();
     await fixture.whenStable();
-    expect(names()).toEqual(['Bench press', 'Push-up', 'Rope pushdown']);
+    expect(names()).toEqual(['Bench press', 'Push-up', 'Rope pushdown', 'Rope curl']);
 
     chip('Rope').click();
     await fixture.whenStable();
-    expect(names()).toEqual(['Push-up', 'Rope pushdown']);
+    expect(names()).toEqual(['Rope pushdown', 'Rope curl']);
     expect(filter!.textContent).toContain('1');
 
-    input.value = 'rope';
+    input.value = 'push';
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(names()).toEqual(['Rope pushdown']);
@@ -66,7 +67,7 @@ describe('ExercisePicker', () => {
     input.value = '';
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(4);
   });
 
   it('stays open while the focus moves inside it, closes when it leaves', async () => {
@@ -74,7 +75,7 @@ describe('ExercisePicker', () => {
     input.focus();
     filter!.click();
     await fixture.whenStable();
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(4);
 
     filter!.blur();
     await fixture.whenStable();

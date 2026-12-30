@@ -16,6 +16,7 @@ const catalog: Exercise[] = [
   { id: 1, name: 'Bench press', type: 'strength', muscles: [], equipments: [barbell] },
   { id: 2, name: 'Push-up', type: 'strength', muscles: [], equipments: [] },
   { id: 3, name: 'Running', type: 'cardio', muscles: [], equipments: [treadmill] },
+  { id: 4, name: 'Sled push', type: 'strength', muscles: [], equipments: [treadmill] },
 ];
 
 describe('Exercises', () => {
@@ -36,14 +37,14 @@ describe('Exercises', () => {
     await fixture.whenStable();
     const names = () =>
       [...el.querySelectorAll('[data-testid="exercise"] .link')].map((b) => b.textContent);
-    expect(names()).toEqual(['Bench press', 'Push-up', 'Running']);
+    expect(names()).toEqual(['Bench press', 'Push-up', 'Running', 'Sled push']);
 
     el.querySelector<HTMLButtonElement>('[data-testid="equipment-filter"]')!.click();
     await fixture.whenStable();
     const [, treadmillChip] = el.querySelectorAll<HTMLButtonElement>('.equip-chip');
     treadmillChip.click();
     await fixture.whenStable();
-    expect(names()).toEqual(['Push-up', 'Running']);
+    expect(names()).toEqual(['Running', 'Sled push']);
 
     const type = el.querySelector('select')!;
     type.value = 'cardio';
@@ -55,6 +56,6 @@ describe('Exercises', () => {
     type.dispatchEvent(new Event('change'));
     treadmillChip.click();
     await fixture.whenStable();
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(4);
   });
 });

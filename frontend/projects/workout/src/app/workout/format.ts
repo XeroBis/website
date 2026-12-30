@@ -225,14 +225,10 @@ export function matchesExercise(
   return words.every((w) => haystack.includes(w));
 }
 
-/**
- * The exercise can be done with the equipment `available`: it has one of them,
- * or needs none. Nothing available = no filter.
- */
+/** The exercise uses at least one of the `selected` equipment. Nothing selected = no filter. */
 export function matchesEquipment(
   exercise: { equipments: Equipment[] },
-  available: Equipment[],
+  selected: Equipment[],
 ): boolean {
-  if (!available.length || !exercise.equipments.length) return true;
-  return exercise.equipments.some((eq) => available.some((a) => a.id === eq.id));
+  return !selected.length || exercise.equipments.some((eq) => selected.some((s) => s.id === eq.id));
 }

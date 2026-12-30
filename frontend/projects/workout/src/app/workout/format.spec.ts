@@ -146,15 +146,16 @@ describe('equipment filter', () => {
   const bench: Equipment = { id: 2, name: 'Bench', settings: [] };
   const rope: Equipment = { id: 3, name: 'Rope', settings: [] };
 
-  it('keeps an exercise with one of the equipment, or with none', () => {
+  it('keeps only the exercises with one of the equipment', () => {
     const press = { equipments: [barbell, bench] };
     expect(matchesEquipment(press, [bench, rope])).toBe(true);
     expect(matchesEquipment(press, [rope])).toBe(false);
-    expect(matchesEquipment({ equipments: [] }, [rope])).toBe(true);
+    expect(matchesEquipment({ equipments: [] }, [rope])).toBe(false);
   });
 
   it('keeps everything when nothing is selected', () => {
     expect(matchesEquipment({ equipments: [barbell] }, [])).toBe(true);
+    expect(matchesEquipment({ equipments: [] }, [])).toBe(true);
   });
 
   it('lists the equipment of the exercises once, by name', () => {
