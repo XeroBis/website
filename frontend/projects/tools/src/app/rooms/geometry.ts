@@ -214,13 +214,12 @@ export function worldBoxes(item: Item): WorldBox[] {
 
 const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - EPS && b0 < a1 - EPS;
 
-function boxesTouch(a: WorldBox, b: WorldBox): boolean {
-  return (
-    overlap(a.x0, a.x1, b.x0, b.x1) &&
-    overlap(a.y0, a.y1, b.y0, b.y1) &&
-    overlap(a.z0, a.z1, b.z0, b.z1)
-  );
-}
+/** True when one box is above the other, at any height. */
+const boxesAlign = (a: WorldBox, b: WorldBox) =>
+  overlap(a.x0, a.x1, b.x0, b.x1) && overlap(a.y0, a.y1, b.y0, b.y1);
+
+const boxesTouch = (a: WorldBox, b: WorldBox) =>
+  boxesAlign(a, b) && overlap(a.z0, a.z1, b.z0, b.z1);
 
 /** Ids of the pieces that share space with another one, box against box, so a
  * shelf over a desk isn't a collision. */
@@ -238,6 +237,15 @@ export function collisions(items: readonly Item[]): Set<number> {
     }
   }
   return hit;
+}
+
+/** The height off the floor of a piece dropped where it is: 0 when it can stand there
+ * (a chair between a table's legs), else the top of the highest box it is over. */
+export function restingHeight(items: readonly Item[], item: Item): number {
+  const boxes = worldBoxes({ ...item, z: 0 });
+  const others = items.filter((i) => i.id !== item.id).flatMap(worldBoxes);
+  if (!others.some((o) => boxes.some((b) => boxesTouch(b, o)))) return 0;
+  return Math.max(...others.filter((o) => boxes.some((b) => boxesAlign(b, o))).map((o) => o.z1));
 }
 
 /** True when every box of the piece is over the floor: an L-shaped desk can go

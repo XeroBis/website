@@ -381,6 +381,7 @@
               [offFloor]="offFloor()"
               (selectItem)="select($event)"
               (moveItem)="move($event.id, $event.x, $event.y)"
+              (dropItem)="drop($event)"
               (selectRect)="selectedRect.set($event)"
               (changeRect)="changeRect($event.index, $event.rect)"
             />

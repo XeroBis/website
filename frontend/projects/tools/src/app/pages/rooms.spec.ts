@@ -23,6 +23,7 @@ class FakePlan {
   readonly offFloor = input<unknown>();
   readonly selectItem = output<number | null>();
   readonly moveItem = output<{ id: number; x: number; y: number }>();
+  readonly dropItem = output<number>();
   readonly selectRect = output<number>();
   readonly changeRect = output<unknown>();
 }
@@ -229,6 +230,41 @@ describe('Rooms', () => {
     const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
     expect(req.request.body.items[0]).toMatchObject({ x: 60, y: 100, rot: 90 });
     req.flush(ROOM.layouts[0]);
+  });
+
+  it('stands a dropped piece on the one under it, and back on the floor', async () => {
+    const lamp: Item = {
+      ...DESK,
+      id: 2,
+      name: 'Lampe',
+      x: 300,
+      y: 300,
+      boxes: [{ ...DESK.boxes[0], w: 20, d: 20, h: 40 }],
+    };
+    await start([SUMMARY], '3');
+    const layouts = [{ ...ROOM.layouts[0], items: [DESK, lamp] }];
+    http.expectOne('/api/tools/rooms/3').flush({ ...ROOM, layouts });
+    await settle(fixture);
+    const plan = fixture.debugElement.query((d) => d.componentInstance instanceof FakePlan)
+      .componentInstance as FakePlan;
+    const heights = () => plan.items().map((i) => i.z);
+
+    plan.moveItem.emit({ id: 2, x: 100, y: 100 });
+    plan.dropItem.emit(2);
+    await settle(fixture);
+    expect(heights()).toEqual([0, 75]);
+
+    // The desk leaves alone: the lamp keeps its height.
+    plan.moveItem.emit({ id: 1, x: 300, y: 200 });
+    plan.dropItem.emit(1);
+    await settle(fixture);
+    expect(heights()).toEqual([0, 75]);
+
+    plan.moveItem.emit({ id: 2, x: 105, y: 100 });
+    plan.dropItem.emit(2);
+    await settle(fixture);
+    expect(heights()).toEqual([0, 0]);
+    saver().cancel();
   });
 
   it('saves the room shape and height', async () => {

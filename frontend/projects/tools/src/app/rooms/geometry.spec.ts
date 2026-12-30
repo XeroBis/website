@@ -9,6 +9,7 @@ import {
   nextItemId,
   offFloor,
   pieceAt,
+  restingHeight,
   roomGeometry,
   worldBoxes,
 } from './geometry';
@@ -150,6 +151,32 @@ describe('moveTo', () => {
   });
 });
 
+describe('restingHeight', () => {
+  const mat = item(1, 200, 200, [box(200, 200, 1)]);
+  const desk = item(2, 200, 150, [box(120, 60, 75)]);
+  const lamp = item(3, 200, 150, [box(20, 20, 40)]);
+
+  it('puts a piece on top of the one it is dropped on', () => {
+    const rack = item(4, 200, 250, [box(100, 100, 210)]);
+    expect(restingHeight([mat, rack], rack)).toBe(1);
+  });
+
+  it('rests on the highest piece under it, without a collision', () => {
+    const raised = { ...desk, z: 1 };
+    const z = restingHeight([mat, raised, lamp], lamp);
+    expect(z).toBe(76);
+    expect(collisions([mat, raised, { ...lamp, z }]).size).toBe(0);
+  });
+
+  it('goes back to the floor when nothing is under it', () => {
+    const away = { ...lamp, x: 350, y: 320, z: 75 };
+    expect(restingHeight([mat, desk, away], away)).toBe(0);
+    // Side by side isn't on top.
+    const beside = { ...lamp, x: 270, z: 75 };
+    expect(restingHeight([desk, beside], beside)).toBe(0);
+  });
+});
+
 describe('pieces of several boxes', () => {
   const leg = (x: number, y: number) => box(5, 5, 70, { x, y });
   const table = [box(120, 80, 5, { z: 70 }), leg(0, 0), leg(115, 0), leg(0, 75), leg(115, 75)];
@@ -163,6 +190,15 @@ describe('pieces of several boxes', () => {
     expect(collisions([item(1, 200, 150, table), item(2, 150, 120, [chair])])).toEqual(
       new Set([1, 2]),
     );
+  });
+
+  it('leaves a chair dropped between the legs on the floor, else puts it on top', () => {
+    const drop = (x: number, y: number) => {
+      const seat = item(2, x, y, [chair], { z: 30 });
+      return restingHeight([item(1, 200, 150, table), seat], seat);
+    };
+    expect(drop(200, 150)).toBe(0);
+    expect(drop(150, 120)).toBe(75);
   });
 
   it('goes around a corner of the room, box by box', () => {
