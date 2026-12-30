@@ -34,16 +34,10 @@
   // Each tool's icon tint and its soft background.
   --tl-merge: #2b56e0;
   --tl-merge-bg: #e8eefd;
-  --tl-extract: #b85d0f;
-  --tl-extract-bg: #fdf0e3;
-  --tl-organize: #127a70;
-  --tl-organize-bg: #e3f3f1;
   --tl-images: #6a3fbf;
   --tl-images-bg: #f1eafb;
   --tl-to-images: #b0274f;
   --tl-to-images-bg: #fbe9ee;
-  --tl-sign: #2f7a3a;
-  --tl-sign-bg: #e7f4e9;
   --tl-paint: #b7791f;
   --tl-paint-bg: #fdf3e1;
   --tl-transfer: #4338ca;
@@ -89,16 +83,10 @@
 
   --tl-merge: #8fa8ff;
   --tl-merge-bg: rgb(143 168 255 / 14%);
-  --tl-extract: #f3a35c;
-  --tl-extract-bg: rgb(243 163 92 / 14%);
-  --tl-organize: #5fd0c3;
-  --tl-organize-bg: rgb(95 208 195 / 14%);
   --tl-images: #b99bf5;
   --tl-images-bg: rgb(185 155 245 / 14%);
   --tl-to-images: #f07fa0;
   --tl-to-images-bg: rgb(240 127 160 / 14%);
-  --tl-sign: #7fd08b;
-  --tl-sign-bg: rgb(127 208 139 / 14%);
   --tl-paint: #f0b860;
   --tl-paint-bg: rgb(240 184 96 / 14%);
   --tl-transfer: #a5a1ff;
@@ -509,14 +497,6 @@ ab-header {
     border-color: color-mix(in srgb, var(--tint) 35%, var(--ab-border));
     box-shadow: var(--shadow-lift);
   }
-  &[data-tool='extract'] {
-    --tint: var(--tl-extract);
-    --tint-bg: var(--tl-extract-bg);
-  }
-  &[data-tool='organize'] {
-    --tint: var(--tl-organize);
-    --tint-bg: var(--tl-organize-bg);
-  }
   &[data-tool='imagesToPdf'] {
     --tint: var(--tl-images);
     --tint-bg: var(--tl-images-bg);
@@ -524,10 +504,6 @@ ab-header {
   &[data-tool='pdfToImages'] {
     --tint: var(--tl-to-images);
     --tint-bg: var(--tl-to-images-bg);
-  }
-  &[data-tool='sign'] {
-    --tint: var(--tl-sign);
-    --tint-bg: var(--tl-sign-bg);
   }
   &[data-tool='paint'] {
     --tint: var(--tl-paint);
@@ -691,6 +667,7 @@ ab-header {
   gap: 1.5rem;
 
   > .tray,
+  > .sign-view,
   > .empty {
     flex: 999 1 34rem;
     align-self: stretch;
@@ -708,9 +685,6 @@ ab-header {
   border-radius: var(--radius-lg);
   background: var(--tl-tray);
 
-  &.wide {
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  }
   &.images {
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   }
@@ -745,7 +719,23 @@ ab-header {
   }
 }
 
-/* Selectable pages (extract, PDF → images). */
+/* The mark on a selected page. */
+.check {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--ab-accent);
+  color: var(--ab-on-accent);
+  font-size: 0.85rem;
+  box-shadow: 0 0 0 3px var(--tl-tray);
+}
+
+/* Selectable pages (PDF → images). */
 .page.pick {
   padding: 0;
   border: 0;
@@ -761,20 +751,6 @@ ab-header {
   &.selected ab-page-thumb img {
     box-shadow: 0 0 0 3px var(--ab-accent);
   }
-  .check {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: none;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 999px;
-    background: var(--ab-accent);
-    color: var(--ab-on-accent);
-    font-size: 0.85rem;
-    box-shadow: 0 0 0 3px var(--tl-tray);
-  }
   &.selected .check {
     display: grid;
   }
@@ -784,13 +760,19 @@ ab-header {
   opacity: 0.3;
 }
 
-/* Square slot: a page turned 90° still fits. `--tag` paints a merge file's colour on top. */
+/* Square slot: a page turned 90° still fits. `--tag` paints a file's colour on top. */
 .slot {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   aspect-ratio: 1;
+
+  // Out of the flow, so a tall page shrinks to the slot instead of stretching it.
+  > .thumb {
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .slot.tagged ab-page-thumb img {
@@ -799,6 +781,7 @@ ab-header {
 
 .thumb {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
   height: 100%;
@@ -1014,66 +997,116 @@ ab-header {
   }
 }
 
-/* Sign: a strip of pages, the page shown large with its images over it. */
+/* PDF editor: the grid of pages, or one page shown large with its images over it. */
 
-.sign-work {
-  flex: 999 1 34rem;
+.pdf-grid,
+ab-page-editor {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
+  gap: 1.25rem;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
-.sign-strip {
+.head-actions,
+.selection-row,
+.editor-head {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  overflow-x: auto;
-  border-radius: var(--radius-lg);
-  background: var(--tl-tray);
-}
-
-.sign-thumb {
-  position: relative;
-  flex: none;
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
-  width: 5rem;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ab-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: 0.6rem;
+}
 
-  ab-page-thumb {
-    height: 5.5rem;
-  }
-  &[aria-pressed='true'] {
-    background: var(--tl-accent-soft);
-    color: var(--tl-accent-strong);
-  }
-  &[aria-pressed='true'] ab-page-thumb img {
-    box-shadow: 0 0 0 3px var(--ab-accent);
+.selection-row {
+  flex-basis: 100%;
+
+  .icon-btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
   }
 }
 
-.sign-count {
+.links-row .btn-link:disabled {
+  opacity: 0.45;
+}
+
+// The ranges field shrinks on a phone; the action bar keeps the name and the button on one line.
+@media (max-width: 720px) {
+  .options-bar .field.grow {
+    flex-wrap: wrap;
+
+    input {
+      min-width: 0;
+    }
+  }
+  .action-bar .field-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .action-bar .field:has(.field-name) {
+    flex: 1 1 8rem;
+
+    input {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+}
+
+.selection-count {
+  min-width: 11.5rem; // the buttons after it stay put as the count changes
+  margin-right: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.editor-head {
+  justify-content: space-between;
+}
+
+.pdf-pages {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+
+  .slot {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .page.selected ab-page-thumb img {
+    outline: 3px solid var(--ab-accent);
+  }
+  .page.selected .check {
+    display: grid;
+  }
+  .tools-row {
+    display: flex;
+    justify-content: center;
+    gap: 0.05rem !important;
+  }
+  .deleted-label {
+    margin-right: 0.35rem;
+    font-size: 0.75rem;
+  }
+}
+
+.stamp-count {
   position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  place-items: center;
-  min-width: 1.3rem;
-  height: 1.3rem;
-  padding: 0 0.3rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: var(--tl-sign);
-  color: var(--ab-surface);
+  background: var(--ab-accent);
+  color: var(--ab-on-accent);
   font-size: 0.7rem;
+  font-weight: 600;
 }
 
 .sign-view {
@@ -1084,10 +1117,6 @@ ab-header {
   padding: 1.5rem;
   border-radius: var(--radius-lg);
   background: var(--tl-tray);
-
-  > .thumb-blank {
-    width: min(100%, 30rem);
-  }
 }
 
 .sign-page {
@@ -1098,10 +1127,12 @@ ab-header {
   user-select: none;
 }
 
-.sign-sheet {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* An image turned by quarter turns inside its box (sized and turned inline). */
+.turned {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
 }
 
 .sign-nav {
@@ -1119,9 +1150,6 @@ ab-header {
   touch-action: none;
 
   img {
-    display: block;
-    width: 100%;
-    height: 100%;
     pointer-events: none;
   }
   &:hover {
@@ -1219,10 +1247,6 @@ ab-header {
   }
   &:hover:not(:disabled) {
     border-color: var(--ab-accent);
-  }
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
   }
 }
 

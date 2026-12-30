@@ -42,14 +42,14 @@ describe('routes', () => {
   }
 
   it('sends a logged-out visitor to the portfolio', async () => {
-    const { done } = go('/merge');
+    const { done } = go('/pdf');
     flushMe(http, null);
     expect(await done).toBe(false);
     expect(assign).toHaveBeenCalledWith('http://localhost:4600/');
   });
 
   it('sends a user without tools to the account page', async () => {
-    const { done } = go('/merge');
+    const { done } = go('/pdf');
     flushMe(http, { ...USER, apps: ['media'] });
     expect(await done).toBe(false);
     expect(assign).toHaveBeenCalledWith('http://localhost:4604/');
@@ -59,7 +59,9 @@ describe('routes', () => {
     const { router, done } = go('/pdf-to-images');
     flushMe(http);
     expect(await done).toBe(true);
-    await router.navigateByUrl('/nope');
-    expect(router.url).toBe('/');
+    for (const gone of ['/nope', '/merge', '/extract', '/organize', '/sign']) {
+      await router.navigateByUrl(gone);
+      expect(router.url).toBe('/');
+    }
   });
 });

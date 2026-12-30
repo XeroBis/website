@@ -1,0 +1,279 @@
+<section class="tool" abFileDrop (abFileDrop)="add($event)">
+  <header class="tool-head">
+    <div>
+      <h1>{{ 'tool.pdf.title' | translate }}</h1>
+      <p class="lead">{{ 'tool.pdf.lead' | translate }}</p>
+    </div>
+    @if (doc.files().length && !current()) {
+      <div class="head-actions">
+        <ab-file-button
+          [label]="'pdf.add' | translate"
+          accept="application/pdf,.pdf"
+          [multiple]="true"
+          (picked)="add($event)"
+        />
+        <button type="button" class="btn-add" [disabled]="!doc.kept().length" (click)="openFirst()">
+          <ab-icon name="signature" /> {{ 'pdf.addImage' | translate }}
+        </button>
+      </div>
+    }
+  </header>
+
+  <ab-skipped [skipped]="skipped()" [error]="job.error()" />
+
+  @if (doc.files().length) {
+    @if (current(); as page) {
+      <ab-page-editor
+        [page]="page"
+        (goTo)="open($event, true)"
+        (closed)="close(page)"
+        (imagesPicked)="add($event)"
+      />
+    }
+
+    <!-- Hidden rather than removed while a page is open, so its thumbnails stay drawn. -->
+    <div class="pdf-grid" [hidden]="current()">
+      <div
+        class="chips"
+        cdkDropList
+        cdkDropListOrientation="mixed"
+        [attr.aria-label]="'pdf.files' | translate"
+        (cdkDropListDropped)="dropFile($event)"
+      >
+        @for (file of doc.files(); track file.id) {
+          <div class="chip" cdkDrag>
+            <ab-icon name="grip" class="grip" />
+            <span class="tag" [style.background]="file.color"></span>
+            <span class="chip-name">{{ file.name }}</span>
+            <span class="muted">{{
+              'common.page' | plural: file.pages | translate: { count: file.pages }
+            }}</span>
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="'pdf.removeFile' | translate: { name: file.name }"
+              (click)="removeFile(file)"
+            >
+              <ab-icon name="x" />
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="options-bar">
+        <label class="field grow">
+          {{ 'pdf.selection' | translate }}
+          <input
+            class="mono"
+            type="text"
+            [placeholder]="'pdf.placeholder' | translate"
+            [value]="text()"
+            [attr.aria-invalid]="parsed().invalid.length > 0"
+            aria-describedby="ranges-error"
+            (input)="text.set($any($event.target).value)"
+          />
+        </label>
+        <div class="links-row">
+          <button type="button" class="btn-link" (click)="selectAll()">
+            {{ 'common.all' | translate }}
+          </button>
+          <button type="button" class="btn-link" (click)="text.set('')">
+            {{ 'common.none' | translate }}
+          </button>
+          <button type="button" class="btn-link" [disabled]="!doc.changed()" (click)="reset()">
+            {{ 'pdf.reset' | translate }}
+          </button>
+        </div>
+        <!-- Always there, so selecting a page doesn't move the grid. -->
+        <div class="selection-row">
+          <strong class="selection-count">{{
+            'pdf.selected' | plural: selection().length | translate: { count: selection().length }
+          }}</strong>
+          <button
+            type="button"
+            class="icon-btn raised"
+            [attr.aria-label]="'pdf.leftSelection' | translate"
+            [disabled]="!selection().length"
+            (click)="doc.turn(selectedKeys(), -90)"
+          >
+            <ab-icon name="rotate-ccw" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn raised"
+            [attr.aria-label]="'pdf.rightSelection' | translate"
+            [disabled]="!selection().length"
+            (click)="doc.turn(selectedKeys(), 90)"
+          >
+            <ab-icon name="rotate-cw" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn raised danger"
+            [attr.aria-label]="'pdf.deleteSelection' | translate"
+            [disabled]="!selection().length"
+            (click)="deleteSelection()"
+          >
+            <ab-icon name="trash" />
+          </button>
+          <div class="segmented" role="group" [attr.aria-label]="'pdf.output' | translate">
+            @for (m of modes; track m) {
+              <button type="button" [attr.aria-pressed]="mode() === m" (click)="mode.set(m)">
+                {{ 'pdf.mode.' + m | translate }}
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="job.busy() || !selection().length"
+            (click)="saveSelection()"
+          >
+            <ab-icon name="download" />
+            @if (mode() === 'perRange' && parts().length > 1) {
+              {{ 'pdf.downloadParts' | translate: { count: parts().length } }}
+            } @else {
+              {{ 'pdf.downloadSelection' | translate }}
+            }
+          </button>
+        </div>
+        <p id="ranges-error" class="field-error" [hidden]="!parsed().invalid.length">
+          {{
+            'pdf.invalid'
+              | translate: { parts: parsed().invalid.join(', '), max: doc.pages().length }
+          }}
+        </p>
+      </div>
+
+      <div
+        class="tray pdf-pages"
+        cdkDropList
+        cdkDropListOrientation="mixed"
+        [attr.aria-label]="'common.pagesLabel' | translate"
+        (cdkDropListDropped)="dropPage($event)"
+      >
+        @for (page of doc.pages(); track page.key; let i = $index) {
+          @let n = i + 1;
+          @let isSelected = selectedKeys().has(page.key);
+          <figure class="page" cdkDrag [class.deleted]="page.deleted" [class.selected]="isSelected">
+            <button
+              type="button"
+              class="slot"
+              [class.tagged]="doc.files().length > 1"
+              [style.--tag]="page.file.color"
+              [disabled]="page.deleted"
+              [attr.aria-pressed]="isSelected"
+              [attr.aria-label]="'common.pageN' | translate: { n }"
+              (click)="toggle(n)"
+            >
+              <ab-page-thumb
+                [bytes]="page.file.bytes"
+                [index]="page.index"
+                [rotate]="page.rotate"
+              />
+              <span class="check"><ab-icon name="check" /></span>
+              @if (doc.perPage().get(page.key); as count) {
+                <span class="stamp-count">
+                  <ab-icon name="image" /> {{ count }}
+                  <span class="visually-hidden">{{
+                    'sign.placed' | plural: count | translate: { count }
+                  }}</span>
+                </span>
+              }
+            </button>
+            <figcaption>
+              <span>{{ n }}</span>
+              @if (doc.files().length > 1) {
+                <span class="page-label">· {{ page.file.name }}</span>
+              }
+            </figcaption>
+            <div class="tools-row">
+              @if (page.deleted) {
+                <span class="deleted-label">{{ 'pdf.deleted' | translate }}</span>
+                <button type="button" class="btn-small" (click)="setDeleted(page, false)">
+                  <ab-icon name="undo" /> {{ 'pdf.undo' | translate }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'pdf.left' | translate: { n }"
+                  (click)="turn(page, -90)"
+                >
+                  <ab-icon name="rotate-ccw" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'pdf.right' | translate: { n }"
+                  (click)="turn(page, 90)"
+                >
+                  <ab-icon name="rotate-cw" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.data-open]="page.key"
+                  [attr.aria-label]="'pdf.open' | translate: { n }"
+                  (click)="open(page)"
+                >
+                  <ab-icon name="signature" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  [attr.aria-label]="'pdf.delete' | translate: { n }"
+                  (click)="setDeleted(page, true)"
+                >
+                  <ab-icon name="trash" />
+                </button>
+              }
+            </div>
+          </figure>
+        }
+      </div>
+    </div>
+
+    <footer class="action-bar">
+      <span class="summary">
+        <strong>{{
+          'common.page' | plural: doc.kept().length | translate: { count: doc.kept().length }
+        }}</strong>
+        @if (rotated(); as count) {
+          · {{ 'pdf.rotated' | plural: count | translate: { count } }}
+        }
+        @if (removed(); as count) {
+          · {{ 'pdf.removed' | plural: count | translate: { count } }}
+        }
+        @if (doc.placed().length; as count) {
+          · {{ 'sign.placed' | plural: count | translate: { count } }}
+        }
+      </span>
+      <label class="field">
+        <span class="field-name">{{ 'pdf.fileName' | translate }}</span>
+        <input class="mono" type="text" [value]="name()" (input)="rename($event)" />
+      </label>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="job.busy() || !doc.kept().length"
+        (click)="save()"
+      >
+        <ab-icon [name]="job.busy() ? 'loader' : 'download'" [class.spin]="job.busy()" />
+        {{ 'pdf.run' | translate }}
+      </button>
+    </footer>
+  } @else {
+    <div class="empty">
+      <ab-icon name="file" class="empty-icon" />
+      <p>{{ 'pdf.empty' | translate }}</p>
+      <ab-file-button
+        [label]="'pdf.add' | translate"
+        accept="application/pdf,.pdf"
+        [multiple]="true"
+        [primary]="true"
+        (picked)="add($event)"
+      />
+    </div>
+  }
+</section>

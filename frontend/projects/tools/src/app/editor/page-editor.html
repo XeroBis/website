@@ -1,0 +1,190 @@
+<div class="editor-head">
+  <button #back type="button" class="btn-secondary" (click)="closed.emit()">
+    <ab-icon name="arrow-left" /> {{ 'pdf.back' | translate }}
+  </button>
+  <div class="sign-nav">
+    <button
+      type="button"
+      class="icon-btn raised"
+      [attr.aria-label]="'sign.prev' | translate"
+      [disabled]="position() === 0"
+      (click)="step(-1)"
+    >
+      <ab-icon name="chevron-left" />
+    </button>
+    <span class="mono">{{ position() + 1 }} / {{ doc.kept().length }}</span>
+    <button
+      type="button"
+      class="icon-btn raised"
+      [attr.aria-label]="'sign.next' | translate"
+      [disabled]="position() === doc.kept().length - 1"
+      (click)="step(1)"
+    >
+      <ab-icon name="chevron-right" />
+    </button>
+  </div>
+</div>
+
+<div class="split">
+  <div class="sign-view">
+    <div
+      class="sign-page"
+      [style.aspect-ratio]="box().width + ' / ' + box().height"
+      [style.width]="'min(100%, calc(75vh * ' + box().width / box().height + '))'"
+      (pointerdown)="selected.set(null)"
+      (pointermove)="dragTo($event)"
+      (pointerup)="letGo()"
+      (pointercancel)="letGo()"
+    >
+      @if (pageUrl(); as url) {
+        <img
+          class="turned"
+          [src]="url"
+          alt=""
+          draggable="false"
+          [style.width.%]="sheet().width"
+          [style.height.%]="sheet().height"
+          [style.transform]="sheet().transform"
+        />
+      }
+      @for (s of shown(); track s.stamp.id) {
+        <div
+          class="stamp"
+          tabindex="0"
+          role="button"
+          [class.selected]="selected() === s.stamp.id"
+          [attr.aria-label]="'sign.stampLabel' | translate"
+          [style.left.%]="s.rect.x * 100"
+          [style.top.%]="s.rect.y * 100"
+          [style.width.%]="s.rect.width * 100"
+          [style.height.%]="s.rect.height * 100"
+          (pointerdown)="grab($event, s.stamp, 'move')"
+          (keydown)="pressed($event, s.stamp)"
+          (focus)="selected.set(s.stamp.id)"
+        >
+          <img
+            class="turned"
+            [src]="s.url"
+            alt=""
+            draggable="false"
+            [style.width.%]="s.image.width"
+            [style.height.%]="s.image.height"
+            [style.transform]="s.image.transform"
+          />
+          @if (selected() === s.stamp.id) {
+            <button
+              type="button"
+              class="stamp-remove"
+              [attr.aria-label]="'sign.removeStamp' | translate"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="removeStamp(s.stamp.id)"
+            >
+              <ab-icon name="x" />
+            </button>
+            <span
+              class="stamp-resize"
+              [attr.aria-label]="'sign.resize' | translate"
+              (pointerdown)="grab($event, s.stamp, 'resize')"
+            ></span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <aside class="options">
+    <div class="option">
+      <span class="option-label">{{ 'sign.images' | translate }}</span>
+      <div class="sign-adds">
+        <ab-file-button
+          [label]="'sign.addImage' | translate"
+          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+          [multiple]="true"
+          (picked)="imagesPicked.emit($event)"
+        />
+        <button type="button" class="btn-add" (click)="drawing.set(true)">
+          <ab-icon name="signature" /> {{ 'sign.draw' | translate }}
+        </button>
+      </div>
+      @if (doc.images.all().length) {
+        <p class="hint">
+          {{ 'sign.placeHint' | translate }}
+        </p>
+        <ul class="sign-images">
+          @for (image of doc.images.all(); track image.id) {
+            <li class="sign-image">
+              <button
+                type="button"
+                class="sign-image-pick"
+                [attr.aria-label]="'sign.place' | translate: { name: image.name }"
+                (click)="place(image)"
+              >
+                <img [src]="image.url" alt="" />
+              </button>
+              <div class="sign-image-info">
+                <span class="chip-name">{{ image.name }}</span>
+                @if (!image.drawn) {
+                  <label class="sign-check">
+                    <input
+                      type="checkbox"
+                      [checked]="image.clearWhite"
+                      (change)="
+                        doc.images.clean(image, { clearWhite: $any($event.target).checked })
+                      "
+                    />
+                    {{ 'sign.clearWhite' | translate }}
+                  </label>
+                  @if (image.clearWhite) {
+                    <label class="sign-strength">
+                      <span class="muted">{{ 'sign.strength' | translate }}</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="5"
+                        [value]="image.strength"
+                        (change)="setStrength(image, $event)"
+                      />
+                    </label>
+                  }
+                }
+              </div>
+              <button
+                type="button"
+                class="icon-btn danger"
+                [attr.aria-label]="'sign.removeImage' | translate: { name: image.name }"
+                (click)="doc.removeImage(image)"
+              >
+                <ab-icon name="trash" />
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (selectedStamp(); as stamp) {
+      <div class="option">
+        <span class="option-label">{{ 'sign.selected' | translate }}</span>
+        <p class="hint">{{ 'sign.keys' | translate }}</p>
+        <div class="sign-adds">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="doc.kept().length < 2"
+            (click)="doc.copyToAll(stamp)"
+          >
+            <ab-icon name="copy" /> {{ 'sign.copyAll' | translate }}
+          </button>
+          <button type="button" class="btn-secondary" (click)="removeStamp(stamp.id)">
+            <ab-icon name="trash" /> {{ 'sign.removeStamp' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+  </aside>
+</div>
+
+@if (drawing()) {
+  <ab-signature-pad (done)="addDrawing($event)" (closed)="drawing.set(false)" />
+}

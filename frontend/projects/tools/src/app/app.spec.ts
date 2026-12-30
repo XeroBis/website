@@ -13,23 +13,17 @@ describe('App', () => {
     expect(el.querySelector('ab-header .title')?.textContent).toBe('Tools');
     const links = [...el.querySelectorAll('ab-header .links a')];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '/merge',
-      '/extract',
-      '/organize',
+      '/pdf',
       '/images-to-pdf',
       '/pdf-to-images',
-      '/sign',
       '/paint',
       '/transfer',
       '/rooms',
     ]);
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      'Fusionner',
-      'Extraire',
-      'Organiser',
+      'Modifier un PDF',
       'Images → PDF',
       'PDF → images',
-      'Signer',
       'Peinture',
       'Transfert',
       'Pièces',

@@ -1,7 +1,6 @@
-import { EncryptedPDFError, PDFDocument, PDFPage, degrees } from 'pdf-lib';
+import { EncryptedPDFError, PDFDocument, PDFImage, PDFPage, degrees } from 'pdf-lib';
 
 import { ImageType } from './files';
-import { PageRange } from './ranges';
 
 // Everything the tools do to PDFs, with pdf-lib, on bytes in memory.
 
@@ -35,15 +34,44 @@ export interface PagePick {
   index: number;
   /** Degrees clockwise, a multiple of 90, added to the page's own rotation. */
   rotate?: number;
+  /** Images drawn on the page, placed on it as shown once turned. */
+  stamps?: readonly Stamp[];
 }
 
 const normalize = (angle: number) => ((angle % 360) + 360) % 360;
 
+/** Turns `page` as `pick` says, then draws its images; `embedded` keeps each image once per file. */
+async function finish(
+  doc: PDFDocument,
+  page: PDFPage,
+  pick: PagePick,
+  images: Record<string, ImageInput>,
+  embedded: Map<string, PDFImage>,
+): Promise<void> {
+  if (pick.rotate) page.setRotation(degrees(normalize(page.getRotation().angle + pick.rotate)));
+  for (const stamp of pick.stamps ?? []) {
+    let image = embedded.get(stamp.image);
+    if (!image) {
+      const input = images[stamp.image];
+      image =
+        input.type === 'jpg' ? await doc.embedJpg(input.bytes) : await doc.embedPng(input.bytes);
+      embedded.set(stamp.image, image);
+    }
+    // Seen from where the image is upright, both the page and the image are turned back.
+    const turn = stamp.turn ?? 0;
+    const rect = turnRect(stamp, -turn);
+    const at = stampPlacement(rect, page.getCropBox(), page.getRotation().angle - turn);
+    page.drawImage(image, { ...at, rotate: degrees(at.rotate) });
+  }
+}
+
 async function build(
   docs: Map<string, PDFDocument>,
   picks: readonly PagePick[],
+  images: Record<string, ImageInput>,
 ): Promise<Uint8Array> {
   const out = await PDFDocument.create();
+  const embedded = new Map<string, PDFImage>();
   // One copyPages per source (it copies shared resources once), then placed in order.
   const copied = new Map<string, PDFPage[]>();
   for (const [id, doc] of docs) {
@@ -51,44 +79,55 @@ async function build(
     if (indices.length) copied.set(id, await out.copyPages(doc, indices));
   }
   for (const pick of picks) {
-    const page = copied.get(pick.source)!.shift()!;
-    if (pick.rotate) page.setRotation(degrees(normalize(page.getRotation().angle + pick.rotate)));
-    out.addPage(page);
+    const page = out.addPage(copied.get(pick.source)!.shift()!);
+    await finish(out, page, pick, images, embedded);
   }
   return out.save();
 }
 
-async function loadAll(sources: Record<string, Uint8Array>): Promise<Map<string, PDFDocument>> {
+async function loadUsed(
+  sources: Record<string, Uint8Array>,
+  picks: readonly PagePick[],
+): Promise<Map<string, PDFDocument>> {
   const docs = new Map<string, PDFDocument>();
-  for (const [id, bytes] of Object.entries(sources)) docs.set(id, await load(bytes));
+  for (const id of new Set(picks.map((p) => p.source))) docs.set(id, await load(sources[id]));
   return docs;
 }
 
 /**
- * A new PDF of `picks`, in order, from `sources` (id → bytes): merge,
- * extract and organize are all this.
+ * A PDF of `picks`, in order, from `sources` (id → bytes), with their images
+ * (`images`, by id) drawn on them. A file whose pages are all there, in order,
+ * is changed in place: that keeps its bookmarks and form fields, which copying
+ * pages into a new file loses.
  */
 export async function assemble(
   sources: Record<string, Uint8Array>,
   picks: readonly PagePick[],
+  images: Record<string, ImageInput> = {},
 ): Promise<Uint8Array> {
-  const used = new Set(picks.map((p) => p.source));
-  const needed = Object.fromEntries(Object.entries(sources).filter(([id]) => used.has(id)));
-  return build(await loadAll(needed), picks);
+  const docs = await loadUsed(sources, picks);
+  const [doc] = docs.values();
+  const whole =
+    docs.size === 1 &&
+    picks.length === doc.getPageCount() &&
+    picks.every((pick, i) => pick.index === i);
+  if (!whole) return build(docs, picks, images);
+  const embedded = new Map<string, PDFImage>();
+  for (const [i, page] of doc.getPages().entries()) {
+    await finish(doc, page, picks[i], images, embedded);
+  }
+  return doc.save();
 }
 
-/** One PDF per range (1-based, inclusive), loading the source once. */
-export async function split(
-  bytes: Uint8Array,
-  ranges: readonly PageRange[],
+/** One PDF per group of pages, loading each source once. */
+export async function assembleEach(
+  sources: Record<string, Uint8Array>,
+  groups: readonly (readonly PagePick[])[],
+  images: Record<string, ImageInput> = {},
 ): Promise<Uint8Array[]> {
-  const docs = await loadAll({ src: bytes });
+  const docs = await loadUsed(sources, groups.flat());
   const out: Uint8Array[] = [];
-  for (const [from, to] of ranges) {
-    const picks: PagePick[] = [];
-    for (let p = from; p <= to; p++) picks.push({ source: 'src', index: p - 1 });
-    out.push(await build(docs, picks));
-  }
+  for (const picks of groups) out.push(await build(docs, picks, images));
   return out;
 }
 
@@ -227,34 +266,19 @@ export function stampPlacement(
   };
 }
 
-/** An image to draw on page `page` (0-based), at `rect`. */
-export interface Stamp extends ShownRect {
-  image: string;
-  page: number;
+/** `rect` once the page under it is turned clockwise by `by` (a multiple of 90). */
+export function turnRect(rect: ShownRect, by: number): ShownRect {
+  let { x, y, width, height } = rect;
+  for (let turn = quarterTurns(by); turn > 0; turn -= 90) {
+    [x, y, width, height] = [1 - y - height, x, height, width];
+  }
+  return { x, y, width, height };
 }
 
-/** The PDF with `stamps` drawn on its pages; `images` by id, each embedded once. */
-export async function stampPdf(
-  bytes: Uint8Array,
-  images: Record<string, ImageInput>,
-  stamps: readonly Stamp[],
-): Promise<Uint8Array> {
-  const doc = await load(bytes);
-  const pages = doc.getPages();
-  const embedded = new Map<string, Awaited<ReturnType<PDFDocument['embedPng']>>>();
-  for (const stamp of stamps) {
-    let image = embedded.get(stamp.image);
-    if (!image) {
-      const input = images[stamp.image];
-      image =
-        input.type === 'jpg' ? await doc.embedJpg(input.bytes) : await doc.embedPng(input.bytes);
-      embedded.set(stamp.image, image);
-    }
-    const page = pages[stamp.page];
-    const at = stampPlacement(stamp, page.getCropBox(), page.getRotation().angle);
-    page.drawImage(image, { ...at, rotate: degrees(at.rotate) });
-  }
-  return doc.save();
+/** Image `image` drawn at `rect`, turned clockwise by `turn` (a multiple of 90) as shown. */
+export interface Stamp extends ShownRect {
+  image: string;
+  turn?: number;
 }
 
 /** One page per image, in order. Throws `ImageError` on an unreadable image. */

@@ -14,19 +14,9 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/home').then((m) => m.Home),
       },
       {
-        path: 'merge',
-        title: 'pageTitle.merge',
-        loadComponent: () => import('./pages/merge').then((m) => m.Merge),
-      },
-      {
-        path: 'extract',
-        title: 'pageTitle.extract',
-        loadComponent: () => import('./pages/extract').then((m) => m.Extract),
-      },
-      {
-        path: 'organize',
-        title: 'pageTitle.organize',
-        loadComponent: () => import('./pages/organize').then((m) => m.Organize),
+        path: 'pdf',
+        title: 'pageTitle.pdf',
+        loadComponent: () => import('./pages/pdf-editor').then((m) => m.PdfEditor),
       },
       {
         path: 'images-to-pdf',
@@ -37,11 +27,6 @@ export const routes: Routes = [
         path: 'pdf-to-images',
         title: 'pageTitle.pdfToImages',
         loadComponent: () => import('./pages/pdf-to-images').then((m) => m.PdfToImages),
-      },
-      {
-        path: 'sign',
-        title: 'pageTitle.sign',
-        loadComponent: () => import('./pages/sign').then((m) => m.Sign),
       },
       {
         path: 'paint',

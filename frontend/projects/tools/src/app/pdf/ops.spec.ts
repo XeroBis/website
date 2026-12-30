@@ -1,17 +1,17 @@
-import { PDFDocument, PDFName, PDFRawStream, degrees } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFPage, PDFRawStream, degrees } from 'pdf-lib';
 
 import { PNG, describePdf, numbered } from '../testing';
 import {
   ImageError,
   PdfError,
   assemble,
+  assembleEach,
   imageLayout,
   imagesToPdf,
   pageBoxes,
   pageCount,
-  split,
-  stampPdf,
   stampPlacement,
+  turnRect,
 } from './ops';
 
 describe('pageCount', () => {
@@ -54,15 +54,16 @@ describe('assemble', () => {
   });
 });
 
-describe('split', () => {
-  it('makes one PDF per range', async () => {
-    const out = await split(await numbered(5), [
-      [1, 2],
-      [4, 4],
+describe('assembleEach', () => {
+  it('makes one PDF per group of pages', async () => {
+    const pick = (source: string, index: number) => ({ source, index });
+    const out = await assembleEach({ a: await numbered(5), b: await numbered(1, 11) }, [
+      [pick('a', 0), pick('b', 0)],
+      [pick('a', 3)],
     ]);
     expect(
       await Promise.all(out.map(async (pdf) => (await describePdf(pdf)).map((p) => p.width))),
-    ).toEqual([[101, 102], [104]]);
+    ).toEqual([[101, 111], [104]]);
   });
 });
 
@@ -179,25 +180,78 @@ describe('stampPlacement', () => {
   });
 });
 
-describe('stampPdf', () => {
-  it('draws each image on its pages, embedding it once', async () => {
-    const out = await stampPdf(await numbered(3), { sig: { bytes: PNG, type: 'png' } }, [
-      { image: 'sig', page: 0, x: 0, y: 0, width: 0.5, height: 0.1 },
-      { image: 'sig', page: 2, x: 0.5, y: 0.9, width: 0.5, height: 0.1 },
-    ]);
-    const doc = await PDFDocument.load(out);
-    expect(doc.getPageCount()).toBe(3);
-    const images = doc.context
+describe('turnRect', () => {
+  const rect = { x: 0, y: 0, width: 0.5, height: 0.25 };
+
+  it('follows the page: its top left corner goes to the top right', () => {
+    expect(turnRect(rect, 90)).toEqual({ x: 0.75, y: 0, width: 0.25, height: 0.5 });
+    expect(turnRect(rect, 180)).toEqual({ x: 0.5, y: 0.75, width: 0.5, height: 0.25 });
+    expect(turnRect(rect, -90)).toEqual({ x: 0, y: 0.5, width: 0.25, height: 0.5 });
+  });
+
+  it('comes back after a full turn', () => {
+    expect(turnRect(turnRect(rect, 90), -90)).toEqual(rect);
+    expect(turnRect(rect, 720)).toEqual(rect);
+  });
+});
+
+describe('assemble with images', () => {
+  const images = { sig: { bytes: PNG, type: 'png' as const } };
+  const stamp = { image: 'sig', x: 0, y: 0, width: 0.5, height: 0.1 };
+  const imageCount = (doc: PDFDocument) =>
+    doc.context
       .enumerateIndirectObjects()
       .filter(
         ([, obj]) =>
           obj instanceof PDFRawStream &&
           obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Image'),
-      );
-    expect(images).toHaveLength(1);
-    const xobjects = doc
-      .getPages()
-      .map((p) => p.node.Resources()?.lookup(PDFName.of('XObject')) !== undefined);
-    expect(xobjects).toEqual([true, false, true]);
+      ).length;
+  const drawnOn = (doc: PDFDocument) =>
+    doc.getPages().map((p) => p.node.Resources()?.lookup(PDFName.of('XObject')) !== undefined);
+
+  it('draws them on their pages wherever those go, embedding each once', async () => {
+    const out = await assemble(
+      { a: await numbered(3) },
+      [
+        { source: 'a', index: 2, stamps: [stamp] },
+        { source: 'a', index: 1 },
+        { source: 'a', index: 0, stamps: [stamp] },
+      ],
+      images,
+    );
+    const doc = await PDFDocument.load(out);
+    expect(imageCount(doc)).toBe(1);
+    expect(drawnOn(doc)).toEqual([true, false, true]);
+  });
+
+  it('draws the same thing on a page turned along with its image', async () => {
+    const source = await numbered(1);
+    const draw = vi.spyOn(PDFPage.prototype, 'drawImage');
+    const turned = { image: 'sig', turn: 90, ...turnRect(stamp, 90) };
+    await assemble({ a: source }, [{ source: 'a', index: 0, stamps: [stamp] }], images);
+    await assemble(
+      { a: source },
+      [{ source: 'a', index: 0, rotate: 90, stamps: [turned] }],
+      images,
+    );
+    const [plain, rotated] = draw.mock.calls.map(([, at]) => at!);
+    for (const side of ['x', 'y', 'width', 'height'] as const) {
+      expect(rotated[side]).toBeCloseTo(plain[side]!);
+    }
+    expect(rotated.rotate).toEqual(plain.rotate);
+    draw.mockRestore();
+  });
+
+  it('keeps the form fields of a file whose pages are all there, in order', async () => {
+    const form = await PDFDocument.create();
+    form.getForm().createTextField('name').addToPage(form.addPage());
+    const out = await assemble(
+      { a: await form.save() },
+      [{ source: 'a', index: 0, stamps: [stamp] }],
+      images,
+    );
+    const doc = await PDFDocument.load(out);
+    expect(doc.getForm().getFields()).toHaveLength(1);
+    expect(drawnOn(doc)).toEqual([true]);
   });
 });
