@@ -162,6 +162,11 @@ export class SetDetailComponent implements OnInit, OnDestroy {
   shareModalOpen = signal(false);
   readonly variantLabels = VARIANT_LABELS;
   readonly variantIcon = variantIconUrl;
+  /** Shows the collection's − and +; the page is read-only otherwise. */
+  editMode = signal(false);
+  /** Edit mode was asked for while the sale tray had cards: it starts once
+   * leaving sale mode is confirmed. */
+  private editAfterSale = false;
   /** "Put up for sale": the tiles' − and + fill the tray instead of the collection. */
   saleMode = signal(false);
   /** The user's lists still on sale, newest first. */
@@ -747,8 +752,24 @@ export class SetDetailComponent implements OnInit, OnDestroy {
     }
     this.stepSale(entry, print, 1);
   }
+  toggleEditMode(): void {
+    if (this.editMode()) {
+      this.editMode.set(false);
+      return;
+    }
+    if (this.saleMode() && this.saleTray().length > 0) {
+      this.editAfterSale = true;
+      this.saleExitConfirmOpen.set(true);
+      return;
+    }
+    this.exitSaleMode();
+    this.editMode.set(true);
+  }
+
   toggleSaleMode(): void {
+    this.editAfterSale = false;
     if (!this.saleMode()) {
+      this.editMode.set(false);
       this.saleMode.set(true);
       this.loadSaleData();
       return;
@@ -765,6 +786,10 @@ export class SetDetailComponent implements OnInit, OnDestroy {
     this.newSaleListName.set(null);
     this.salePanelExpanded.set(false);
     this.saleMode.set(false);
+    if (this.editAfterSale) {
+      this.editAfterSale = false;
+      this.editMode.set(true);
+    }
   }
   private loadSaleData(): void {
     forkJoin({

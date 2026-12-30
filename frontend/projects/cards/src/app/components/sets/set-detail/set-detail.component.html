@@ -1,4 +1,4 @@
-<div class="set-detail-page" [class.with-sale-panel]="saleMode()">
+<div class="set-detail-page" [class.with-sale-panel]="saleMode()" [class.editing]="editMode()">
   <a routerLink="/sets" class="back-link">&larr; {{ 'sets.backToSets' | translate }}</a>
 
   @if (loading()) {
@@ -84,6 +84,17 @@
           (click)="toggleCountDeckCards()"
         >
           <ab-icon name="deck-box" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-icon"
+          [class.active]="editMode()"
+          [attr.aria-label]="'sets.editQuantities' | translate"
+          [title]="'sets.editQuantities' | translate"
+          [attr.aria-pressed]="editMode()"
+          (click)="toggleEditMode()"
+        >
+          <ab-icon name="pencil" />
         </button>
         <button
           type="button"
@@ -222,7 +233,7 @@
             context: { $implicit: card, variant: variant.variant_type }
           "
         />
-      } @else {
+      } @else if (editMode()) {
         <div class="checklist-stepper" [class.owned]="variantTileCountsAsOwned(card, variant)">
           @if (variantTileOwnedQuantity(card, variant) > 0) {
             <button
@@ -246,6 +257,8 @@
             +
           </button>
         </div>
+      } @else if (variantTileOwnedQuantity(card, variant) > 0) {
+        <span>{{ variantTileOwnedQuantity(card, variant) }}</span>
       }
     </ng-template>
     <ng-template #gridControls let-card let-variant="variant">
@@ -256,7 +269,7 @@
             context: { $implicit: card, variant: variant?.variant_type ?? 'standard' }
           "
         />
-      } @else if (variant) {
+      } @else if (editMode() && variant) {
         <div class="qty-controls">
           @if (variantTileOwnedQuantity(card, variant) > 0) {
             <button
@@ -290,7 +303,7 @@
             </button>
           }
         </div>
-      } @else {
+      } @else if (editMode()) {
         <div class="qty-controls">
           @if (quantityOwned(card) > 0) {
             <button

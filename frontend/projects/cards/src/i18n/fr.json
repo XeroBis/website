@@ -560,6 +560,7 @@
     "reverseOnly": "Reverse",
     "countDeckCards": "Compter les cartes dans les decks comme possédées",
     "missingOnly": "Afficher uniquement les cartes manquantes",
+    "editQuantities": "Modifier les quantités",
     "sale": {
       "extras": "Tout mettre en vente",
       "extrasHint": "Tous les exemplaires vendables des cartes affichées (hors decks et listes de vente)",

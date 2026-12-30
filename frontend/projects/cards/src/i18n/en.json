@@ -560,6 +560,7 @@
     "reverseOnly": "Reverse",
     "countDeckCards": "Count cards in decks as owned",
     "missingOnly": "Show only missing cards",
+    "editQuantities": "Edit quantities",
     "sale": {
       "extras": "Put all shown up for sale",
       "extrasHint": "Every sellable copy of the shown cards (outside decks and sale lists)",
