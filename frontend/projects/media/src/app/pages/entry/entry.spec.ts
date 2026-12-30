@@ -448,7 +448,7 @@ describe('EntryPage', () => {
     expect(text('.blocks li')).toEqual([
       '1 à 50 Lus, sans date',
       '51 à 100 Lus le 21 déc. 2025',
-      '101 à 150 12 lus sur 50',
+      '101 à 150 112 lus sur 150',
       '151 à 200 Pas lus',
     ]);
     expect(text('.dates .what')).toEqual([

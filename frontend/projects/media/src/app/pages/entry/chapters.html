@@ -46,7 +46,7 @@
               {{ 'entry.blockReadNoDate' | translate }}
             }
           } @else if (b.read) {
-            {{ 'entry.readOf' | translate: { count: b.read, total: b.size } }}
+            {{ 'entry.readOf' | translate: { count: current(), total: b.last } }}
           } @else {
             {{ 'entry.notRead' | translate }}
           }

@@ -21,7 +21,6 @@ interface Block {
   first: number;
   last: number;
   read: number;
-  size: number;
   percent: number;
   /** The reading that reached its end. */
   finished: Viewing | null;
@@ -97,7 +96,6 @@ export class Chapters {
         first,
         last,
         read,
-        size: length,
         percent: (read / length) * 100,
         finished: run.find((r) => r.last >= last)?.viewing ?? null,
       };
