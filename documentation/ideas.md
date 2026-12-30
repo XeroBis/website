@@ -9,7 +9,7 @@ decision, move it to the right file and delete it here.
 - **Portfolio extras**, left out of the first version: screenshots (an image URL field or uploads, which would need storage on a volume and backups), a live-site URL, start/end years, a status badge, a per-project detail page (slug + long write-up), tag colours or a managed tag list, per-route `<title>`s, and an email link in the footer (dropped for now to avoid scrapers).
 - **`api.alanbignon.com`** as an extra API entry point if a non-browser client (mobile app) ever needs it — see decisions "API exposed as `/api` on every host".
 - **Nx**, if builds or tests ever get slow enough that affected-only runs matter.
-- **Offsite backups**: the weekly dump stays on the VPS and is emailed only while under 20 MB (`infra/backups/backup.sh`). If it outgrows that, or for the `cards_data` images, an S3-compatible bucket through `rclone`.
+- **Alert when backups stop running**: a failed backup sends an email, but a cron that never runs says nothing. A dead man's switch (healthchecks.io or similar, pinged at the end of `infra/backups/backup.sh`) would cover it.
 - **Building images in CI** (push to GHCR, the VPS only pulls) if building the six Angular apps on the VPS runs out of memory or gets too slow.
 - **Redirecting the old workout URLs**: workout lived at `alanbignon.com` before cutover; its paths (`/workouts`, `/stats`, …) now land on the portfolio. Ruled out at cutover (2026-10-18): its few users are told the new address instead.
 - **Password reset** (by email). For now, `make prod-seed-user` resets the admin's password, `make seed-basic-user EMAIL=… PASSWORD=…` resets any dev account's, and other prod accounts need a manual DB update.

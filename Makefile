@@ -87,9 +87,9 @@ prod-seed-user: ## Create or update the prod admin: make prod-seed-user ADMIN_EM
 	@test -n "$(ADMIN_EMAIL)" -a -n "$(ADMIN_PASSWORD)" || { echo "ADMIN_EMAIL and ADMIN_PASSWORD are required"; exit 1; }
 	docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="$(ADMIN_EMAIL)" -e ADMIN_PASSWORD="$(ADMIN_PASSWORD)" $(if $(ADMIN_PSEUDO),-e ADMIN_PSEUDO="$(ADMIN_PSEUDO)" )backend /opt/venv/bin/python -m domains.auth.seed
 
-# Dumps go to infra/backups/dumps/ (newest 7 kept); cron runs the script
-# directly, see documentation/deployment.md "Backups".
-prod-backup: ## Dump the prod database now (no email)
+# Same as the daily cron run (dump, then Google Drive), but a failure only shows
+# here, no email. See documentation/deployment.md "Backups".
+prod-backup: ## Back up prod now: database dump and card images to Google Drive
 	NO_EMAIL=1 infra/backups/backup.sh
 
 prod-restore: ## Restore prod from a dump (destructive, asks first): make prod-restore SCHEMA=all|portfolio|workout|cards|media [DUMP=…]

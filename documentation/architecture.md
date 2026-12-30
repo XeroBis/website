@@ -83,8 +83,9 @@ website/
 │   ├── ssl/alanbignon.com/     # prod cert (gitignored *.pem)
 │   ├── certbot-webroot/        # ACME HTTP-01 webroot
 │   ├── certbot/deploy-hook.sh  # prod: copies a renewed cert into ssl/, reloads the edge
-│   └── backups/                # prod: backup.sh (weekly pg_dump + email), restore.sh (whole DB or one schema),
-│                               #   msmtprc.template, dumps/ (gitignored)
+│   └── backups/                # prod: backup.sh (daily: pg_dump + card images to Google Drive, encrypted),
+│                               #   expired.sh (retention), upload-cards.sh, rclone.sh (rclone from its image),
+│                               #   restore.sh (whole DB or one schema), msmtprc.template, dumps/ (gitignored)
 ├── .claude/                    # Claude Code setup: settings.json (hooks, permissions), hooks/ (git guard, env-file
 │                               #   guard, format on edit, ruff before each reply, issue context at session start),
 │                               #   rules/ (per-path coding rules), skills/ (issue, issues, branch, commit, pr, review-pr,
