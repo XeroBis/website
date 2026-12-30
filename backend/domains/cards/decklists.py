@@ -119,6 +119,8 @@ _CARDMARKET_PRINT_IDENTIFIERS = {
     "OBF": {"116": (("Bite",), ("Bite", "sv3"))},
     "PFL": {"76": (("Ball Roll",), ("Ball Roll", "PFL"))},
     "TEF": {"2": (("Ram",), ("Ram", "SV5M"))},
+    # The two halves of Legendary Marine Trench, Trainers without moves.
+    "DLR": {"98": ((), ("Left",)), "99": ((), ("Right",))},
     # Main-set prints sharing their name and moves with an Illustration Rare.
     "BLK": {
         number: (moves, (*moves, _SV))

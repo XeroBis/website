@@ -640,7 +640,6 @@ def test_cards_sold_unversioned_despite_special_prints(
 @pytest.mark.parametrize(
     ("name", "product"),
     [
-        ("Legendary Marine Trench", "Legendary Trench"),
         ("Adventuring Lantern", "Adventure Lantern"),
         ("Delicious Onigiri", "Tasty Rice Ball"),
     ],
@@ -652,6 +651,28 @@ def test_delta_reign_product_names(name, product):
     text = cardmarket(card)
     assert text == f"1x {product} (Delta Reign)"
     assert parsed(text) == [card]
+
+
+def test_legendary_trench_halves():
+    halves = {
+        side: add_catalog_card(
+            set_code="DLR",
+            set_name="Delta Reign",
+            card_number=number,
+            name="Legendary Marine Trench",
+            display_name="Fosse Légendaire",
+            supertype="Trainer",
+        )
+        for number, side in (("98", "Left"), ("99", "Right"))
+    }
+    for side, card in halves.items():
+        text = cardmarket(card)
+        assert text == f"1x Legendary Trench [{side}] (Delta Reign)"
+        assert parsed(text) == [card]
+        with database.SessionLocal() as db:
+            line = decklists.entry(db.get(m.CardCatalog, card), 1, "fr")
+            french = decklists.render([line], "cardmarket")
+        assert french == f"1x Fosse Légendaire [{side}] (Delta Reign)"
 
 
 def test_temporal_forces_pineco_bracket():
