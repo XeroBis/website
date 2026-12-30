@@ -15,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.database import Base
 
@@ -108,4 +108,82 @@ class TransferSnippet(Base):
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+# ── Room planner ─────────────────────────────────────────────────────────────
+# Lengths are in cm. The shapes (`rects`, `items`, `boxes`) are JSONB documents
+# the page saves whole; their schema is in schemas.py (data-model.md).
+
+
+class Room(Base):
+    """A room: its floor is the union of `rects`, under one ceiling `height`."""
+
+    __tablename__ = "rooms"
+    __table_args__ = (
+        CheckConstraint("height >= 50 AND height <= 1000", name="height"),
+        {"schema": "tools"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    height: Mapped[float]
+    rects: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    layouts: Mapped[list[RoomLayout]] = relationship(
+        back_populates="room",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="RoomLayout.id",
+    )
+
+
+class RoomLayout(Base):
+    """One named arrangement of furniture in a room."""
+
+    __tablename__ = "room_layouts"
+    __table_args__ = ({"schema": "tools"},)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(
+        ForeignKey("tools.rooms.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    items: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    room: Mapped[Room] = relationship(back_populates="layouts")
+
+
+class Furniture(Base):
+    """A custom piece of furniture in the user's catalogue, built from boxes."""
+
+    __tablename__ = "furniture"
+    __table_args__ = ({"schema": "tools"},)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    boxes: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

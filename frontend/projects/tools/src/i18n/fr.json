@@ -8,7 +8,8 @@
     "pdfToImages": "PDF → images",
     "sign": "Signer / ajouter une image",
     "paint": "Mélange de peinture",
-    "transfer": "Transfert"
+    "transfer": "Transfert",
+    "rooms": "Plan de pièce"
   },
   "home": {
     "title": "Outils PDF",
@@ -62,6 +63,12 @@
       "desc": "Envoyez des fichiers et des textes depuis un de vos appareils et récupérez-les sur un autre.",
       "title": "Transfert",
       "lead": "Ajoutez des fichiers ou collez un texte ici, puis récupérez-les sur votre téléphone ou votre ordinateur. Vous seul pouvez les voir."
+    },
+    "rooms": {
+      "name": "Pièces",
+      "desc": "Dessinez une pièce, placez vos meubles et voyez-la en 3D. Gardez plusieurs agencements par pièce.",
+      "title": "Plan de pièce",
+      "lead": "Dessinez la forme de la pièce, placez les meubles sur le plan et voyez-la en 3D. Tout est enregistré sur votre compte."
     }
   },
   "common": {
@@ -249,5 +256,89 @@
     "encrypted": "{{name}} est protégé par un mot de passe : ignoré.",
     "invalid": "{{name}} est illisible (endommagé ?) : ignoré.",
     "failed": "Une erreur est survenue. Rien n'a été téléchargé."
+  },
+  "rooms": {
+    "no3d": "La vue 3D a besoin de WebGL, que ce navigateur ne propose pas.",
+    "loading": "Chargement de vos pièces…",
+    "empty": "Aucune pièce pour l'instant. Créez-en une, dessinez sa forme puis placez vos meubles.",
+    "dismiss": "Fermer",
+    "room": "Pièce",
+    "name": "Nom",
+    "newRoom": "Nouvelle pièce",
+    "newRoomName": "Pièce {{n}}",
+    "duplicate": "Dupliquer",
+    "export": "Exporter",
+    "import": "Importer",
+    "deleteRoom": "Supprimer cette pièce",
+    "confirmDelete": "Supprimer ?",
+    "cancel": "Annuler",
+    "state": {
+      "saved": "Enregistré",
+      "saving": "Enregistrement…",
+      "error": "Non enregistré : vérifiez votre connexion"
+    },
+    "layouts": "Agencements",
+    "layoutName": "Agencement {{n}}",
+    "layoutNameLabel": "Nom de l'agencement",
+    "copyName": "{{name}} (copie)",
+    "newLayout": "Nouvel agencement",
+    "duplicateLayout": "Dupliquer l'agencement",
+    "deleteLayout": "Supprimer l'agencement",
+    "lastLayout": "Une pièce garde au moins un agencement",
+    "shapeTitle": "Forme de la pièce (cm)",
+    "shapeHint": "Le sol est l'ensemble de ces rectangles : superposez-les ou accolez-les pour faire un L, un T ou un U.",
+    "width": "Largeur",
+    "depth": "Profondeur",
+    "height": "Plafond",
+    "pieceHeight": "Hauteur",
+    "rectField": {
+      "x": "Rectangle {{n}} : X",
+      "y": "Rectangle {{n}} : Y",
+      "w": "Rectangle {{n}} : largeur",
+      "d": "Rectangle {{n}} : profondeur"
+    },
+    "removeRect": "Retirer le rectangle {{n}}",
+    "addRect": "Ajouter un rectangle",
+    "stats": "Sol {{floor}} m² (en tout {{width}} × {{depth}} cm) · meubles au sol ≈ {{used}} m² ({{percent}} %)",
+    "colliding": "{{n}} en collision",
+    "off": "{{n}} hors du sol",
+    "addTitle": "Ajouter un meuble (cm)",
+    "add": "Ajouter",
+    "addNote": {
+      "noName": "Donnez un nom au meuble.",
+      "longName": "100 caractères au maximum.",
+      "size": "Chaque dimension va de 1 à 10 000 cm."
+    },
+    "piecesTitle": "Meubles",
+    "noPieces": "Rien n'est encore placé dans cet agencement.",
+    "collides": "Touche un autre meuble",
+    "offFloor": "Pas entièrement sur le sol",
+    "selectedTitle": "Sélection",
+    "sizeOf": "{{w}} × {{d}} × {{h}} cm",
+    "place": {
+      "x": "Centre X",
+      "y": "Centre Y",
+      "z": "Hauteur du sol"
+    },
+    "rotation": "Rotation",
+    "color": "Couleur",
+    "rotate": "Tourner de 90°",
+    "remove": "Retirer",
+    "mode": {
+      "items": "Meubles",
+      "room": "Forme de la pièce"
+    },
+    "hint": {
+      "items": "Glissez pour déplacer (pas de 5 cm, Alt pour 1 cm) · R tourne · Suppr retire · flèches : 1 cm (Maj : 10) · longueurs des murs en cm · pointillés : surélevé · rouge : collision · orange : hors du sol",
+      "room": "Glissez un rectangle pour le déplacer, ses bords pour le redimensionner · flèches pour décaler · Suppr le retire · Échap revient aux meubles",
+      "scene": "Glissez pour tourner · clic droit glissé pour déplacer · molette pour zoomer · cliquez un meuble pour le sélectionner ·"
+    },
+    "resetView": "Recadrer",
+    "error": {
+      "load": "Vos pièces n'ont pas pu être chargées. Rechargez la page pour réessayer.",
+      "save": "Ça n'a pas marché. Vérifiez votre connexion et réessayez.",
+      "gone": "Cette pièce n'existe plus.",
+      "notRoom": "Ce fichier n'est pas une pièce exportée d'ici."
+    }
   }
 }

@@ -38,7 +38,8 @@ website/
 │   │   ├── auth/               #   /api/auth routes, mcp.py (/api/auth/mcp: tokens, tools), schemas,
 │   │   │                       #   seed.py (`make seed-user`, `seed-basic-user`)
 │   │   ├── portfolio/          #   /api/portfolio routes, `portfolio` schema models
-│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets),
+│   │   ├── tools/              #   /api/tools routes (paint mixer's paints and recipes, Transfer's files and snippets,
+│   │   │                       #   rooms.py: the room planner's rooms, layouts and furniture),
 │   │   │                       #   `tools` schema models, transfer storage (TOOLS_DATA_DIR)
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
 │   │   │                       #   library.py (read side: library, genres, entry, series queries + serializers,
@@ -148,6 +149,8 @@ The PDF tools have no backend: every tool reads the user's files with the File A
 The paint mixer (`pages/paint.ts`) is the one tool with a backend: `/api/tools/paints` and `/api/tools/recipes` (`domains/tools`, `tools` schema) keep the user's base paints and saved recipes. The photo still never leaves the browser: it is drawn on a canvas and only the picked colour is used. `paint/` holds its code: `mixing.ts` (the search: every combination of 0–5 drops of each selected paint, mixed with `spectral.js` and ranked by OKLab distance to the target), `sample.ts` (the average colour of a square of pixels), `paint-api.ts` (the HTTP calls). `spectral.js` is a UMD script without types, declared in `paint/spectral.d.ts`.
 
 Transfer (`pages/transfer.ts`) stores what the user sends between their devices: `/api/tools/transfer/files` and `/api/tools/transfer/snippets` (`domains/tools`). Each file is uploaded in its own request, one at a time, as the raw body (not multipart), so the backend streams it straight to disk while counting bytes against the size limit and the quota, instead of spooling it to a temp file first. Tools opts into HttpClient's XHR backend (as cards does) for the upload progress bar. Downloads are an anchor to the file route (the session cookie goes along), never an in-memory Blob; the list is reloaded just before, through HttpClient, so an expired access token is refreshed first (a plain link would get the 401). The list reloads when the page becomes visible again (`visibilitychange`), so a file sent from the PC is there when the phone switches back to the app; no polling, no websockets. `transfer/` holds its code: `transfer-api.ts` (the HTTP calls and limits), `format.ts` (sizes, relative dates, file icons, links in texts). Backend: `domains/tools/transfer.py` (routes), `transfer_storage.py` (paths, name cleaning, the orphan sweep that `app.py`'s lifespan runs at startup).
+
+The room planner (`pages/rooms.ts`, `rooms/`) keeps rooms, layouts and furniture on the account through `/api/tools/rooms…` (`domains/tools/rooms.py`). The geometry is plain functions (`rooms/geometry.ts`: the floor as the union of rectangles, walls, staying on the floor, collisions box against box), tested without a browser. Two views read the same signals: the floor plan, drawn on a 2D canvas (`rooms/plan.ts`, which reports drags and leaves the data to the page), and the 3D view with `three` (`rooms/scene.ts`, WebGL, OrbitControls; a message replaces it where WebGL is missing). Both read the theme's CSS colours and redraw when the theme changes. Changes save on their own a moment after the last one (`rooms/saver.ts`), one request per room or layout with the whole shape or list of pieces. `three` is only in the page's lazy chunk.
 
 ### Background jobs
 

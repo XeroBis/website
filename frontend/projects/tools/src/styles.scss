@@ -48,6 +48,8 @@
   --tl-paint-bg: #fdf3e1;
   --tl-transfer: #4338ca;
   --tl-transfer-bg: #eceafd;
+  --tl-rooms: #a3482a;
+  --tl-rooms-bg: #fbece6;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -101,6 +103,8 @@
   --tl-paint-bg: rgb(240 184 96 / 14%);
   --tl-transfer: #a5a1ff;
   --tl-transfer-bg: rgb(165 161 255 / 14%);
+  --tl-rooms: #f2a183;
+  --tl-rooms-bg: rgb(242 161 131 / 14%);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / 50%), 0 4px 12px -6px rgb(0 0 0 / 70%);
@@ -532,6 +536,10 @@ ab-header {
   &[data-tool='transfer'] {
     --tint: var(--tl-transfer);
     --tint-bg: var(--tl-transfer-bg);
+  }
+  &[data-tool='rooms'] {
+    --tint: var(--tl-rooms);
+    --tint-bg: var(--tl-rooms-bg);
   }
 }
 
@@ -1815,5 +1823,340 @@ ab-header {
     > .btn-small {
       margin-left: auto;
     }
+  }
+}
+
+/* Room planner. */
+
+.rooms {
+  padding-bottom: 2rem;
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .hint {
+    margin: 0.5rem 0 0;
+  }
+  select,
+  .rect-grid input,
+  .rooms-side .field input {
+    min-width: 0;
+    height: 2.4rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--tl-line);
+    border-radius: var(--radius-sm);
+    background: var(--ab-surface);
+    color: var(--ab-text);
+    font-weight: 500;
+  }
+  .btn-small.danger {
+    color: var(--tl-danger);
+  }
+  .bad {
+    color: var(--tl-danger);
+  }
+  .warn {
+    color: var(--tl-warn);
+  }
+  .notice .icon-btn {
+    margin-left: auto;
+    color: inherit;
+  }
+}
+
+.rooms-empty {
+  min-height: 18rem;
+}
+
+.rooms-bar,
+.layout-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rooms-bar .field {
+  flex: 1 1 14rem;
+
+  select {
+    flex: 1;
+  }
+}
+
+.rooms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.save-state {
+  min-width: 7rem;
+  color: var(--ab-muted);
+  font-size: 0.85rem;
+  text-align: right;
+
+  &.error {
+    color: var(--tl-danger);
+  }
+}
+
+.layout-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--tl-raised);
+}
+
+.layout-tab {
+  max-width: 14rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ab-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.on {
+    background: var(--ab-surface);
+    color: var(--ab-text);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.layout-name {
+  flex: 0 1 14rem;
+}
+
+.rooms-work {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.rooms-side {
+  gap: 1.25rem;
+  padding: 1rem;
+
+  section {
+    min-width: 0;
+  }
+  .field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+
+    // The app-wide `.field input { flex: 1 1 0 }` would collapse the input's
+    // height in this column layout.
+    input {
+      flex: none;
+    }
+
+    &.inline {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+}
+
+.rooms-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.rect-grid {
+  display: grid;
+  grid-template-columns: 1.5rem repeat(4, minmax(0, 1fr)) 2rem;
+  gap: 0.3rem;
+  align-items: center;
+
+  .hd {
+    color: var(--ab-muted);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  // `.rooms &` matches the specificity of the shared `.rooms` input rule.
+  .rooms & input {
+    height: 2rem;
+    padding: 0 0.35rem;
+    font-size: 0.85rem;
+    appearance: textfield;
+  }
+  input::-webkit-inner-spin-button,
+  input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}
+
+.rect-no {
+  min-height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+
+  &.on {
+    background: var(--ab-accent);
+    color: var(--ab-on-accent);
+  }
+}
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+// Always there, so the form keeps its height when a message shows.
+.add-note {
+  min-height: 1.2rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+}
+
+.piece-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ab-text);
+  text-align: left;
+
+  &:hover {
+    background: var(--tl-raised);
+  }
+  &.on {
+    background: var(--tl-accent-soft);
+  }
+}
+
+.piece-swatch {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 3px;
+}
+
+.piece-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flag {
+  font-weight: 700;
+}
+
+.rooms-views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.view-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ab-border);
+  border-radius: var(--radius-lg);
+  background: var(--tl-tray);
+}
+
+.view-mode {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+}
+
+.room-plan,
+.room-scene {
+  position: relative;
+  display: block;
+  height: clamp(20rem, 62vh, 44rem);
+}
+
+.plan-canvas,
+.scene-host,
+.scene-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.scene-unsupported {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  color: var(--ab-muted);
+  text-align: center;
+}
+
+.view-hint {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+
+  .btn-link {
+    padding: 0;
+    font-size: inherit;
+  }
+}
+
+@media (max-width: 900px) {
+  .rooms-work {
+    grid-template-columns: 1fr;
+  }
+  .rooms-side {
+    order: 2;
+  }
+  .room-plan,
+  .room-scene {
+    height: clamp(18rem, 55vh, 30rem);
   }
 }

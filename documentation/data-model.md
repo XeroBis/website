@@ -516,7 +516,7 @@ Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where 
 
 ## `tools`
 
-The paint mixer's data (features.md "Tools", `/paint`) and Transfer's (`/transfer`). The PDF tools keep nothing. Models in `backend/domains/tools/models.py`.
+The paint mixer's data (features.md "Tools", `/paint`), Transfer's (`/transfer`) and the room planner's (`/rooms`). The PDF tools keep nothing. Models in `backend/domains/tools/models.py`.
 
 ### `tools.paints`
 
@@ -572,16 +572,70 @@ A text or link sent to the user's own devices.
 | `text` | text, not null | 1–20,000 chars, kept as typed (not trimmed inside; only blank text is refused). |
 | `created_at` | timestamptz, not null, default `now()` | |
 
+### `tools.rooms`
+
+A room of the room planner. Lengths are in cm, in plan coordinates: x to the right, y "down" the plan (depth), z up.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | Trimmed, 1–100 chars. Not unique. |
+| `height` | double, not null | Ceiling height, 50–1000 (`ck_rooms_height`). One height for the whole room. |
+| `rects` | jsonb, not null | The floor, as the union of 1–50 rectangles: `[{"x": 0, "y": 0, "w": 400, "d": 350}, …]`. `x`, `y` from −10,000 to 10,000; `w`, `d` 20–10,000. They may overlap or touch. |
+| `created_at` | timestamptz, not null, default `now()` | |
+| `updated_at` | timestamptz, not null, default `now()` | Also set when one of its layouts is added, changed or deleted: the list of rooms is sorted on it. |
+
+### `tools.room_layouts`
+
+One named arrangement of furniture in a room ("Now", "Desk by the window"…).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `room_id` | integer, FK → `tools.rooms.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | Trimmed, 1–100 chars. Not unique. |
+| `items` | jsonb, not null | 0–500 placed pieces, see "Room planner items" below. |
+| `created_at` | timestamptz, not null, default `now()` | Layouts are listed in creation order. |
+| `updated_at` | timestamptz, not null, default `now()` | |
+
+### `tools.furniture`
+
+A custom piece in the user's furniture catalogue, built from boxes (an L-shaped desk, a bed with its headboard).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer, PK | |
+| `user_id` | integer, FK → `core.users.id` `ON DELETE CASCADE`, indexed | |
+| `name` | text, not null | Trimmed, 1–100 chars. Not unique. Listed by name, case-insensitively. |
+| `boxes` | jsonb, not null | 1–50 boxes, see below. |
+| `created_at` | timestamptz, not null, default `now()` | |
+| `updated_at` | timestamptz, not null, default `now()` | |
+
+**Room planner items** (`room_layouts.items`), one per placed piece:
+
+```json
+{"id": 1, "name": "Desk", "x": 320, "y": 40, "z": 0, "rot": 180,
+ "boxes": [{"x": 0, "y": 0, "z": 0, "w": 120, "d": 60, "h": 75, "color": "#e0af68"}],
+ "furniture_id": 7}
+```
+
+- `id`: chosen by the page, ≥ 1, unique within the layout. `name`: 1–100 chars.
+- `x`, `y`: the centre of the piece's footprint (−10,000 to 10,000). `z`: its height off the floor (0–10,000). `rot`: 0, 90, 180 or 270 degrees, clockwise on the plan; at 0 the front faces +y.
+- `boxes`: the same shape as `furniture.boxes`, 1–50 of them. Each box is placed from the piece's own top-left corner before rotation: `x`, `y` ≥ 0 across and into the piece, `z` ≥ 0 above the piece's bottom, `w`, `d`, `h` ≥ 1, a `#rrggbb` colour (stored lowercase). The piece's footprint is the bounding box of its boxes. A piece added by name and size is a one-box piece.
+- `furniture_id`: the catalogue piece it was placed from, or null. Only informative: the boxes are a copy, so editing or deleting the catalogue piece never changes a placed one (as recipes copy their paints).
+
 ### Rules
 
 - **Scoping**: every route needs the `tools` app (grant or admin) and only sees the user's own rows; anyone else's id is a 404.
 - **Default paints**: listing paints when the user has none creates the five defaults first: Blue `#1b3a8c`, Red `#c62828`, Yellow `#f5c400`, White `#ffffff`, Black `#1a1a1a`, all in the search. So deleting every paint brings them back.
 - At most 12 paints per user (409 past that). A taken name is a 409.
 - Recipes are listed newest first.
-- Deleting an account deletes its paints and recipes, and its Transfer rows (the files on disk go at the next backend start, see below).
+- Deleting an account deletes its paints and recipes, its rooms (with their layouts) and catalogue furniture, and its Transfer rows (the files on disk go at the next backend start, see below).
 - **Transfer quota**: at most 500 MB per file and 5 GB in all per user (the sum of `transfer_files.size`). The upload is counted as it streams and stopped as soon as it goes past either: 413 for the file, 409 for the quota, and the partial file is deleted. Snippets don't count.
 - **Transfer storage**: a file is written to `.upload-<uuid>`, renamed into place, then its row is inserted; deleting removes the row, then the file. On every backend start a sweep deletes files under `transfer/` with no row (deleted accounts, a crash between the two steps, a restored `tools` schema) and leftover `.upload-*` files. A row whose file is missing answers 404 on download.
 - Transfer files and snippets are listed together, newest first.
+- **Room planner limits**: at most 50 rooms and 100 catalogue pieces per user, and 20 layouts per room (409 past them). A new room without layouts gets an empty "Layout 1"; a room always keeps at least one layout (deleting the last is a 409). Deleting a room deletes its layouts. Duplicating a room copies its shape and every layout, named "<name> (copy)". Rooms are listed last changed first.
 
 ## Business rules (cross-schema)
 

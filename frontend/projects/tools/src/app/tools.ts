@@ -10,4 +10,5 @@ export const TOOLS: readonly { path: string; icon: IconName; key: string }[] = [
   { path: '/sign', icon: 'signature', key: 'sign' },
   { path: '/paint', icon: 'palette', key: 'paint' },
   { path: '/transfer', icon: 'arrow-left-right', key: 'transfer' },
+  { path: '/rooms', icon: 'sofa', key: 'rooms' },
 ];

@@ -18,8 +18,8 @@ from domains.health import router as health
 from domains.media import mcp_tools as media_mcp_tools  # noqa: F401 (registers tools)
 from domains.media import router as media
 from domains.portfolio import router as portfolio
+from domains.tools import rooms, transfer, transfer_storage
 from domains.tools import router as tools
-from domains.tools import transfer, transfer_storage
 from domains.workout import router as workout
 
 logging.basicConfig(
@@ -60,6 +60,7 @@ app.include_router(workout.router)
 app.include_router(cards.router)
 app.include_router(tools.router)
 app.include_router(transfer.router)
+app.include_router(rooms.router)
 
 # The MCP server (core/mcp_server.py), outside /api: the edge serves it at
 # https://mcp.alanbignon.com/ (infra/nginx/nginx.conf), dev at localhost:8400/mcp.

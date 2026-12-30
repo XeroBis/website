@@ -1,0 +1,397 @@
+<section class="tool rooms">
+  <header class="tool-head">
+    <div>
+      <h1>{{ 'tool.rooms.title' | translate }}</h1>
+      <p class="lead">{{ 'tool.rooms.lead' | translate }}</p>
+    </div>
+  </header>
+
+  @if (error(); as message) {
+    <div class="notice" role="alert">
+      <ab-icon name="info" />
+      <p>{{ message }}</p>
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="error.set(null)"
+        [attr.aria-label]="'rooms.dismiss' | translate"
+      >
+        <ab-icon name="x" />
+      </button>
+    </div>
+  }
+
+  @if (!loaded()) {
+    <p class="muted">{{ 'rooms.loading' | translate }}</p>
+  } @else if (!rooms().length) {
+    <div class="empty rooms-empty">
+      <ab-icon name="sofa" class="empty-icon" />
+      <p>{{ 'rooms.empty' | translate }}</p>
+      <div class="links-row">
+        <button type="button" class="btn-primary" (click)="newRoom()">
+          <ab-icon name="plus" /> {{ 'rooms.newRoom' | translate }}
+        </button>
+        <ab-file-button
+          [label]="'rooms.import' | translate"
+          accept="application/json,.json"
+          (picked)="importRoom($event)"
+        />
+      </div>
+    </div>
+  } @else {
+    <div class="rooms-bar">
+      <label class="field">
+        <span>{{ 'rooms.room' | translate }}</span>
+        <select [value]="current()?.id ?? ''" (change)="show($any($event.target).value)">
+          @for (r of rooms(); track r.id) {
+            <option [value]="r.id" [selected]="r.id === current()?.id">{{ r.name }}</option>
+          }
+        </select>
+      </label>
+      @if (current(); as room) {
+        <label class="field">
+          <span>{{ 'rooms.name' | translate }}</span>
+          <input maxlength="100" [value]="room.name" (change)="rename($any($event.target).value)" />
+        </label>
+      }
+      <div class="rooms-actions">
+        <button type="button" class="btn-secondary" (click)="newRoom()">
+          <ab-icon name="plus" /> {{ 'rooms.newRoom' | translate }}
+        </button>
+        @if (current()) {
+          <button type="button" class="btn-secondary" (click)="duplicateRoom()">
+            <ab-icon name="copy" /> {{ 'rooms.duplicate' | translate }}
+          </button>
+          <button type="button" class="btn-secondary" (click)="exportRoom()">
+            <ab-icon name="download" /> {{ 'rooms.export' | translate }}
+          </button>
+        }
+        <ab-file-button
+          [label]="'rooms.import' | translate"
+          accept="application/json,.json"
+          (picked)="importRoom($event)"
+        />
+        @if (current()) {
+          @if (confirming() === 'room') {
+            <button type="button" class="btn-small danger" (click)="deleteRoom()">
+              {{ 'rooms.confirmDelete' | translate }}
+            </button>
+            <button type="button" class="btn-small" (click)="confirming.set(null)">
+              {{ 'rooms.cancel' | translate }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="icon-btn"
+              (click)="confirming.set('room')"
+              [attr.aria-label]="'rooms.deleteRoom' | translate"
+              [title]="'rooms.deleteRoom' | translate"
+            >
+              <ab-icon name="trash" />
+            </button>
+          }
+        }
+      </div>
+      <span class="save-state" [class.error]="saver.state() === 'error'" aria-live="polite">
+        {{ 'rooms.state.' + saver.state() | translate }}
+      </span>
+    </div>
+
+    @if (current(); as room) {
+      <div class="layout-bar">
+        <div class="layout-tabs" role="tablist" [attr.aria-label]="'rooms.layouts' | translate">
+          @for (l of room.layouts; track l.id) {
+            <button
+              type="button"
+              role="tab"
+              class="layout-tab"
+              [class.on]="l.id === layout()?.id"
+              [attr.aria-selected]="l.id === layout()?.id"
+              (click)="showLayout(l.id)"
+            >
+              {{ l.name }}
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn"
+            (click)="newLayout()"
+            [attr.aria-label]="'rooms.newLayout' | translate"
+            [title]="'rooms.newLayout' | translate"
+          >
+            <ab-icon name="plus" />
+          </button>
+        </div>
+        @if (layout(); as l) {
+          <label class="field layout-name">
+            <span class="visually-hidden">{{ 'rooms.layoutNameLabel' | translate }}</span>
+            <input
+              maxlength="100"
+              [value]="l.name"
+              (change)="renameLayout($any($event.target).value)"
+            />
+          </label>
+          <button type="button" class="btn-small" (click)="duplicateLayout()">
+            <ab-icon name="copy" /> {{ 'rooms.duplicateLayout' | translate }}
+          </button>
+          @if (confirming() === 'layout') {
+            <button type="button" class="btn-small danger" (click)="deleteLayout()">
+              {{ 'rooms.confirmDelete' | translate }}
+            </button>
+            <button type="button" class="btn-small" (click)="confirming.set(null)">
+              {{ 'rooms.cancel' | translate }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-small"
+              [disabled]="room.layouts.length < 2"
+              [title]="
+                (room.layouts.length < 2 ? 'rooms.lastLayout' : 'rooms.deleteLayout') | translate
+              "
+              (click)="confirming.set('layout')"
+            >
+              <ab-icon name="trash" /> {{ 'rooms.deleteLayout' | translate }}
+            </button>
+          }
+        }
+      </div>
+
+      <div class="rooms-work">
+        <aside class="panel rooms-side">
+          <section>
+            <h2>{{ 'rooms.shapeTitle' | translate }}</h2>
+            <p class="hint">{{ 'rooms.shapeHint' | translate }}</p>
+            <div class="rect-grid">
+              <span class="hd">#</span>
+              <span class="hd">X</span>
+              <span class="hd">Y</span>
+              <span class="hd">{{ 'rooms.width' | translate }}</span>
+              <span class="hd">{{ 'rooms.depth' | translate }}</span>
+              <span></span>
+              @for (r of room.rects; track $index; let i = $index) {
+                <button
+                  type="button"
+                  class="rect-no"
+                  [class.on]="mode() === 'room' && selectedRect() === i"
+                  (click)="selectedRect.set(i); setMode('room')"
+                >
+                  {{ i + 1 }}
+                </button>
+                @for (f of rectFields; track f) {
+                  <input
+                    type="number"
+                    [attr.aria-label]="'rooms.rectField.' + f | translate: { n: i + 1 }"
+                    [min]="f === 'w' || f === 'd' ? 20 : null"
+                    [value]="r[f]"
+                    (focus)="selectedRect.set(i)"
+                    (change)="setRectField(i, f, $any($event.target).value)"
+                  />
+                }
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [disabled]="room.rects.length < 2"
+                  [attr.aria-label]="'rooms.removeRect' | translate: { n: i + 1 }"
+                  (click)="removeRect(i)"
+                >
+                  <ab-icon name="x" />
+                </button>
+              }
+            </div>
+            <div class="rooms-row">
+              <button type="button" class="btn-small" (click)="addRect()">
+                <ab-icon name="plus" /> {{ 'rooms.addRect' | translate }}
+              </button>
+              <label class="field inline">
+                <span>{{ 'rooms.height' | translate }}</span>
+                <input
+                  type="number"
+                  min="50"
+                  max="1000"
+                  [value]="room.height"
+                  (change)="setHeight($any($event.target).value)"
+                />
+              </label>
+            </div>
+            <p class="hint">
+              {{ 'rooms.stats' | translate: stats() }}
+              @if (stats().colliding) {
+                ·
+                <span class="bad">{{
+                  'rooms.colliding' | translate: { n: stats().colliding }
+                }}</span>
+              }
+              @if (stats().off) {
+                · <span class="warn">{{ 'rooms.off' | translate: { n: stats().off } }}</span>
+              }
+            </p>
+          </section>
+
+          <section>
+            <h2>{{ 'rooms.addTitle' | translate }}</h2>
+            <ab-add-piece (add)="addPiece($event)" />
+          </section>
+
+          <section>
+            <h2>{{ 'rooms.piecesTitle' | translate }}</h2>
+            @if (items().length) {
+              <ul class="piece-list">
+                @for (item of items(); track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="piece"
+                      [class.on]="item.id === selectedId()"
+                      (click)="select(item.id)"
+                    >
+                      <span class="piece-swatch" [style.background]="item.boxes[0].color"></span>
+                      <span class="piece-name">{{ item.name }}</span>
+                      @if (collisions().has(item.id)) {
+                        <span class="flag bad" [title]="'rooms.collides' | translate">!</span>
+                      } @else if (offFloor().has(item.id)) {
+                        <span class="flag warn" [title]="'rooms.offFloor' | translate">!</span>
+                      }
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="hint">{{ 'rooms.noPieces' | translate }}</p>
+            }
+          </section>
+
+          @if (selected(); as item) {
+            <section class="piece-editor">
+              <h2>{{ 'rooms.selectedTitle' | translate }}</h2>
+              <label class="field">
+                <span>{{ 'rooms.name' | translate }}</span>
+                <input
+                  maxlength="100"
+                  [value]="item.name"
+                  (change)="setName($any($event.target).value)"
+                />
+              </label>
+              @if (item.boxes.length === 1) {
+                <div class="trio">
+                  @for (f of sizeFields; track f) {
+                    <label class="field">
+                      <span>{{ 'rooms.' + sizeLabels[f] | translate }}</span>
+                      <input
+                        type="number"
+                        min="1"
+                        [value]="item.boxes[0][f]"
+                        (change)="setBox(f, $any($event.target).value)"
+                      />
+                    </label>
+                  }
+                </div>
+              } @else if (selectedSize(); as size) {
+                <p class="hint">{{ 'rooms.sizeOf' | translate: size }}</p>
+              }
+              <div class="trio">
+                @for (f of placeFields; track f) {
+                  <label class="field">
+                    <span>{{ 'rooms.place.' + f | translate }}</span>
+                    <input
+                      type="number"
+                      [min]="f === 'z' ? 0 : null"
+                      [value]="item[f]"
+                      (change)="setPlace(f, $any($event.target).value)"
+                    />
+                  </label>
+                }
+              </div>
+              <div class="trio">
+                <label class="field">
+                  <span>{{ 'rooms.rotation' | translate }}</span>
+                  <select [value]="item.rot" (change)="setRotation($any($event.target).value)">
+                    @for (r of rotations; track r) {
+                      <option [value]="r" [selected]="r === item.rot">{{ r }}°</option>
+                    }
+                  </select>
+                </label>
+                @if (item.boxes.length === 1) {
+                  <label class="field">
+                    <span>{{ 'rooms.color' | translate }}</span>
+                    <input
+                      type="color"
+                      class="color-input"
+                      [value]="item.boxes[0].color"
+                      (change)="setBox('color', $any($event.target).value)"
+                    />
+                  </label>
+                }
+              </div>
+              <div class="rooms-row">
+                <button type="button" class="btn-small" (click)="rotate()">
+                  <ab-icon name="rotate-cw" /> {{ 'rooms.rotate' | translate }}
+                </button>
+                <button type="button" class="btn-small" (click)="duplicate()">
+                  <ab-icon name="copy" /> {{ 'rooms.duplicate' | translate }}
+                </button>
+                <button type="button" class="btn-small danger" (click)="remove()">
+                  <ab-icon name="trash" /> {{ 'rooms.remove' | translate }}
+                </button>
+              </div>
+            </section>
+          }
+        </aside>
+
+        <div class="rooms-views">
+          <div class="view-pane">
+            <div class="segmented view-mode">
+              <button
+                type="button"
+                [attr.aria-pressed]="mode() === 'items'"
+                (click)="setMode('items')"
+              >
+                {{ 'rooms.mode.items' | translate }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="mode() === 'room'"
+                (click)="setMode('room')"
+              >
+                {{ 'rooms.mode.room' | translate }}
+              </button>
+            </div>
+            <ab-room-plan
+              [rects]="room.rects"
+              [geometry]="geometry()"
+              [items]="items()"
+              [mode]="mode()"
+              [selectedId]="selectedId()"
+              [selectedRect]="selectedRect()"
+              [collisions]="collisions()"
+              [offFloor]="offFloor()"
+              (selectItem)="select($event)"
+              (moveItem)="move($event.id, $event.x, $event.y)"
+              (selectRect)="selectedRect.set($event)"
+              (changeRect)="changeRect($event.index, $event.rect)"
+            />
+            <p class="view-hint">{{ 'rooms.hint.' + mode() | translate }}</p>
+          </div>
+          <div class="view-pane">
+            <ab-room-scene
+              [geometry]="geometry()"
+              [height]="room.height"
+              [items]="items()"
+              [selectedId]="selectedId()"
+              [collisions]="collisions()"
+              [offFloor]="offFloor()"
+              [roomId]="room.id"
+              (selectItem)="select($event)"
+            />
+            <p class="view-hint">
+              {{ 'rooms.hint.scene' | translate }}
+              <button type="button" class="btn-link" (click)="frame()">
+                {{ 'rooms.resetView' | translate }}
+              </button>
+            </p>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</section>

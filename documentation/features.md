@@ -486,15 +486,15 @@ Every answer is an object (lists sit in a named field, never a bare list), in th
 
 ## Tools — `tools.alanbignon.com`
 
-Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('tools')` (logged out → portfolio; no tools access → the auth app's account page). FR/EN. **In the PDF tools and the paint mixer, files never leave the browser**: they are read, processed and downloaded locally (architecture.md "Tools frontend"); nothing is uploaded, and leaving or reloading a page forgets its files. The PDF tools keep nothing; the paint mixer saves the user's paints and recipes on the account (data-model.md `tools`), never the photo. Transfer is the one tool that uploads: its whole point is to keep files and texts on the server until the user deletes them.
+Everyday PDF tools, a paint mixer, Transfer and a room planner. Every page is behind `appGuard('tools')` (logged out → portfolio; no tools access → the auth app's account page). FR/EN. **In the PDF tools and the paint mixer, files never leave the browser**: they are read, processed and downloaded locally (architecture.md "Tools frontend"); nothing is uploaded, and leaving or reloading a page forgets its files. The PDF tools keep nothing; the paint mixer saves the user's paints and recipes on the account (data-model.md `tools`), never the photo. The room planner saves rooms, layouts and furniture on the account. Transfer is the one tool that uploads: its whole point is to keep files and texts on the server until the user deletes them.
 
 ### Look
 
-"Workbench": a cool grey ground (`#f3f5f8`), white surfaces, a cobalt accent (`#2b56e0`), Space Grotesk headings, Inter for the UI, JetBrains Mono for page ranges and file names. Dark: near-black blue-grey, lighter cobalt. Each tool has its own icon tint on the home page (merge cobalt, extract orange, organize teal, images → PDF purple, PDF → images raspberry, sign green, paint amber, transfer indigo). Pages are drawn as thumbnails on a grey tray; selected pages get a cobalt ring and a check badge; the main action sits in a bar fixed to the bottom of the screen. Installable to the phone's home screen (web manifest, the wrench icon), where it opens without the browser bar. Confirmations and name questions use the app's own dialog (never the browser's `confirm()` / `prompt()`): a title, the question, **Cancel** and the action's button (red for deletions: **Remove**, **Delete**; **Create** for a new series name, which can't be empty); Escape or a click outside cancels.
+"Workbench": a cool grey ground (`#f3f5f8`), white surfaces, a cobalt accent (`#2b56e0`), Space Grotesk headings, Inter for the UI, JetBrains Mono for page ranges and file names. Dark: near-black blue-grey, lighter cobalt. Each tool has its own icon tint on the home page (merge cobalt, extract orange, organize teal, images → PDF purple, PDF → images raspberry, sign green, paint amber, transfer indigo, rooms terracotta). Pages are drawn as thumbnails on a grey tray; selected pages get a cobalt ring and a check badge; the main action sits in a bar fixed to the bottom of the screen. Installable to the phone's home screen (web manifest, the wrench icon), where it opens without the browser bar. Confirmations and name questions use the app's own dialog (never the browser's `confirm()` / `prompt()`): a title, the question, **Cancel** and the action's button (red for deletions: **Remove**, **Delete**; **Create** for a new series name, which can't be empty); Escape or a click outside cancels.
 
 ### Pages
 
-- `/`: the eight tools as cards (icon, name, one-line description). The header links to each tool.
+- `/`: the nine tools as cards (icon, name, one-line description). The header links to each tool.
 - `/merge`: add PDFs (button or drop on the page). Each file is a chip (colour tag, name, page count, remove) and its pages appear in the grid with a stripe of the file's colour. Drag chips to reorder whole files, or drag pages anywhere, across files. Remove single pages from the grid. Output file name (default `merged.pdf`), then "Merge & download". Needs at least one page.
 - `/extract`: one PDF. Pick pages by clicking thumbnails or by typing ranges (`1-3, 7, 10-12`); the two stay in sync (clicking rewrites the text as compact ranges). "All" / "None". Output: **One PDF** (the selected pages, in page order, `<name>-pages.pdf`) or **One PDF per range** (`<name>-1-3.pdf`, … in a zip, `<name>-split.zip`; a single range downloads its PDF directly).
 - `/organize`: one PDF. Drag pages to reorder; under each page: rotate left, rotate right, delete (the page dims, with Undo). The footer counts pages kept, rotated and deleted; "Reset" undoes everything, "Save PDF" downloads `<name>-organized.pdf`. Deleting every page disables saving.
@@ -519,6 +519,15 @@ Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('
   - **Up to date**: the list reloads when the page comes back into view (switching back to the app or the tab, reopening it) and with a refresh button; nothing appears by itself while the page stays in view.
   - Files and texts stay until deleted. **Download** reloads the list first (a file deleted from the other device meanwhile isn't downloaded: a notice says so), then saves the file under its name; nothing opens in the browser.
 
+- `/rooms` (**Room planner**, FR **Plan de pièce**, header link **Rooms** / **Pièces**): draws a room, places furniture on its plan and shows it in 3D. Lengths in cm.
+  - **Rooms**: a picker of the user's rooms (last changed first) and the open room's name, with **New room** (named "Room <n>", a 400 × 350 cm rectangle under a 250 cm ceiling, with an empty "Layout 1"), **Duplicate** (the shape and every layout), **Export** (`<name>.json`: the room and its layouts), **Import** (a file exported here, or one from the earlier standalone page, which becomes one layout) and delete (the bin turns into **Delete?** / **Cancel**). The open room is in the URL (`/rooms?room=<id>`); without one, the last changed room opens. No room yet: a line explaining the page, **New room** and **Import**.
+  - **Layouts**: tabs for the room's named layouts (furniture arrangements over the same shape), **+** for a new empty one ("Layout <n>"), the open layout's name (editable), **Duplicate layout** ("<name> (copy)") and **Delete layout** (asks first; disabled for the last one).
+  - **Room shape**: the floor is the union of rectangles, listed with X, Y, width and depth (at least 20 cm), plus **Add rectangle** (placed against the right side) and the ceiling height (50–1000). Under it: the floor area, the overall size, how much of the floor furniture covers, and how many pieces collide or are off the floor.
+  - **Furniture**: **Add furniture** takes a free-text name and a width, depth and height (100 × 60 × 75 cm to start with); **Add** places a one-box piece in the middle of the largest rectangle, in the next colour in turn, selects it and empties the form. While the name is empty or too long, or a size is out of bounds, **Add** is disabled and the reason shows under the field. The list of pieces (colour, name, a red or orange **!** for a collision or a piece off the floor); clicking one selects it. The selected piece: name, width/depth/height and colour (for a one-box piece), centre X/Y and height off the floor, rotation (0, 90, 180, 270°), **Rotate 90°**, **Duplicate** (20 cm aside), **Remove**.
+  - **Floor plan**: the walls (their lengths written outside, in cm) on a 50 cm grid. Two modes. **Furniture**: drag a piece (5 cm steps, Alt for 1 cm); it slides along walls and never leaves the floor (a piece already off it moves freely, to bring it back); R rotates, Delete removes, arrows nudge 1 cm (Shift: 10), Esc deselects; dashed lines from the selected piece to the nearest wall on each side, with the gap. Pieces show their name and size; raised ones are dashed and see-through; a bar marks the front; red outline: collision, orange: off the floor. **Room shape**: drag a rectangle to move it, its edges to resize it (5 cm steps), arrows nudge, Delete removes it, Esc goes back to the furniture.
+  - **3D view**: the floor, see-through walls up to the ceiling and every piece box by box, with shadows. Drag to orbit, right-drag to pan, scroll to zoom, click a piece to select it, **Reset view** frames the whole room. Without WebGL a message says the 3D view isn't available.
+  - **Saving**: every change saves on its own a moment after the last one (a drag saves once, at the end); the bar says **Saved**, **Saving…** or **Not saved: check your connection**. Opening another room or leaving the page saves what is waiting first. A refusal from the server (a limit, a value out of bounds) shows its reason above the page.
+
 ### Validation
 
 - Only PDFs are accepted on the PDF tools and only JPG/PNG on Images → PDF and as images to place on Sign; other files are skipped with a message naming them.
@@ -527,6 +536,7 @@ Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('
 - Paint mixer: paint names trimmed, 1–40 chars, unique per user regardless of case; recipe names 1–100 chars. Colours are `#rrggbb`.
 - Big files are fine as long as the browser has the memory; a tool shows a spinner and disables its button while it works.
 - Transfer: files of 1 byte to 500 MB, 5 GB in all per user; texts 1–20,000 characters, not only spaces (the Send button stays disabled otherwise).
+- Room planner: names 1–100 characters; a room has 1–50 rectangles, each at least 20 cm a side, and a ceiling height of 50–1000 cm; a piece has 1–50 boxes of 1 to 10,000 cm a side; at most 500 pieces per layout, 20 layouts per room, 50 rooms and 100 catalogue pieces (data-model.md `tools`).
 
 ### API (`/api/tools`, Transfer)
 
@@ -534,4 +544,15 @@ Everyday PDF tools, a paint mixer and Transfer. Every page is behind `appGuard('
 - `POST /transfer/files?name=<file name>`: the file as the raw body (`Content-Type` its type, `Content-Length` required). 201 with the file row; 413 past 500 MB, 409 past the quota, 400 for an empty file or a name that is empty once cleaned.
 - `GET /transfer/files/{id}`: the file, always `Content-Disposition: attachment` (with the UTF-8 name), `Content-Type: application/octet-stream` and `X-Content-Type-Options: nosniff`, so an uploaded HTML or SVG never runs on the site's origin.
 - `DELETE /transfer/files/{id}`, `POST /transfer/snippets` (`{"text": …}`), `DELETE /transfer/snippets/{id}`: 204 / 201 / 204.
+
+### API (`/api/tools`, room planner)
+
+Used by `/rooms`. Bodies and shapes: data-model.md `tools.rooms`, `tools.room_layouts`, `tools.furniture`.
+
+- `GET /rooms`: the user's rooms, last changed first, each with its layouts' ids and names (not their items).
+- `POST /rooms` (`{name, height, rects, layouts?}`): 201 with the room and its layouts; without `layouts` it gets an empty "Layout 1" (an import sends them all at once). `GET /rooms/{id}`: the room with every layout and its items.
+- `PATCH /rooms/{id}` (`name`, `height`, `rects`, only those sent), `DELETE /rooms/{id}` (204, its layouts too), `POST /rooms/{id}/duplicate` (201, the copy with every layout).
+- `POST /rooms/{id}/layouts` (`{name, items?}`, 201), `PATCH /rooms/{id}/layouts/{layout_id}` (`name`, `items`: the whole list, saved as sent), `DELETE /rooms/{id}/layouts/{layout_id}` (204; 409 for the last one).
+- `GET /furniture` (by name), `POST /furniture` (`{name, boxes}`, 201), `PATCH /furniture/{id}`, `DELETE /furniture/{id}` (204).
+- Another user's room, layout or piece, or a layout asked for under another room, is a 404. Past a limit: 409 ("At most 50 rooms").
 
