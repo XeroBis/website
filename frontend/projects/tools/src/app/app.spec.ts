@@ -21,6 +21,7 @@ describe('App', () => {
       '/sign',
       '/paint',
       '/transfer',
+      '/rooms',
     ]);
     expect(links.map((a) => a.textContent?.trim())).toEqual([
       'Fusionner',
@@ -31,6 +32,7 @@ describe('App', () => {
       'Signer',
       'Peinture',
       'Transfert',
+      'Pièces',
     ]);
     http.verify();
   });

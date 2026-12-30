@@ -53,6 +53,11 @@ export const routes: Routes = [
         title: 'pageTitle.transfer',
         loadComponent: () => import('./pages/transfer').then((m) => m.Transfer),
       },
+      {
+        path: 'rooms',
+        title: 'pageTitle.rooms',
+        loadComponent: () => import('./pages/rooms').then((m) => m.Rooms),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
