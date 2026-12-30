@@ -80,6 +80,9 @@ _ARTWORK_VERSIONS = {"PRE": {"96": 1, "97": 2, "98": 3, "99": 4}}
 # Sets where Cardmarket sells a card's special prints (stamps, cosmos holo…)
 # as more versions of it in the main expansion: its standard is then V.1.
 _SPECIAL_PRINTS_AS_VERSIONS_SETS = {"SVI", "PAL"}
+# Cards of those sets Cardmarket sells unversioned all the same: set code →
+# numbers.
+_UNVERSIONED_CARDS = {"SVI": {"176"}, "PAL": {"190", "191"}}
 _PLAIN_PRINTS = {"standard", "reverse"}
 
 # Verified Cardmarket brackets for prints whose product name would otherwise
@@ -115,6 +118,16 @@ _CARDMARKET_PRINT_IDENTIFIERS = {
     },
     "OBF": {"116": (("Bite",), ("Bite", "sv3"))},
     "PFL": {"76": (("Ball Roll",), ("Ball Roll", "PFL"))},
+    "TEF": {"2": (("Ram",), ("Ram", "SV5M"))},
+    # Stadiums printed as two halves, Trainers without moves.
+    "DLR": {
+        "94": ((), ("Left",)),
+        "95": ((), ("Right",)),
+        "96": ((), ("Left",)),
+        "97": ((), ("Right",)),
+        "98": ((), ("Left",)),
+        "99": ((), ("Right",)),
+    },
     # Main-set prints sharing their name and moves with an Illustration Rare.
     "BLK": {
         number: (moves, (*moves, _SV))
@@ -162,6 +175,12 @@ _CARDMARKET_NAME_OVERRIDES = {
     "PBL": {
         "Shadowy Darkness Energy": "Shadowy D Energy",
         "Voltaic Lightning Energy": "Voltaic L Energy",
+    },
+    "DLR": {
+        "Legendary Lava Tube": "Legendary Pyroduct",
+        "Legendary Marine Trench": "Legendary Trench",
+        "Adventuring Lantern": "Adventure Lantern",
+        "Delicious Onigiri": "Tasty Rice Ball",
     },
 }
 # Cardmarket move names that differ from TCGdex's.
@@ -422,8 +441,12 @@ def _main_version(card: m.CardCatalog) -> int | None:
     artwork = _artwork_version(card)
     if artwork is not None:
         return artwork
+    if card.set_code not in _SPECIAL_PRINTS_AS_VERSIONS_SETS:
+        return None
+    if number_key(card.card_number or "") in _UNVERSIONED_CARDS.get(card.set_code, ()):
+        return None
     special = any(v.variant_type not in _PLAIN_PRINTS for v in card.variants)
-    return 1 if special and card.set_code in _SPECIAL_PRINTS_AS_VERSIONS_SETS else None
+    return 1 if special else None
 
 
 def _artwork(db: Session, card: m.CardCatalog, version: int | None) -> m.CardCatalog:
