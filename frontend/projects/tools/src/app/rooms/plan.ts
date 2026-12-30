@@ -21,7 +21,8 @@ import {
   pieceSize,
   worldBoxes,
 } from './geometry';
-import { Item, Rect } from './model';
+import { Door, Item, Opening, Rect } from './model';
+import { doorEnds, dragOpening, planBounds, solidParts, wallOf } from './openings';
 import { themeTick } from './theme-tick';
 
 export type PlanMode = 'items' | 'room';
@@ -45,11 +46,12 @@ interface View {
 
 type Drag =
   | { kind: 'item'; id: number; dx: number; dy: number; x0: number; y0: number; moved: boolean }
+  | { kind: 'opening'; index: number; grab: number }
   | { kind: 'room'; index: number; edge: Edge; sx: number; sy: number; orig: Rect };
 
 /** The floor plan, drawn on a canvas. In "items" mode pieces are dragged (5 cm snap,
- * Alt for 1 cm); in "room" mode the room's rectangles are moved and resized. The
- * page owns the data: this only reports what the pointer asks for. */
+ * Alt for 1 cm); in "room" mode the room's rectangles are moved and resized, and its
+ * doors and windows slide along the walls. The page owns the data: this only reports what the pointer asks for. */
 @Component({
   selector: 'ab-room-plan',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,12 +61,15 @@ type Drag =
 export class RoomPlan {
   readonly rects = input.required<Rect[]>();
   readonly geometry = input.required<RoomGeometry>();
+  readonly openings = input<Opening[]>([]);
   readonly items = input.required<Item[]>();
   readonly mode = input<PlanMode>('items');
   readonly selectedId = input<number | null>(null);
   readonly selectedRect = input(0);
+  readonly selectedOpening = input<number | null>(null);
   readonly collisions = input<Set<number>>(new Set());
-  readonly offFloor = input<Set<number>>(new Set());
+  /** Pieces outlined in orange: off the floor, or in the way of a door. */
+  readonly warned = input<Set<number>>(new Set());
 
   readonly selectItem = output<number | null>();
   /** Where the pointer wants the piece's centre, snapped; the page keeps it on the floor. */
@@ -73,6 +78,8 @@ export class RoomPlan {
   readonly dropItem = output<number>();
   readonly selectRect = output<number>();
   readonly changeRect = output<{ index: number; rect: Rect }>();
+  readonly selectOpening = output<number>();
+  readonly changeOpening = output<{ index: number; opening: Opening }>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly theme = themeTick();
@@ -102,12 +109,14 @@ export class RoomPlan {
       // Everything the drawing reads, so any change redraws (once per frame).
       this.rects();
       this.geometry();
+      this.openings();
       this.items();
       this.mode();
       this.selectedId();
       this.selectedRect();
+      this.selectedOpening();
       this.collisions();
-      this.offFloor();
+      this.warned();
       this.size();
       this.theme();
       cancelAnimationFrame(this.frame);
@@ -139,10 +148,11 @@ export class RoomPlan {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
 
-    // The view stays still while a rectangle is dragged, so it doesn't slide away
-    // under the pointer as the room's size changes.
-    if (this.drag?.kind !== 'room') {
-      const b = this.geometry().bbox;
+    // The view stays still while a rectangle or a door is dragged, so it doesn't
+    // slide away under the pointer as the plan's size changes.
+    if (!this.drag || this.drag.kind === 'item') {
+      const { bbox, walls } = this.geometry();
+      const b = planBounds(bbox, walls, this.openings());
       const pad = 44;
       const bw = Math.max(1, b.x1 - b.x0);
       const bh = Math.max(1, b.y1 - b.y0);
@@ -161,11 +171,14 @@ export class RoomPlan {
       warn: color('--tl-warn'),
     };
     this.drawFloor(ctx, colors);
+    if (this.mode() === 'items') this.drawOpenings(ctx, colors);
     ctx.globalAlpha = this.mode() === 'room' ? 0.3 : 1;
     this.drawItems(ctx, colors);
     ctx.globalAlpha = 1;
-    if (this.mode() === 'room') this.drawRects(ctx, colors);
-    else this.drawDistances(ctx, colors);
+    if (this.mode() === 'room') {
+      this.drawRects(ctx, colors);
+      this.drawOpenings(ctx, colors);
+    } else this.drawDistances(ctx, colors);
   }
 
   private drawFloor(ctx: CanvasRenderingContext2D, c: Record<string, string>): void {
@@ -201,11 +214,10 @@ export class RoomPlan {
     ctx.lineCap = 'square';
     ctx.beginPath();
     for (const w of walls) {
-      const [p, q] = w.v
-        ? [this.toPx(w.c, w.a), this.toPx(w.c, w.b)]
-        : [this.toPx(w.a, w.c), this.toPx(w.b, w.c)];
-      ctx.moveTo(...p);
-      ctx.lineTo(...q);
+      for (const [a, b] of solidParts(w, this.openings())) {
+        ctx.moveTo(...this.alongWall(w.v, w.c, a));
+        ctx.lineTo(...this.alongWall(w.v, w.c, b));
+      }
     }
     ctx.stroke();
     ctx.lineCap = 'butt';
@@ -228,6 +240,75 @@ export class RoomPlan {
     }
   }
 
+  /** The point `along` a vertical wall at x = `c`, or a horizontal one at y = `c`. */
+  private alongWall(vertical: boolean, c: number, along: number): [number, number] {
+    return vertical ? this.toPx(c, along) : this.toPx(along, c);
+  }
+
+  /** Windows as thin double lines, doors with their swing. One off the walls shows,
+   * dashed and orange, while the room's shape is edited. */
+  private drawOpenings(ctx: CanvasRenderingContext2D, c: Record<string, string>): void {
+    const editing = this.mode() === 'room';
+    ctx.save();
+    this.openings().forEach((o, i) => {
+      const attached = !!wallOf(this.geometry().walls, o);
+      if (!attached && !editing) return;
+      const on = editing && i === this.selectedOpening();
+      const p = this.alongWall(o.vertical, o.c, o.at);
+      const q = this.alongWall(o.vertical, o.c, o.at + o.w);
+      const line = (from: [number, number], to: [number, number], width: number) => {
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(...from);
+        ctx.lineTo(...to);
+        ctx.stroke();
+      };
+      if (on) {
+        ctx.globalAlpha = 0.3;
+        ctx.strokeStyle = c['accent'];
+        line(p, q, 14);
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = !attached ? c['warn'] : on ? c['accent'] : c['wall'];
+      if (!attached) {
+        ctx.setLineDash([6, 4]);
+        line(p, q, 4);
+        ctx.setLineDash([]);
+      } else if (o.kind === 'window') {
+        const [ox, oy] = o.vertical ? [3, 0] : [0, 3];
+        ctx.fillStyle = c['floor'];
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.rect(p[0] - ox, p[1] - oy, q[0] - p[0] + 2 * ox, q[1] - p[1] + 2 * oy);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        this.drawDoor(ctx, o, line);
+      }
+    });
+    ctx.restore();
+  }
+
+  private drawDoor(
+    ctx: CanvasRenderingContext2D,
+    door: Door,
+    line: (from: [number, number], to: [number, number], width: number) => void,
+  ): void {
+    const { hinge, free } = doorEnds(door);
+    const h = this.alongWall(door.vertical, door.c, hinge);
+    const f = this.alongWall(door.vertical, door.c, free);
+    const reach = door.c + (door.opens === 'in' ? -door.n : door.n) * door.w;
+    const open = this.alongWall(door.vertical, reach, hinge);
+    line(h, open, 2);
+    const from = Math.atan2(open[1] - h[1], open[0] - h[0]);
+    const to = Math.atan2(f[1] - h[1], f[0] - h[0]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // A quarter turn, whichever way round it is.
+    ctx.arc(...h, door.w * this.view.s, from, to, Math.sin(to - from) < 0);
+    ctx.stroke();
+  }
+
   private drawItems(ctx: CanvasRenderingContext2D, c: Record<string, string>): void {
     const s = this.view.s;
     const base = ctx.globalAlpha;
@@ -240,7 +321,7 @@ export class RoomPlan {
       const [cx, cy] = this.toPx(item.x, item.y);
       const on = item.id === this.selectedId() && this.mode() === 'items';
       const bad = this.collisions().has(item.id);
-      const off = this.offFloor().has(item.id);
+      const off = this.warned().has(item.id);
 
       ctx.globalAlpha = base * (item.z > 0 ? 0.55 : 0.9);
       // Box by box, the highest last, then every outline, so a table shows its legs.
@@ -411,11 +492,36 @@ export class RoomPlan {
     return null;
   }
 
+  /** The door or window under the pointer; the selected one first. */
+  private hitOpening(px: number, py: number): number | null {
+    const T = 9;
+    const openings = this.openings();
+    const hit = (o: Opening) => {
+      const [x0, y0] = this.alongWall(o.vertical, o.c, o.at);
+      const [x1, y1] = this.alongWall(o.vertical, o.c, o.at + o.w);
+      return o.vertical
+        ? Math.abs(px - x0) < T && py >= y0 && py <= y1
+        : Math.abs(py - y0) < T && px >= x0 && px <= x1;
+    };
+    const selected = this.selectedOpening();
+    if (selected !== null && openings[selected] && hit(openings[selected])) return selected;
+    const index = openings.findIndex(hit);
+    return index < 0 ? null : index;
+  }
+
   private down(e: PointerEvent): void {
     const [px, py] = this.point(e);
     const [x, y] = this.toCm(px, py);
     const el = this.canvas().nativeElement;
     if (this.mode() === 'room') {
+      const index = this.hitOpening(px, py);
+      if (index !== null) {
+        const o = this.openings()[index];
+        this.selectOpening.emit(index);
+        this.drag = { kind: 'opening', index, grab: o.at + o.w / 2 - (o.vertical ? y : x) };
+        el.setPointerCapture(e.pointerId);
+        return;
+      }
       const hit = this.hitRect(px, py);
       if (!hit) return;
       this.selectRect.emit(hit.index);
@@ -445,6 +551,12 @@ export class RoomPlan {
     const snap = (v: number) => Math.round(v / step) * step;
     const drag = this.drag;
     if (!drag) {
+      const opening = this.mode() === 'room' ? this.hitOpening(px, py) : null;
+      if (opening !== null) {
+        const { vertical } = this.openings()[opening];
+        this.canvas().nativeElement.style.cursor = vertical ? 'ns-resize' : 'ew-resize';
+        return;
+      }
       const cursor =
         this.mode() === 'room'
           ? CURSOR[this.hitRect(px, py)?.edge ?? 'move']
@@ -459,6 +571,13 @@ export class RoomPlan {
       const to = { x: snap(x + drag.dx), y: snap(y + drag.dy) };
       drag.moved ||= to.x !== drag.x0 || to.y !== drag.y0;
       this.moveItem.emit({ id: drag.id, ...to });
+      return;
+    }
+    if (drag.kind === 'opening') {
+      const opening = this.openings()[drag.index];
+      if (!opening) return;
+      const moved = dragOpening(this.geometry().walls, opening, x, y, step, drag.grab);
+      this.changeOpening.emit({ index: drag.index, opening: moved });
       return;
     }
     const o = drag.orig;
@@ -485,7 +604,8 @@ export class RoomPlan {
   private up(): void {
     const drag = this.drag;
     this.drag = null;
-    if (drag?.kind === 'room') this.draw();
-    else if (drag?.moved) this.dropItem.emit(drag.id);
+    if (drag?.kind === 'item') {
+      if (drag.moved) this.dropItem.emit(drag.id);
+    } else if (drag) this.draw();
   }
 }

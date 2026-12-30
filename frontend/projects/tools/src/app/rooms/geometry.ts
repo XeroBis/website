@@ -36,8 +36,8 @@ export interface RoomGeometry {
   bbox: Bounds;
 }
 
-const EPS = 0.01;
-const uniq = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+export const EPS = 0.01;
+export const uniq = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
 const inRect = (r: Rect, x: number, y: number) =>
   x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.d;
 const onFloor = (rects: readonly Rect[], x: number, y: number) =>
@@ -212,7 +212,8 @@ export function worldBoxes(item: Item): WorldBox[] {
   });
 }
 
-const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - EPS && b0 < a1 - EPS;
+export const overlap = (a0: number, a1: number, b0: number, b1: number) =>
+  a0 < b1 - EPS && b0 < a1 - EPS;
 
 /** True when one box is above the other, at any height. */
 const boxesAlign = (a: WorldBox, b: WorldBox) =>

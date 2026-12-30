@@ -7,6 +7,7 @@ import {
   Furniture,
   Layout,
   LayoutInput,
+  Opening,
   Rect,
   Room,
   RoomDetail,
@@ -16,7 +17,12 @@ import {
 
 const API = '/api/tools';
 
-export type RoomChange = Partial<{ name: string; height: number; rects: Rect[] }>;
+export type RoomChange = Partial<{
+  name: string;
+  height: number;
+  rects: Rect[];
+  openings: Opening[];
+}>;
 export type LayoutChange = Partial<LayoutInput>;
 export interface FurnitureInput {
   name: string;
