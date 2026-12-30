@@ -90,6 +90,11 @@ def test_writes_need_the_csrf_header(client):
         ("delete", f"{URL}/rooms/{rid}/layouts/{lid}", None),
         ("delete", f"{URL}/rooms/{rid}", None),
         ("post", f"{URL}/furniture", {"name": "x", "boxes": [BOX]}),
+        (
+            "post",
+            f"{URL}/furniture/import",
+            {"pieces": [{"name": "x", "boxes": [BOX]}]},
+        ),
         ("patch", f"{URL}/furniture/{fid}", {"name": "x"}),
         ("delete", f"{URL}/furniture/{fid}", None),
     ]
@@ -351,6 +356,49 @@ def test_furniture_catalogue(client):
     assert [f["name"] for f in client.get(f"{URL}/furniture").json()] == ["Bed"]
     r = client.post(f"{URL}/furniture", json={"name": "Empty", "boxes": []})
     assert r.status_code == 422
+
+
+def _import(client, *pieces):
+    return client.post(f"{URL}/furniture/import", json={"pieces": pieces})
+
+
+def test_import_needs_the_tools_app():
+    c = _client("carol@example.com", apps=("media",))
+    try:
+        assert _import(c, {"name": "Desk", "boxes": [BOX]}).status_code == 403
+    finally:
+        c.__exit__(None, None, None)
+    with TestClient(app.app) as anon:
+        assert _import(anon, {"name": "Desk", "boxes": [BOX]}).status_code == 401
+
+
+def test_import_adds_every_piece_even_with_a_name_already_used(client, other):
+    client.post(f"{URL}/furniture", json={"name": "Desk", "boxes": [BOX]})
+    r = _import(
+        client, {"name": "Desk", "boxes": [BOX]}, {"name": "Bed", "boxes": [BOX, BOX]}
+    )
+    assert r.status_code == 201, r.text
+    assert [(f["name"], len(f["boxes"])) for f in r.json()] == [("Desk", 1), ("Bed", 2)]
+    names = [f["name"] for f in client.get(f"{URL}/furniture").json()]
+    assert names == ["Bed", "Desk", "Desk"]
+    assert other.get(f"{URL}/furniture").json() == []
+
+
+def test_import_adds_nothing_when_a_piece_is_invalid(client):
+    r = _import(client, {"name": "Desk", "boxes": [BOX]}, {"name": "Bad", "boxes": []})
+    assert r.status_code == 422
+    assert _import(client).status_code == 422
+    assert client.get(f"{URL}/furniture").json() == []
+
+
+def test_import_adds_nothing_past_the_limit(client):
+    piece = {"name": "Desk", "boxes": [BOX]}
+    client.post(f"{URL}/furniture", json=piece)
+    r = _import(client, *[piece] * 100)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "At most 100 pieces of furniture"
+    assert len(client.get(f"{URL}/furniture").json()) == 1
+    assert _import(client, *[piece] * 99).status_code == 201
 
 
 def test_other_users_rows_are_404(client, other):

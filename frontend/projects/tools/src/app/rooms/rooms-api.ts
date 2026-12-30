@@ -78,6 +78,11 @@ export class RoomsApi {
     return firstValueFrom(this.http.post<Furniture>(`${API}/furniture`, piece));
   }
 
+  /** Adds every piece, or none when one is refused. */
+  importFurniture(pieces: FurnitureInput[]): Promise<Furniture[]> {
+    return firstValueFrom(this.http.post<Furniture[]>(`${API}/furniture/import`, { pieces }));
+  }
+
   updateFurniture(id: number, change: Partial<FurnitureInput>): Promise<Furniture> {
     return firstValueFrom(this.http.patch<Furniture>(`${API}/furniture/${id}`, change));
   }

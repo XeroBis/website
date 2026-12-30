@@ -3,6 +3,16 @@ import { Item, LayoutInput, Opening, Rect, RoomDetail, RoomInput, Rotation } fro
 
 const FORMAT = 'alanbignon-room';
 
+/** A download's name, from what the user called the room or the piece. */
+export function jsonName(name: string, fallback: string): string {
+  return `${name.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || fallback}.json`;
+}
+
+/** Whether parsed JSON looks like a room: exported here, or from the prototype. */
+export function isRoomFile(data: Record<string, unknown> | null): boolean {
+  return data?.['format'] === FORMAT || (!!data?.['room'] && Array.isArray(data['items']));
+}
+
 /** What "Export" downloads: the room and every layout, without ids. */
 export function exportRoom(room: RoomDetail): string {
   const file = {

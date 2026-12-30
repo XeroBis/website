@@ -1,4 +1,4 @@
-<section class="tool rooms">
+<section class="tool rooms planner">
   <header class="tool-head">
     <div>
       <h1>{{ 'tool.rooms.title' | translate }}</h1>
@@ -160,61 +160,74 @@
       <div class="rooms-work">
         <aside class="panel rooms-side">
           <section>
-            <h2>{{ 'rooms.shapeTitle' | translate }}</h2>
-            <p class="hint">{{ 'rooms.shapeHint' | translate }}</p>
-            <div class="rect-grid">
-              <span class="hd">#</span>
-              <span class="hd">X</span>
-              <span class="hd">Y</span>
-              <span class="hd">{{ 'rooms.width' | translate }}</span>
-              <span class="hd">{{ 'rooms.depth' | translate }}</span>
-              <span></span>
-              @for (r of room.rects; track $index; let i = $index) {
-                <button
-                  type="button"
-                  class="rect-no"
-                  [class.on]="
-                    mode() === 'room' && selectedOpening() === null && selectedRect() === i
-                  "
-                  (click)="selectRect(i); setMode('room')"
-                >
-                  {{ i + 1 }}
+            <h2>
+              <button
+                type="button"
+                class="fold"
+                aria-controls="room-shape"
+                [attr.aria-expanded]="shapeOpen()"
+                (click)="shapeOpen.set(!shapeOpen())"
+              >
+                {{ 'rooms.shapeTitle' | translate }}
+                <ab-icon [name]="shapeOpen() ? 'chevron-up' : 'chevron-down'" />
+              </button>
+            </h2>
+            <div id="room-shape" [hidden]="!shapeOpen()">
+              <p class="hint">{{ 'rooms.shapeHint' | translate }}</p>
+              <div class="rect-grid">
+                <span class="hd">#</span>
+                <span class="hd">X</span>
+                <span class="hd">Y</span>
+                <span class="hd">{{ 'rooms.width' | translate }}</span>
+                <span class="hd">{{ 'rooms.depth' | translate }}</span>
+                <span></span>
+                @for (r of room.rects; track $index; let i = $index) {
+                  <button
+                    type="button"
+                    class="rect-no"
+                    [class.on]="
+                      mode() === 'room' && selectedOpening() === null && selectedRect() === i
+                    "
+                    (click)="selectRect(i); setMode('room')"
+                  >
+                    {{ i + 1 }}
+                  </button>
+                  @for (f of rectFields; track f) {
+                    <input
+                      type="number"
+                      [attr.aria-label]="'rooms.rectField.' + f | translate: { n: i + 1 }"
+                      [min]="f === 'w' || f === 'd' ? 20 : null"
+                      [value]="r[f]"
+                      (focus)="selectRect(i)"
+                      (change)="setRectField(i, f, $any($event.target).value)"
+                    />
+                  }
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    [disabled]="room.rects.length < 2"
+                    [attr.aria-label]="'rooms.removeRect' | translate: { n: i + 1 }"
+                    (click)="removeRect(i)"
+                  >
+                    <ab-icon name="x" />
+                  </button>
+                }
+              </div>
+              <div class="rooms-row">
+                <button type="button" class="btn-small" (click)="addRect()">
+                  <ab-icon name="plus" /> {{ 'rooms.addRect' | translate }}
                 </button>
-                @for (f of rectFields; track f) {
+                <label class="field inline">
+                  <span>{{ 'rooms.height' | translate }}</span>
                   <input
                     type="number"
-                    [attr.aria-label]="'rooms.rectField.' + f | translate: { n: i + 1 }"
-                    [min]="f === 'w' || f === 'd' ? 20 : null"
-                    [value]="r[f]"
-                    (focus)="selectRect(i)"
-                    (change)="setRectField(i, f, $any($event.target).value)"
+                    min="50"
+                    max="1000"
+                    [value]="room.height"
+                    (change)="setHeight($any($event.target))"
                   />
-                }
-                <button
-                  type="button"
-                  class="icon-btn"
-                  [disabled]="room.rects.length < 2"
-                  [attr.aria-label]="'rooms.removeRect' | translate: { n: i + 1 }"
-                  (click)="removeRect(i)"
-                >
-                  <ab-icon name="x" />
-                </button>
-              }
-            </div>
-            <div class="rooms-row">
-              <button type="button" class="btn-small" (click)="addRect()">
-                <ab-icon name="plus" /> {{ 'rooms.addRect' | translate }}
-              </button>
-              <label class="field inline">
-                <span>{{ 'rooms.height' | translate }}</span>
-                <input
-                  type="number"
-                  min="50"
-                  max="1000"
-                  [value]="room.height"
-                  (change)="setHeight($any($event.target))"
-                />
-              </label>
+                </label>
+              </div>
             </div>
             <p class="hint">
               {{ 'rooms.stats' | translate: stats() }}
@@ -252,11 +265,6 @@
               (edit)="changeOpening($event.index, $event.opening)"
               (remove)="removeOpening($event)"
             />
-          </section>
-
-          <section>
-            <h2>{{ 'rooms.addTitle' | translate }}</h2>
-            <ab-add-piece (add)="addPiece($event)" />
           </section>
 
           <section>

@@ -58,6 +58,27 @@ def _get_furniture(db: Session, user: User, furniture_id: int) -> Furniture:
     return piece
 
 
+def _add_furniture(
+    db: Session, user: User, bodies: list[schemas.FurnitureIn]
+) -> list[Furniture]:
+    count = _count(db, Furniture, Furniture.user_id == user.id)
+    if count + len(bodies) > MAX_FURNITURE:
+        raise _too_many("pieces of furniture", MAX_FURNITURE)
+    pieces = [
+        Furniture(
+            user_id=user.id,
+            name=body.name,
+            boxes=[b.model_dump(mode="json") for b in body.boxes],
+        )
+        for body in bodies
+    ]
+    db.add_all(pieces)
+    db.commit()
+    for piece in pieces:
+        db.refresh(piece)
+    return pieces
+
+
 def _layout(name: str, items: list[schemas.Item]) -> RoomLayout:
     return RoomLayout(name=name, items=[i.model_dump(mode="json") for i in items])
 
@@ -252,17 +273,21 @@ def create_furniture(
     user: User = Depends(tools_user),
     db: Session = Depends(get_db),
 ):
-    if _count(db, Furniture, Furniture.user_id == user.id) >= MAX_FURNITURE:
-        raise _too_many("pieces of furniture", MAX_FURNITURE)
-    piece = Furniture(
-        user_id=user.id,
-        name=body.name,
-        boxes=[b.model_dump(mode="json") for b in body.boxes],
-    )
-    db.add(piece)
-    db.commit()
-    db.refresh(piece)
-    return piece
+    return _add_furniture(db, user, [body])[0]
+
+
+@router.post(
+    "/furniture/import",
+    response_model=list[schemas.FurnitureOut],
+    status_code=status.HTTP_201_CREATED,
+)
+def import_furniture(
+    body: schemas.FurnitureImport,
+    user: User = Depends(tools_user),
+    db: Session = Depends(get_db),
+):
+    """Adds every piece, in the order sent, or none of them."""
+    return _add_furniture(db, user, body.pieces)
 
 
 @router.patch("/furniture/{furniture_id}", response_model=schemas.FurnitureOut)

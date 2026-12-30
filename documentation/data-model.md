@@ -649,7 +649,7 @@ A custom piece in the user's furniture catalogue, built from boxes (an L-shaped 
 - **Transfer quota**: at most 500 MB per file and 5 GB in all per user (the sum of `transfer_files.size`). The upload is counted as it streams and stopped as soon as it goes past either: 413 for the file, 409 for the quota, and the partial file is deleted. Snippets don't count.
 - **Transfer storage**: a file is written to `.upload-<uuid>`, renamed into place, then its row is inserted; deleting removes the row, then the file. On every backend start a sweep deletes files under `transfer/` with no row (deleted accounts, a crash between the two steps, a restored `tools` schema) and leftover `.upload-*` files. A row whose file is missing answers 404 on download.
 - Transfer files and snippets are listed together, newest first.
-- **Room planner limits**: at most 50 rooms and 100 catalogue pieces per user, and 20 layouts per room (409 past them). A new room without layouts gets an empty "Layout 1"; a room always keeps at least one layout (deleting the last is a 409). Deleting a room deletes its layouts. Duplicating a room copies its shape, its doors and windows and every layout, named "<name> (copy)". Rooms are listed last changed first.
+- **Room planner limits**: at most 50 rooms and 100 catalogue pieces per user, and 20 layouts per room (409 past them; an import of furniture that would pass 100 adds none of its pieces). A new room without layouts gets an empty "Layout 1"; a room always keeps at least one layout (deleting the last is a 409). Deleting a room deletes its layouts. Duplicating a room copies its shape, its doors and windows and every layout, named "<name> (copy)". Rooms are listed last changed first.
 
 ## Business rules (cross-schema)
 

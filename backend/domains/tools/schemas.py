@@ -300,6 +300,10 @@ class FurnitureIn(BaseModel):
     boxes: list[Box] = Field(min_length=1, max_length=MAX_BOXES)
 
 
+class FurnitureImport(BaseModel):
+    pieces: list[FurnitureIn] = Field(min_length=1)
+
+
 class FurnitureUpdate(BaseModel):
     name: Name | None = None
     boxes: list[Box] | None = Field(default=None, min_length=1, max_length=MAX_BOXES)

@@ -65,7 +65,6 @@
     "choosePdf": "Choose a PDF"
   },
   "pdf": {
-    "add": "Add PDFs",
     "addImage": "Add image / sign",
     "files": "Files",
     "removeFile": "Remove {{name}}",
@@ -314,7 +313,6 @@
     "stats": "Floor {{floor}} m² (overall {{width}} × {{depth}} cm) · furniture on the floor ≈ {{used}} m² ({{percent}} %)",
     "colliding": "{{n}} colliding",
     "off": "{{n}} off the floor",
-    "addTitle": "Add furniture (cm)",
     "add": "Add",
     "addNote": {
       "noName": "Give the piece a name.",
@@ -354,7 +352,7 @@
       "furniture": "Your furniture catalogue couldn't be loaded. Reload the page to try again.",
       "windowTop": "A window goes up to {{top}} cm: the ceiling can't be lower. Lower the window first."
     },
-    "catalogueTitle": "From your catalogue",
+    "catalogueTitle": "Add from your catalogue",
     "cataloguePiece": "Catalogue piece",
     "placePiece": "Place",
     "catalogueEmpty": "Build your own pieces from several boxes, then place them here.",
@@ -408,6 +406,9 @@
     "listTitle": "Your furniture",
     "new": "New piece",
     "newName": "Furniture {{n}}",
+    "exportAll": "Export all",
+    "isRoom": "This file is a room. Import it from the room planner.",
+    "notFurniture": "This file isn't furniture exported from here.",
     "delete": "Delete",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteMessage": "It leaves your catalogue. Pieces already placed in your rooms stay.",

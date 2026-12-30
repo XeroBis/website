@@ -10,22 +10,25 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { Icon, httpErrorMessage, httpStatus } from '@shared';
+import { Icon, downloadBlob, httpErrorMessage, httpStatus } from '@shared';
 
 import { NEW_PIECE_SIZE, PIECE_COLORS, oneBox } from '../rooms/defaults';
+import { exportFurniture, parseFurnitureFile } from '../rooms/furniture-file';
 import { pieceSize, roomGeometry } from '../rooms/geometry';
 import { Furniture, Item } from '../rooms/model';
 import { PieceForm } from '../rooms/piece-form';
+import { jsonName } from '../rooms/room-file';
 import { FurnitureInput, RoomsApi } from '../rooms/rooms-api';
 import { Saver } from '../rooms/saver';
 import { RoomScene } from '../rooms/scene';
 import { ConfirmDialog } from '../ui/confirm-dialog';
+import { FileButton } from '../ui/files';
 
 /** `/rooms/furniture`: the user's catalogue of furniture built from boxes
  * (features.md "Tools", `/rooms/furniture`). */
 @Component({
   selector: 'ab-furniture',
-  imports: [ConfirmDialog, Icon, PieceForm, RoomScene, RouterLink, TranslatePipe],
+  imports: [ConfirmDialog, FileButton, Icon, PieceForm, RoomScene, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './furniture.html',
 })
@@ -130,6 +133,39 @@ export class FurnitureCatalogue {
       name: this.translate.instant('rooms.copyName', { name }).slice(0, 100),
       boxes,
     });
+  }
+
+  protected exportPiece(piece: Furniture): void {
+    this.download([piece], jsonName(piece.name, 'furniture'));
+  }
+
+  protected exportAll(): void {
+    this.download(this.pieces(), jsonName(this.translate.instant('furniture.title'), 'furniture'));
+  }
+
+  private download(pieces: Furniture[], name: string): void {
+    downloadBlob(new Blob([exportFurniture(pieces)], { type: 'application/json' }), name);
+  }
+
+  /** Adds every piece of the file, or none, and opens the first one added. */
+  protected async importFile(files: File[]): Promise<void> {
+    const file = files[0];
+    if (!file) return;
+    this.error.set(null);
+    const parsed = parseFurnitureFile(await file.text());
+    if (!parsed || parsed === 'room') {
+      this.error.set(
+        this.translate.instant(parsed ? 'furniture.isRoom' : 'furniture.notFurniture'),
+      );
+      return;
+    }
+    try {
+      const added = await this.api.importFurniture(parsed);
+      this.pieces.update((list) => [...list, ...added]);
+      this.open(added[0].id);
+    } catch (e) {
+      this.fail(e);
+    }
   }
 
   protected async confirmed(yes: boolean, { id }: Furniture): Promise<void> {

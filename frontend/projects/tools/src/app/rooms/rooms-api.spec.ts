@@ -51,6 +51,12 @@ describe('RoomsApi', () => {
         '/api/tools/furniture',
         { name: 'D', boxes: [] },
       ],
+      [
+        api.importFurniture([{ name: 'D', boxes: [] }]),
+        'POST',
+        '/api/tools/furniture/import',
+        { pieces: [{ name: 'D', boxes: [] }] },
+      ],
       [api.updateFurniture(5, { name: 'E' }), 'PATCH', '/api/tools/furniture/5', { name: 'E' }],
       [api.deleteFurniture(5), 'DELETE', '/api/tools/furniture/5', null],
     ];
