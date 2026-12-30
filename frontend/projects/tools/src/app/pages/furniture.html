@@ -4,7 +4,7 @@
       <h1>{{ 'furniture.title' | translate }}</h1>
       <p class="lead">{{ 'furniture.lead' | translate }}</p>
     </div>
-    <div class="links-row">
+    <div class="rooms-actions">
       @if (loaded()) {
         @if (pieces().length) {
           <button type="button" class="btn-secondary" (click)="exportAll()">
