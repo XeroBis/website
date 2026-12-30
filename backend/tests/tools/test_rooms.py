@@ -12,6 +12,26 @@ URL = "/api/tools"
 RECTS = [{"x": 0, "y": 0, "w": 400, "d": 350}, {"x": 400, "y": 150, "w": 220, "d": 200}]
 BOX = {"x": 0, "y": 0, "z": 0, "w": 120, "d": 60, "h": 75, "color": "#E0AF68"}
 ITEM = {"id": 1, "name": "Desk", "x": 320, "y": 40, "z": 0, "rot": 180, "boxes": [BOX]}
+DOOR = {
+    "kind": "door",
+    "vertical": False,
+    "c": 0,
+    "n": -1,
+    "at": 50,
+    "w": 80,
+    "opens": "in",
+    "hinge": "left",
+}
+WINDOW = {
+    "kind": "window",
+    "vertical": True,
+    "c": 0,
+    "n": -1,
+    "at": 100,
+    "w": 120,
+    "sill": 90,
+    "h": 120,
+}
 ROOM = {"name": " Bedroom ", "height": 250, "rects": RECTS}
 
 
@@ -84,6 +104,7 @@ def test_a_new_room_starts_with_one_empty_layout(client):
     assert room["name"] == "Bedroom"
     assert room["height"] == 250
     assert room["rects"] == RECTS
+    assert room["openings"] == []
     assert [(lay["name"], lay["items"]) for lay in room["layouts"]] == [
         ("Layout 1", [])
     ]
@@ -135,17 +156,89 @@ def test_edit_a_room(client):
 
 
 def test_duplicate_a_room_copies_its_layouts(client):
-    room = _room(client, layouts=[{"name": "Now", "items": [ITEM]}])
+    room = _room(
+        client, openings=[DOOR, WINDOW], layouts=[{"name": "Now", "items": [ITEM]}]
+    )
     r = client.post(f"{URL}/rooms/{room['id']}/duplicate")
     assert r.status_code == 201, r.text
     copy = r.json()
     assert copy["id"] != room["id"]
     assert copy["name"] == "Bedroom (copy)"
     assert copy["rects"] == room["rects"]
+    assert copy["openings"] == [DOOR, WINDOW]
     assert [(lay["name"], lay["items"]) for lay in copy["layouts"]] == [
         ("Now", room["layouts"][0]["items"])
     ]
     assert copy["layouts"][0]["id"] != room["layouts"][0]["id"]
+
+
+def test_openings_are_saved_with_the_room(client):
+    room = _room(client, openings=[WINDOW])
+    assert room["openings"] == [WINDOW]
+    url = f"{URL}/rooms/{room['id']}"
+    r = client.patch(url, json={"openings": [DOOR, WINDOW]})
+    assert r.status_code == 200, r.text
+    assert client.get(url).json()["openings"] == [DOOR, WINDOW]
+    # Changing something else leaves them.
+    client.patch(url, json={"name": "Office"})
+    assert client.get(url).json()["openings"] == [DOOR, WINDOW]
+    assert client.patch(url, json={"openings": []}).json()["openings"] == []
+
+
+def test_an_opening_whose_wall_is_gone_is_kept(client):
+    room = _room(client, openings=[WINDOW])
+    moved = [{"x": 500, "y": 0, "w": 50, "d": 50}]
+    r = client.patch(
+        f"{URL}/rooms/{room['id']}", json={"rects": moved, "openings": [WINDOW]}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["openings"] == [WINDOW]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        {**DOOR, "w": 19},
+        {**DOOR, "w": 10_001},
+        {**DOOR, "n": 0},
+        {**DOOR, "opens": "sideways"},
+        {**DOOR, "hinge": "top"},
+        {**DOOR, "kind": "hatch"},
+        {**WINDOW, "w": 19},
+        {**WINDOW, "h": 19},
+        {**WINDOW, "sill": -1},
+        {**WINDOW, "sill": 131},
+        {k: v for k, v in WINDOW.items() if k != "sill"},
+    ],
+)
+def test_opening_validation(client, opening):
+    r = client.post(f"{URL}/rooms", json={**ROOM, "openings": [opening]})
+    assert r.status_code == 422
+    room = _room(client)
+    url = f"{URL}/rooms/{room['id']}"
+    assert client.patch(url, json={"openings": [opening]}).status_code == 422
+    assert client.get(url).json()["openings"] == []
+
+
+def test_a_window_can_reach_the_ceiling_and_be_20_cm_wide(client):
+    window = {**WINDOW, "sill": 130, "w": 20}
+    assert _room(client, openings=[window])["openings"] == [window]
+
+
+def test_the_ceiling_cant_go_under_a_window(client):
+    room = _room(client, openings=[WINDOW])
+    url = f"{URL}/rooms/{room['id']}"
+    r = client.patch(url, json={"height": 209})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "A window can't go above the ceiling"
+    assert client.get(url).json()["height"] == 250
+    assert client.patch(url, json={"height": 210}).status_code == 200
+
+
+def test_at_most_50_openings(client):
+    assert len(_room(client, openings=[DOOR] * 50)["openings"]) == 50
+    r = client.post(f"{URL}/rooms", json={**ROOM, "openings": [DOOR] * 51})
+    assert r.status_code == 422
 
 
 def test_delete_a_room_deletes_its_layouts(client):

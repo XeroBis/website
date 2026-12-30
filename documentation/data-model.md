@@ -584,6 +584,7 @@ A room of the room planner. Lengths are in cm, in plan coordinates: x to the rig
 | `name` | text, not null | Trimmed, 1–100 chars. Not unique. |
 | `height` | double, not null | Ceiling height, 50–1000 (`ck_rooms_height`). One height for the whole room. |
 | `rects` | jsonb, not null | The floor, as the union of 1–50 rectangles: `[{"x": 0, "y": 0, "w": 400, "d": 350}, …]`. `x`, `y` from −10,000 to 10,000; `w`, `d` 20–10,000. They may overlap or touch. |
+| `openings` | jsonb, not null, default `[]` | 0–50 doors and windows in the walls, shared by every layout, see "Room planner openings" below. |
 | `created_at` | timestamptz, not null, default `now()` | |
 | `updated_at` | timestamptz, not null, default `now()` | Also set when one of its layouts is added, changed or deleted: the list of rooms is sorted on it. |
 
@@ -613,6 +614,18 @@ A custom piece in the user's furniture catalogue, built from boxes (an L-shaped 
 | `created_at` | timestamptz, not null, default `now()` | |
 | `updated_at` | timestamptz, not null, default `now()` | |
 
+**Room planner openings** (`rooms.openings`), one per door or window:
+
+```json
+[{"kind": "door", "vertical": false, "c": 0, "n": -1, "at": 50, "w": 80, "opens": "in", "hinge": "left"},
+ {"kind": "window", "vertical": true, "c": 0, "n": -1, "at": 100, "w": 120, "sill": 90, "h": 120}]
+```
+
+- The walls aren't stored (they are the outline of `rects`), so an opening keeps the line of its wall: `vertical` true, the wall is at x = `c` and the opening starts at y = `at`; false, at y = `c` from x = `at`. `n` (−1 or 1) is the side of the wall that is outside the room. `c`, `at`: −10,000 to 10,000. `w`: its width, 20–10,000.
+- Door: `opens` `in` or `out` of the room, `hinge` `left` or `right` as seen from inside the room, facing it. Its height isn't stored: 204 cm, or the ceiling when lower.
+- Window: `sill` (bottom, off the floor) ≥ 0 and `h` (its own height) ≥ 20; `sill + h` can't go above the room's `height`.
+- An opening that matches no wall (the shape changed) is kept as it is and flagged by the page. So the server doesn't refuse one longer than its wall: only the page does, when it is edited.
+
 **Room planner items** (`room_layouts.items`), one per placed piece:
 
 ```json
@@ -636,7 +649,7 @@ A custom piece in the user's furniture catalogue, built from boxes (an L-shaped 
 - **Transfer quota**: at most 500 MB per file and 5 GB in all per user (the sum of `transfer_files.size`). The upload is counted as it streams and stopped as soon as it goes past either: 413 for the file, 409 for the quota, and the partial file is deleted. Snippets don't count.
 - **Transfer storage**: a file is written to `.upload-<uuid>`, renamed into place, then its row is inserted; deleting removes the row, then the file. On every backend start a sweep deletes files under `transfer/` with no row (deleted accounts, a crash between the two steps, a restored `tools` schema) and leftover `.upload-*` files. A row whose file is missing answers 404 on download.
 - Transfer files and snippets are listed together, newest first.
-- **Room planner limits**: at most 50 rooms and 100 catalogue pieces per user, and 20 layouts per room (409 past them). A new room without layouts gets an empty "Layout 1"; a room always keeps at least one layout (deleting the last is a 409). Deleting a room deletes its layouts. Duplicating a room copies its shape and every layout, named "<name> (copy)". Rooms are listed last changed first.
+- **Room planner limits**: at most 50 rooms and 100 catalogue pieces per user, and 20 layouts per room (409 past them). A new room without layouts gets an empty "Layout 1"; a room always keeps at least one layout (deleting the last is a 409). Deleting a room deletes its layouts. Duplicating a room copies its shape, its doors and windows and every layout, named "<name> (copy)". Rooms are listed last changed first.
 
 ## Business rules (cross-schema)
 

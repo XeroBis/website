@@ -112,12 +112,13 @@ class TransferSnippet(Base):
 
 
 # ── Room planner ─────────────────────────────────────────────────────────────
-# Lengths are in cm. The shapes (`rects`, `items`, `boxes`) are JSONB documents
-# the page saves whole; their schema is in schemas.py (data-model.md).
+# Lengths are in cm. The shapes (`rects`, `openings`, `items`, `boxes`) are JSONB
+# documents the page saves whole; their schema is in schemas.py (data-model.md).
 
 
 class Room(Base):
-    """A room: its floor is the union of `rects`, under one ceiling `height`."""
+    """A room: its floor is the union of `rects`, under one ceiling `height`,
+    with doors and windows (`openings`) in the walls around it."""
 
     __tablename__ = "rooms"
     __table_args__ = (
@@ -132,6 +133,9 @@ class Room(Base):
     name: Mapped[str] = mapped_column(Text)
     height: Mapped[float]
     rects: Mapped[list[dict]] = mapped_column(JSONB)
+    openings: Mapped[list[dict]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
