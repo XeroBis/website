@@ -50,7 +50,7 @@ def brief(entry: schemas.EntrySummary) -> schemas.EntryBrief:
         current_chapter=entry.current_chapter,
         progress=entry.progress,
         added_on=entry.added_at.date(),
-        last_finished_on=entry.last_finished_on,
+        last_viewed_on=entry.last_viewed_on,
     )
 
 
@@ -64,14 +64,16 @@ def changed(entry: schemas.EntryDetail) -> schemas.EntryChanged:
         season_episode_counts=item.season_episode_counts,
         chapter_count=item.chapter_count,
         notes=entry.notes,
-        sessions=[
-            schemas.SessionBrief(
-                id=s.id,
-                started_on=s.started_on,
-                finished_on=s.finished_on,
-                undated=s.undated or None,
+        viewings=[
+            schemas.ViewingBrief(
+                id=v.id,
+                viewed_on=v.viewed_on,
+                run=v.run if v.run > 1 else None,
+                season=v.season,
+                episode=v.episode,
+                chapter=v.chapter,
             )
-            for s in entry.sessions
+            for v in entry.viewings
         ],
     )
 
@@ -136,7 +138,7 @@ def media_list_library(
         schemas.LibrarySort,
         Field(
             description="added (newest first), title, year (newest first), "
-            "rating (best first) or finished (last finished first)"
+            "rating (best first) or finished (last read or watched first)"
         ),
     ] = "added",
     limit: Annotated[
@@ -228,23 +230,23 @@ def media_journal(
         int | None, Field(ge=1, le=12, description="One month (1–12), or the year")
     ] = None,
     type: Annotated[MediaType | None, Field(description="One media type")] = None,
-    event: Annotated[
-        schemas.JournalEvent | None,
-        Field(description="Only starts or only finishes"),
-    ] = None,
 ) -> schemas.JournalBrief:
     with tool_user(ctx, APP) as (db, user):
-        events = library.journal(
-            db, user, year=year, month=month, type=type, event=event
-        )
+        events = library.journal(db, user, year=year, month=month, type=type)
     finished = {t: 0 for t in MediaType}
     for e in events:
-        if e.event == "finished":
+        if e.finished:
             finished[e.entry.item.type] += 1
     return schemas.JournalBrief(
         finished=finished,
         events=[
-            schemas.JournalEventBrief(date=e.date, event=e.event, entry=_ref(e.entry))
+            schemas.JournalEventBrief(
+                date=e.date,
+                finished=e.finished,
+                episodes=e.episodes or None,
+                chapters=e.chapters,
+                entry=_ref(e.entry),
+            )
             for e in events
         ],
     )
@@ -256,7 +258,7 @@ def media_journal(
 _NOT_FOUND = {
     "Entry not found": "No such entry in your library",
     "Series not found": "No such series in your library",
-    "Session not found": "No such session on this entry",
+    "Viewing not found": "No such viewing on this entry",
 }
 
 
@@ -337,7 +339,7 @@ def media_add_from_search(
     status: Annotated[
         EntryStatus,
         Field(
-            description="want (to read or watch), in_progress (started today), "
+            description="want (to read or watch), in_progress, "
             "done (finished today) or dropped"
         ),
     ] = EntryStatus.want,
@@ -376,9 +378,11 @@ def _refuse_both(given: Container[str], fields: Sequence[str], clear: str) -> No
         raise ToolError(f"Give {clear} or clear it, not both")
 
 
-def _refuse_finish_and_undated(finished_on: date | None, undated: bool) -> None:
-    if finished_on is not None and undated:
-        raise ToolError("Give finished_on or undated, not both")
+def _viewed_on(viewed_on: date | None, undated: bool) -> date | None:
+    """The date given, or None for an unknown one, which has to be said."""
+    if (viewed_on is None) != undated:
+        raise ToolError("Give viewed_on, or undated if the date is unknown")
+    return viewed_on
 
 
 type Clearable = Literal["rating", "notes", "series", "series_volume"]
@@ -391,11 +395,6 @@ def media_update_entry(
     rating: Annotated[int | None, Field(ge=1, le=10, description="Out of 10")] = None,
     notes: Annotated[str | None, Field(max_length=10000)] = None,
     owned: Annotated[bool | None, Field(description="Books only")] = None,
-    current_season: Annotated[int | None, Field(ge=1, le=999)] = None,
-    current_episode: Annotated[int | None, Field(ge=0, le=9999)] = None,
-    current_chapter: Annotated[
-        int | None, Field(ge=0, le=9999, description="Webtoons: last chapter read")
-    ] = None,
     series_id: Annotated[int | None, Field(description="Books only")] = None,
     series_volume: Annotated[int | None, Field(ge=0, le=9999)] = None,
     clear: Annotated[
@@ -406,9 +405,6 @@ def media_update_entry(
         "rating": rating,
         "notes": notes,
         "owned": owned,
-        "current_season": current_season,
-        "current_episode": current_episode,
-        "current_chapter": current_chapter,
         "series_id": series_id,
         "series_volume": series_volume,
     }
@@ -444,69 +440,47 @@ def media_entry_action(
         return changed(act(db, user, entry_id))
 
 
-@mcp_tool("media_add_session")
-def media_add_session(
+@mcp_tool("media_add_viewing")
+def media_add_viewing(
     ctx: Context,
     entry_id: Annotated[int, Field(description="The entry's id, from a list")],
-    started_on: date | None = None,
-    finished_on: date | None = None,
-    undated: Annotated[bool, Field(description="Finished on an unknown date")] = False,
-) -> schemas.EntryChanged:
-    _refuse_finish_and_undated(finished_on, undated)
-    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
-        body = schemas.SessionIn(
-            started_on=started_on, finished_on=finished_on, undated=undated
-        )
-        return changed(editing.add_session(db, user, entry_id, body))
-
-
-type SessionDate = Literal["started_on", "finished_on"]
-
-
-@mcp_tool("media_update_session")
-def media_update_session(
-    ctx: Context,
-    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
-    session_id: Annotated[int, Field(description="From media_get_entry")],
-    started_on: date | None = None,
-    finished_on: date | None = None,
-    undated: Annotated[
-        bool, Field(description="True: finished on an unknown date")
+    viewed_on: Annotated[date | None, Field(description="The day")] = None,
+    undated: Annotated[bool, Field(description="On an unknown date")] = False,
+    episodes: Annotated[
+        list[schemas.EpisodeRef] | None,
+        Field(max_length=2000, description="Series: the episodes watched"),
+    ] = None,
+    with_earlier: Annotated[
+        bool,
+        Field(description="Series: also the unwatched episodes before the last one"),
     ] = False,
-    clear: Annotated[
-        list[SessionDate] | None,
-        Field(description="Dates to make unknown; finished_on reopens it"),
+    chapter: Annotated[
+        int | None, Field(ge=1, le=9999, description="Webtoons: last chapter read")
     ] = None,
 ) -> schemas.EntryChanged:
-    # Partial, unlike the route's full replace: a date left out must not be
-    # erased, and a finished read must not reopen unless asked to.
-    _refuse_finish_and_undated(finished_on, undated)
-    # undated sets the finish too (to unknown).
-    given = {"started_on"} if started_on else set()
-    if finished_on or undated:
-        given.add("finished_on")
-    for field in clear or ():
-        _refuse_both(given, (field,), field)
+    day = _viewed_on(viewed_on, undated)
     with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
-        sessions = library.get_entry(db, user, entry_id).sessions
-        current = next((s for s in sessions if s.id == session_id), None)
-        if current is None:
-            raise library.NotFoundError("Session not found")
-        dates = {
-            "started_on": started_on or current.started_on,
-            "finished_on": finished_on or current.finished_on,
-            "undated": current.undated,
-        }
-        if finished_on is not None:
-            dates["undated"] = False
-        if undated:
-            dates["finished_on"], dates["undated"] = None, True
-        for field in clear or ():
-            dates[field] = None
-            if field == "finished_on":
-                dates["undated"] = False
-        body = schemas.SessionIn(**dates)
-        return changed(editing.update_session(db, user, entry_id, session_id, body))
+        body = schemas.ViewingIn(
+            viewed_on=day,
+            episodes=episodes or [],
+            with_earlier=with_earlier,
+            chapter=chapter,
+        )
+        return changed(editing.add_viewing(db, user, entry_id, body))
+
+
+@mcp_tool("media_update_viewing")
+def media_update_viewing(
+    ctx: Context,
+    entry_id: Annotated[int, Field(description="The entry's id, from a list")],
+    viewing_id: Annotated[int, Field(description="From media_get_entry")],
+    viewed_on: Annotated[date | None, Field(description="The day")] = None,
+    undated: Annotated[bool, Field(description="On an unknown date")] = False,
+) -> schemas.EntryChanged:
+    day = _viewed_on(viewed_on, undated)
+    with tool_user(ctx, APP, "write") as (db, user), _tool_errors():
+        body = schemas.ViewingUpdate(viewed_on=day)
+        return changed(editing.update_viewing(db, user, entry_id, viewing_id, body))
 
 
 @mcp_tool("media_create_series")

@@ -1,5 +1,14 @@
 import { FILM, SERIES, WEBTOON, entry } from '../testing';
-import { chapterLabel, episodeLabel, hue, progressPercent, shelfUrl, statusLabel } from './labels';
+import {
+  chapterLabel,
+  chaptersLabel,
+  episodeLabel,
+  episodesLabel,
+  hue,
+  progressPercent,
+  shelfUrl,
+  statusLabel,
+} from './labels';
 import { localTitle } from './local-title';
 
 describe('media labels', () => {
@@ -8,6 +17,16 @@ describe('media labels', () => {
     expect(statusLabel('done', 'series')).toBe('status.watch.done');
     expect(statusLabel('want')).toBe('status.any.want');
     expect(statusLabel('in_progress', 'webtoon')).toBe('status.book.in_progress');
+  });
+
+  it("shortens a day's episodes and chapters to ranges", () => {
+    const episodes = [1, 2, 3, 5].map((episode) => ({ season: 1, episode }));
+    expect(episodesLabel(episodes)).toBe('S1 · E1–E3, E5');
+    expect(episodesLabel([...episodes, { season: 2, episode: 1 }])).toBe(
+      'S1 · E1–E3, E5 ; S2 · E1',
+    );
+    expect(chaptersLabel({ first: 61, last: 74 })).toBe('Ch. 61–74');
+    expect(chaptersLabel({ first: 75, last: 75 })).toBe('Ch. 75');
   });
 
   it('labels webtoon chapters and puts webtoons on their own shelf', () => {

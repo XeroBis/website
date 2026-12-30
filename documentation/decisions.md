@@ -516,3 +516,10 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **The old addresses are removed**, over redirects: the app has few users.
 - **Images follow their page**: a placed image keeps its box as shown plus its own quarter turns, both updated when the page turns, so an image placed after a turn is upright and one placed before turns along.
 - **Changed in place when a file keeps all its pages in order**, over always copying pages into a new PDF: copying drops bookmarks and form fields, which signing a file must not. Not used once pages are deleted: pdf-lib would leave their content in the file.
+
+## Media: one date per film, episode or reading day (2026-12-30)
+
+- **What**: `media.viewings` (#85) replaces `reading_sessions`: each row is something finished on one day (a film, a book, one episode, or a webtoon's chapters up to one), the date being null when unknown. The current season, episode and chapter are read from those rows instead of being stored, and `library_entries.run` numbers the times through a series or webtoon. The entry page shows a grid of episodes per season, and the Journal one line per title and day.
+- **Over**: start and finish dates (the start was never of interest, and a series had one date for dozens of episodes); keeping the position in its own columns beside the dates (two answers to "where am I", which could disagree); one row per chapter for webtoons (hundreds of tiles nobody dates: a reading day covers several chapters, so a row holds the last one reached).
+- **Existing data**: past episodes have no date, since only a series' finish date was known; it goes on the last episode. A start date without a finish is dropped, which the downgrade can't bring back.
+- **Dates shown in the reader's time zone**: a plain date (`2026-12-30`) is parsed by Angular as local midnight, so formatting it in UTC showed the day before in France. The Journal had this bug.

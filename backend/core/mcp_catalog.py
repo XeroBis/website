@@ -69,10 +69,11 @@ TOOLS: tuple[McpTool, ...] = (
         app="media",
         access="read",
         description=(
-            "What you started and finished in a month or a year, newest first, "
-            "with the number of finishes per media type (each finish counts: a "
-            "re-read counts twice). Events name the entry; media_get_entry "
-            "gives the rest."
+            "What you read and watched in a month or a year, newest first: one "
+            "event per entry and day, with that day's episodes or chapters and "
+            "whether it finished the entry, plus the number of finishes per "
+            "media type (a re-read counts twice). Events name the entry; "
+            "media_get_entry gives the rest."
         ),
     ),
     McpTool(
@@ -98,8 +99,8 @@ TOOLS: tuple[McpTool, ...] = (
         open_world=True,
         description=(
             "Add a media_search_catalog result to your library, by its type "
-            "and external_id, with a status: want (default), in_progress "
-            "(started today), done (finished today, or on an unknown date with "
+            "and external_id, with a status: want (default), in_progress, "
+            "done (finished today, or on an unknown date with "
             "undated) or dropped. Books can also be marked owned and filed in "
             "a book series (series_id from media_list_series, series_volume). "
             "Already in your library: the existing entry, unchanged, with "
@@ -112,13 +113,12 @@ TOOLS: tuple[McpTool, ...] = (
         access="write",
         description=(
             "Change an entry: rating (1–10), notes, owned (books), "
-            "current_season and current_episode (series), current_chapter "
-            "(webtoons), or file a book in a series (series_id from "
+            "or file a book in a series (series_id from "
             "media_list_series, series_volume). Only the arguments given "
             "change; clear lists what to empty: rating, notes, series (takes "
             "the book out of its series) or series_volume, never together "
-            "with a value for the same field. An episode can't go past its "
-            "season's known count."
+            "with a value for the same field. Progress is recorded with "
+            "media_add_viewing."
         ),
     ),
     McpTool(
@@ -127,35 +127,33 @@ TOOLS: tuple[McpTool, ...] = (
         access="write",
         description=(
             "Move an entry on: start (also resumes a dropped one, or starts a "
-            "new read or watch of a done one, from today), finish (today, or "
-            "on an unknown date with undated), drop, next_episode (series: +1, "
-            "rolling to the next season) or next_chapter (webtoons: +1). "
+            "new read or watch of a done one, from nothing seen), finish "
+            "(today, or on an unknown date with undated: also marks every "
+            "episode or chapter left), drop, next_episode (series: the next "
+            "unwatched one, today) or next_chapter (webtoons: +1, today). "
             "Refused when it doesn't apply, with the reason."
         ),
     ),
     McpTool(
-        name="media_add_session",
+        name="media_add_viewing",
         app="media",
         access="write",
         description=(
-            "Record a past or current read or watch of an entry, with its "
-            "start and finish dates (either may be unknown; undated: finished "
-            "on an unknown date). An entry has at most one open session (no "
-            "finish). It doesn't change the entry's status: use "
-            "media_entry_action for that."
+            "Record what was read or watched on a day (viewed_on), or on an "
+            "unknown one (undated). A film or book needs only that; a series "
+            "its episodes (with_earlier adds the unwatched ones before); a "
+            "webtoon the last chapter read. The status follows: a film is "
+            "done, a series or webtoon in progress until everything known is "
+            "seen, a book done unless it is being read again."
         ),
     ),
     McpTool(
-        name="media_update_session",
+        name="media_update_viewing",
         app="media",
         access="write",
         description=(
-            "Change the dates of one read or watch of an entry (session ids "
-            "come from media_get_entry). Only the dates given change: "
-            "finished_on sets the finish, undated marks it finished on an "
-            "unknown date, and clear makes a date unknown. Clearing "
-            "finished_on reopens the read; nothing else does. It doesn't "
-            "change the entry's status: use media_entry_action for that."
+            "Change the day of one viewing of an entry (ids come from "
+            "media_get_entry), or make it unknown with undated."
         ),
     ),
     McpTool(

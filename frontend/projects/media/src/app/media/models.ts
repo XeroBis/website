@@ -5,7 +5,6 @@ export type MediaSource = 'tmdb' | 'googlebooks' | 'anilist' | 'manual';
 export type EntryStatus = 'want' | 'in_progress' | 'done' | 'dropped';
 /** `books` = books, `videos` = films and series, `webtoons` = webtoons. */
 export type Shelf = 'books' | 'videos' | 'webtoons';
-export type JournalEvent = 'started' | 'finished';
 export type LibrarySort = 'added' | 'title' | 'year' | 'rating' | 'finished';
 
 export interface MediaItem {
@@ -32,12 +31,22 @@ export interface MediaItem {
   updated_at: string;
 }
 
-export interface Session {
+export interface EpisodeRef {
+  season: number;
+  episode: number;
+}
+
+/** A film, a book, an episode or chapters up to one, and the day it was finished. */
+export interface Viewing {
   id: number;
-  started_on: string | null;
-  finished_on: string | null;
-  /** Finished on an unknown date (`finished_on` is null). */
-  undated: boolean;
+  /** Null = unknown. */
+  viewed_on: string | null;
+  /** Which time through (series and webtoons); `EntrySummary.run` is the current one. */
+  run: number;
+  season: number | null;
+  episode: number | null;
+  /** Webtoons: the last chapter read that day. */
+  chapter: number | null;
 }
 
 export interface EntrySummary {
@@ -47,26 +56,29 @@ export interface EntrySummary {
   rating: number | null;
   /** Books only (a paper copy). */
   owned: boolean;
+  /** Which time through a series or webtoon; the progress below is about it. */
+  run: number;
   current_season: number | null;
   current_episode: number | null;
   /** Webtoons only: last chapter read. */
   current_chapter: number | null;
+  /** Series: the next one to watch; null when nothing known is left. */
+  next_episode: EpisodeRef | null;
   /** Books only. */
   series_id: number | null;
   series_name: string | null;
   series_volume: number | null;
   added_at: string;
   updated_at: string;
-  last_finished_on: string | null;
+  last_viewed_on: string | null;
   /** Series: episodes; webtoons: chapters. */
   progress: { watched: number; total: number } | null;
-  at_last_known_episode: boolean;
   item: MediaItem;
 }
 
 export interface EntryDetail extends EntrySummary {
   notes: string | null;
-  sessions: Session[];
+  viewings: Viewing[];
 }
 
 export interface SearchResult {
@@ -104,9 +116,6 @@ export interface EntryUpdate {
   rating?: number | null;
   notes?: string | null;
   owned?: boolean;
-  current_season?: number;
-  current_episode?: number;
-  current_chapter?: number;
   series_id?: number | null;
   series_volume?: number | null;
 }
@@ -121,11 +130,17 @@ export interface BookDetailsInput {
   synopsis: string | null;
 }
 
-export interface SessionInput {
-  started_on: string | null;
-  finished_on: string | null;
-  undated?: boolean;
+/** Films and books only need the day (null = unknown). */
+export interface ViewingInput {
+  viewed_on: string | null;
+  /** Series. */
+  episodes?: EpisodeRef[];
+  /** Webtoons: the last chapter read. */
+  chapter?: number;
 }
+
+/** A change to an entry, run by its page (which shows the answer or the error). */
+export type EntryRequest = () => Promise<EntryDetail>;
 
 /** How an entry is added (both add routes). */
 export interface AddOptions {
@@ -152,8 +167,10 @@ export interface BookSeriesDetail extends BookSeries {
 
 export interface JournalEntry {
   date: string;
-  event: JournalEvent;
-  session_id: number;
+  /** A film or book, or the day a series or webtoon was finished. */
+  finished: boolean;
+  episodes: EpisodeRef[];
+  chapters: { first: number; last: number } | null;
   entry: EntrySummary;
 }
 
@@ -162,7 +179,6 @@ export interface JournalQuery {
   /** 1-12; absent = the whole year. */
   month?: number | null;
   type?: MediaType | null;
-  event?: JournalEvent | null;
 }
 
 export type QuickAction = 'start' | 'finish' | 'drop' | 'next-episode' | 'next-chapter';

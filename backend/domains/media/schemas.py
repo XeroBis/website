@@ -3,7 +3,14 @@
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from core.mcp_answers import McpAnswer
 from domains.media import sources
@@ -13,7 +20,6 @@ Rating = Annotated[int, Field(ge=1, le=10)]
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 LibrarySort = Literal["added", "title", "year", "rating", "finished"]
 Shelf = Literal["books", "videos", "webtoons"]
-JournalEvent = Literal["started", "finished"]
 
 SHELF_TYPES: dict[str, tuple[MediaType, ...]] = {
     "books": (MediaType.book,),
@@ -22,8 +28,8 @@ SHELF_TYPES: dict[str, tuple[MediaType, ...]] = {
 }
 OWNED_BOOKS_ONLY = "Only books can be owned"
 SERIES_BOOKS_ONLY = "Only books can be in a series"
-FUTURE_DATE = "A read or watch can't start or finish in the future"
-Chapter = Annotated[int, Field(ge=0, le=9999)]
+FUTURE_DATE = "A read or watch can't be in the future"
+Chapter = Annotated[int, Field(ge=1, le=9999)]
 Volume = Annotated[int, Field(ge=0, le=9999)]
 SeriesName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -124,13 +130,23 @@ class SeriesProgress(BaseModel):
     total: int
 
 
-class SessionOut(BaseModel):
+class EpisodeRef(BaseModel):
+    season: Annotated[int, Field(ge=1, le=999)]
+    episode: Annotated[int, Field(ge=1, le=9999)]
+
+
+class ViewingOut(BaseModel):
+    """A film, book, episode or run of chapters, and the day it was finished
+    (null = unknown)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    started_on: date | None
-    finished_on: date | None
-    undated: bool
+    viewed_on: date | None
+    run: int
+    season: int | None
+    episode: int | None
+    chapter: int | None
 
 
 class EntrySummary(BaseModel):
@@ -138,26 +154,28 @@ class EntrySummary(BaseModel):
     status: EntryStatus
     rating: int | None
     owned: bool
+    # Which time through a series or webtoon; the fields below are about it.
+    run: int
     current_season: int | None
     current_episode: int | None
     current_chapter: int | None
+    # Series only: null when nothing known is left to watch.
+    next_episode: EpisodeRef | None
     series_id: int | None
     series_name: str | None
     series_volume: int | None
     added_at: datetime
     updated_at: datetime
-    last_finished_on: date | None
+    last_viewed_on: date | None
     # Series and webtoons: null when episode counts (or the chapter total)
     # aren't known.
     progress: SeriesProgress | None
-    # Series only: on the last known episode, so Finish replaces +1 episode.
-    at_last_known_episode: bool
     item: MediaItemOut
 
 
 class EntryDetail(EntrySummary):
     notes: str | None
-    sessions: list[SessionOut]
+    viewings: list[ViewingOut]
 
 
 class EntryUpdate(BaseModel):
@@ -166,9 +184,6 @@ class EntryUpdate(BaseModel):
     rating: Rating | None = None
     notes: str | None = None
     owned: bool | None = None
-    current_season: Annotated[int, Field(ge=1, le=999)] | None = None
-    current_episode: Annotated[int, Field(ge=0, le=9999)] | None = None
-    current_chapter: Chapter | None = None
     series_id: int | None = None
     series_volume: Volume | None = None
 
@@ -205,34 +220,46 @@ class BookDetailsIn(BaseModel):
         return self
 
 
-class SessionIn(BaseModel):
-    started_on: date | None = None
-    finished_on: date | None = None
-    # Finished on an unknown date (a finish date clears it).
-    undated: bool = False
+def _not_in_future(day: date | None) -> date | None:
+    # Tomorrow still passes: the server's date (UTC) can be a day behind the
+    # reader's.
+    if day is not None and day > date.today() + timedelta(days=1):
+        raise ValueError(FUTURE_DATE)
+    return day
 
-    @model_validator(mode="after")
-    def _finish_after_start(self):
-        # Tomorrow still passes: the server's date (UTC) can be a day behind
-        # the reader's.
-        latest = date.today() + timedelta(days=1)
-        if any(
-            d is not None and d > latest for d in (self.started_on, self.finished_on)
-        ):
-            raise ValueError(FUTURE_DATE)
-        if self.started_on and self.finished_on and self.finished_on < self.started_on:
-            raise ValueError("finished_on must not be before started_on")
-        if self.finished_on is not None:
-            self.undated = False
-        return self
+
+# Null = unknown; required, so that an unknown date is said, not forgotten.
+ViewedOn = Annotated[date | None, AfterValidator(_not_in_future)]
+
+
+class ViewingIn(BaseModel):
+    """A film or book needs only the date, a series its episodes, a webtoon the
+    last chapter read."""
+
+    viewed_on: ViewedOn
+    episodes: Annotated[list[EpisodeRef], Field(max_length=2000)] = []
+    # Also the episodes not watched yet before the last one given.
+    with_earlier: bool = False
+    chapter: Chapter | None = None
+
+
+class ViewingUpdate(BaseModel):
+    viewed_on: ViewedOn
+
+
+class ChapterRange(BaseModel):
+    first: int
+    last: int
 
 
 class JournalEntry(BaseModel):
-    """One start or finish of a session, for the journal."""
+    """What was read or watched of one entry on one day."""
 
     date: date
-    event: JournalEvent
-    session_id: int
+    # A film or book, or the day a series or webtoon was finished.
+    finished: bool
+    episodes: list[EpisodeRef]
+    chapters: ChapterRange | None
     entry: EntrySummary
 
 
@@ -287,15 +314,18 @@ class EntryBrief(McpAnswer):
     current_chapter: int | None = None
     progress: SeriesProgress | None = None
     added_on: date
-    last_finished_on: date | None = None
+    last_viewed_on: date | None = None
 
 
-class SessionBrief(McpAnswer):
+class ViewingBrief(McpAnswer):
     id: int
-    started_on: date | None = None
-    finished_on: date | None = None
-    # Only when true: finished on an unknown date.
-    undated: bool | None = None
+    # Left out when unknown.
+    viewed_on: date | None = None
+    # Left out the first time through.
+    run: int | None = None
+    season: int | None = None
+    episode: int | None = None
+    chapter: int | None = None
 
 
 class EntryChanged(EntryBrief):
@@ -308,7 +338,7 @@ class EntryChanged(EntryBrief):
     season_episode_counts: list[int] | None = None
     chapter_count: int | None = None
     notes: str | None = None
-    sessions: list[SessionBrief]
+    viewings: list[ViewingBrief]
 
 
 class EntryFull(EntryChanged):
@@ -357,7 +387,9 @@ class EntryRef(McpAnswer):
 
 class JournalEventBrief(McpAnswer):
     date: date
-    event: JournalEvent
+    finished: bool
+    episodes: list[EpisodeRef] | None = None
+    chapters: ChapterRange | None = None
     entry: EntryRef
 
 

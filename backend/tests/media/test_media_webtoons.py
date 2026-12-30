@@ -159,7 +159,7 @@ def test_not_an_anilist_id_is_502(client):
     assert r.status_code == 502
 
 
-def test_start_sets_chapter_zero_and_next_chapter_counts_up(client, web):
+def test_next_chapter_counts_up_and_finishes_at_the_known_total(client, web):
     entry = add_webtoon(client, web, chapters=2)
     entry = act(client, entry["id"], "start")
     assert (entry["current_chapter"], entry["progress"]) == (
@@ -168,12 +168,21 @@ def test_start_sets_chapter_zero_and_next_chapter_counts_up(client, web):
     )
     entry = act(client, entry["id"], "next-chapter")
     assert entry["current_chapter"] == 1
-    act(client, entry["id"], "next-chapter")
-    # Past the known total: never refused, progress stays at the total.
-    entry = act(client, entry["id"], "next-chapter")
-    assert entry["current_chapter"] == 3
-    assert entry["progress"] == {"watched": 2, "total": 2}
     assert entry["status"] == "in_progress"
+    entry = act(client, entry["id"], "next-chapter")
+    assert (entry["current_chapter"], entry["status"]) == (2, "done")
+    # Past the known total (it can lag): accepted, progress stays at the total.
+    r = client.post(
+        f"{URL}/library/{entry['id']}/viewings", json={"viewed_on": None, "chapter": 3}
+    )
+    assert (r.json()["current_chapter"], r.json()["status"]) == (3, "done")
+    assert r.json()["progress"] == {"watched": 2, "total": 2}
+
+
+def test_finish_reads_up_to_the_known_total(client, web):
+    entry_id = add_webtoon(client, web, chapters=20)["id"]
+    entry = act(client, entry_id, "finish")
+    assert (entry["current_chapter"], len(entry["viewings"])) == (20, 1)
 
 
 def test_reading_again_restarts_at_chapter_zero(client, web):
@@ -207,20 +216,6 @@ def test_next_chapter_on_another_users_entry_is_404(client, other_client, web):
     entry_id = add_webtoon(client, web)["id"]
     assert other_client.post(f"{URL}/library/{entry_id}/next-chapter").status_code == (
         404
-    )
-
-
-def test_chapter_set_by_hand(client, web, add_manual):
-    entry_id = add_webtoon(client, web)["id"]
-    r = client.patch(f"{URL}/library/{entry_id}", json={"current_chapter": 42})
-    assert (r.status_code, r.json()["current_chapter"]) == (200, 42)
-    r = client.patch(f"{URL}/library/{entry_id}", json={"current_chapter": 10000})
-    assert r.status_code == 422
-    book_id = add_manual()["id"]
-    r = client.patch(f"{URL}/library/{book_id}", json={"current_chapter": 1})
-    assert (r.status_code, r.json()["detail"]) == (
-        422,
-        "The chapter is for webtoons only",
     )
 
 

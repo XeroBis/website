@@ -2,8 +2,6 @@
 tools will): each refusal is a domain error carrying the route's message, and
 nothing is changed."""
 
-from datetime import date
-
 import pytest
 
 from core import database
@@ -57,21 +55,17 @@ def test_refusals_are_domain_errors(client, add_manual, db):
     client.post(f"{URL}/series", json={"name": "Dune"})
 
     with pytest.raises(editing.InvalidError, match="webtoons only"):
-        editing.update_entry(
-            db, alice, film["id"], schemas.EntryUpdate(current_chapter=3)
+        editing.add_viewing(
+            db, alice, film["id"], schemas.ViewingIn(viewed_on=None, chapter=3)
         )
     with pytest.raises(editing.InvalidError, match=schemas.OWNED_BOOKS_ONLY):
         editing.update_entry(db, alice, film["id"], schemas.EntryUpdate(owned=True))
     with pytest.raises(rules.RuleError, match="Already in progress"):
         editing.start(db, alice, film["id"])
-    with pytest.raises(editing.ConflictError, match="open session"):
-        editing.add_session(
-            db, alice, film["id"], schemas.SessionIn(started_on=date(2026, 1, 1))
-        )
     with pytest.raises(editing.ConflictError, match="series with that name"):
         editing.create_series(db, alice, schemas.SeriesIn(name="Dune"))
     with pytest.raises(editing.InvalidError, match="ISBN"):
         editing.search(db, alice, type="film", isbn="9780000000000")
 
     unchanged = client.get(f"{URL}/library/{film['id']}").json()
-    assert unchanged["owned"] is False and len(unchanged["sessions"]) == 1
+    assert unchanged["owned"] is False and unchanged["viewings"] == []

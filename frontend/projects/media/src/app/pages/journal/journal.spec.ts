@@ -4,23 +4,36 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { JournalEntry } from '../../media/models';
-import { BOOK, SERIES, entry, flushMe, settle, setup } from '../../testing';
+import { BOOK, SERIES, WEBTOON, entry, flushMe, settle, setup } from '../../testing';
 import { Journal } from './journal';
 
+const line = (overrides: Partial<JournalEntry>): JournalEntry => ({
+  date: '2026-11-03',
+  finished: true,
+  episodes: [],
+  chapters: null,
+  entry: entry(),
+  ...overrides,
+});
+
 const EVENTS: JournalEntry[] = [
-  { date: '2026-11-10', event: 'started', session_id: 3, entry: entry({ id: 3, item: SERIES }) },
-  {
-    date: '2026-11-03',
-    event: 'finished',
-    session_id: 2,
-    entry: entry({ id: 2, status: 'done', rating: 8 }),
-  },
-  {
-    date: '2026-11-03',
-    event: 'finished',
-    session_id: 1,
-    entry: entry({ id: 1, item: BOOK, status: 'done' }),
-  },
+  line({
+    date: '2026-11-10',
+    finished: false,
+    episodes: [
+      { season: 1, episode: 8 },
+      { season: 1, episode: 9 },
+      { season: 2, episode: 1 },
+    ],
+    entry: entry({ id: 3, item: SERIES }),
+  }),
+  line({
+    date: '2026-11-10',
+    chapters: { first: 61, last: 74 },
+    entry: entry({ id: 4, item: WEBTOON, status: 'done' }),
+  }),
+  line({ entry: entry({ id: 2, status: 'done', rating: 8 }) }),
+  line({ entry: entry({ id: 1, item: BOOK, status: 'done' }) }),
 ];
 
 describe('Journal', () => {
@@ -77,23 +90,22 @@ describe('Journal', () => {
     const rows = [...el.querySelectorAll('[data-testid="event"]')];
     expect(rows.map((r) => r.querySelector('.title')?.textContent)).toEqual([
       'Severance',
+      'Tower of God',
       'Matrix',
       'Dune',
     ]);
-    expect(rows.map((r) => r.querySelector('.event')?.textContent?.trim())).toEqual([
-      'Commencé',
-      'Vu  4',
-      'Lu',
-    ]);
-    expect(rows[1].querySelector('.title')?.getAttribute('href')).toBe('/entries/2');
+    expect(
+      rows.map((r) => r.querySelector('.event')?.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['S1 · E8–E9 ; S2 · E1', 'Ch. 61–74Terminé', 'Vu 4', 'Lu']);
+    expect(rows[2].querySelector('.title')?.getAttribute('href')).toBe('/entries/2');
     expect(
       [...el.querySelectorAll('.summary [data-type]')].map((s) => s.textContent?.trim()),
-    ).toEqual(['1 livre lu', '1 film']);
+    ).toEqual(['1 livre lu', '1 film', '1 webtoon lu']);
   });
 
   it('shows a year grouped by month and steps years', async () => {
-    const { el, params } = await open('/journal?year=2026&type=book&event=finished');
-    expect(params).toEqual({ year: '2026', type: 'book', event: 'finished' });
+    const { el, params } = await open('/journal?year=2026&type=book');
+    expect(params).toEqual({ year: '2026', type: 'book' });
     expect(el.querySelector('.period h2')?.textContent?.trim()).toBe('2026');
     expect([...el.querySelectorAll('.group h3')].map((h) => h.textContent?.trim())).toEqual([
       'novembre',
@@ -101,9 +113,8 @@ describe('Journal', () => {
     expect(await click(el, '.period button:first-child')).toEqual({
       year: '2025',
       type: 'book',
-      event: 'finished',
     });
-    expect(TestBed.inject(Router).url).toBe('/journal?year=2025&type=book&event=finished');
+    expect(TestBed.inject(Router).url).toBe('/journal?year=2025&type=book');
   });
 
   it('steps months across a year and switches views', async () => {

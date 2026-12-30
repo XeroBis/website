@@ -158,17 +158,6 @@
             @if (e.item.runtime_minutes) {
               <span>{{ 'entry.minutes' | translate: { count: e.item.runtime_minutes } }}</span>
             }
-            @if (e.item.season_episode_counts?.length) {
-              <span>{{
-                (e.item.season_episode_counts!.length === 1
-                  ? 'entry.seasonsOne'
-                  : 'entry.seasonsMany'
-                ) | translate: { count: e.item.season_episode_counts!.length }
-              }}</span>
-            }
-            @if (e.item.chapter_count) {
-              <span>{{ 'entry.chaptersCount' | translate: { count: e.item.chapter_count } }}</span>
-            }
             @if (e.item.isbn) {
               <span>{{ 'entry.isbn' | translate: { isbn: e.item.isbn } }}</span>
             }
@@ -189,27 +178,30 @@
           }
         }
 
+        @if (counts().length) {
+          <dl class="counts">
+            @for (c of counts(); track c.label) {
+              <div [class.seen]="c.seen">
+                <dt>{{ c.label | translate }}</dt>
+                <dd>{{ c.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
         <div class="status">
           <span class="state" [class]="e.status">{{
             statusLabel(e.status, e.item.type) | translate
           }}</span>
-          @if (episode() && e.status !== 'want') {
-            <span class="state"
-              >{{ episode() }}
-              @if (seasonCount()) {
-                <small
-                  >&nbsp;{{
-                    (e.item.type === 'webtoon' ? 'entry.chapterOf' : 'entry.episodeOf')
-                      | translate: { count: seasonCount() }
-                  }}</small
-                >
-              }
-            </span>
+          @if (e.run > 1) {
+            <span class="state">{{
+              (reading() ? 'entry.readNth' : 'entry.watchNth') | translate: { n: e.run }
+            }}</span>
           }
-          @if (percent() !== null && e.status !== 'want') {
-            <span class="ring" [style.--p]="percent()"
-              ><span>{{ percent() }}%</span></span
-            >
+          @if (e.last_viewed_on; as day) {
+            <span class="muted last">{{
+              (reading() ? 'entry.lastRead' : 'entry.lastWatched')
+                | translate: { date: day | date: 'd MMM y' : undefined : lang() }
+            }}</span>
           }
         </div>
         <div class="buttons">
@@ -220,20 +212,26 @@
               [class.soft]="b.style === 'soft'"
               [class.ghost]="b.style === 'ghost'"
               [disabled]="busy()"
-              (click)="act(b)"
+              (click)="run(b.request)"
             >
               @if (b.icon) {
                 <ab-icon [name]="b.icon" />
               }
-              {{ b.label | translate }}
+              {{ b.label | translate: b.params }}
             </button>
           }
         </div>
-        @if (e.at_last_known_episode && e.status === 'in_progress') {
-          <p class="muted hint">{{ 'entry.lastEpisodeHint' | translate }}</p>
-        }
       </div>
     </section>
+
+    @if (e.item.type === 'series') {
+      <ab-episodes class="panel wide" [entry]="e" [busy]="busy()" (request)="run($event)" />
+    } @else if (e.item.type === 'webtoon') {
+      <ab-chapters class="panel wide" [entry]="e" [busy]="busy()" (request)="run($event)" />
+    }
+    @if (e.item.type === 'film' || e.item.type === 'book' || hasWhole()) {
+      <ab-dates class="panel wide" [entry]="e" [busy]="busy()" (request)="run($event)" />
+    }
 
     @if (e.item | localSynopsis: lang(); as synopsis) {
       <p class="synopsis">{{ synopsis }}</p>
@@ -306,59 +304,6 @@
         </section>
       }
 
-      @if (e.item.type === 'series') {
-        <section class="panel">
-          <h2 class="section-title">{{ 'entry.whereYouAre' | translate }}</h2>
-          <form
-            class="progress"
-            (submit)="$event.preventDefault(); saveProgress(season.value, ep.value)"
-          >
-            <label>
-              <span class="label">{{ 'entry.season' | translate }}</span>
-              <input
-                #season
-                class="field"
-                type="number"
-                min="1"
-                [value]="e.current_season ?? 1"
-                (change)="saveProgress(season.value, ep.value)"
-              />
-            </label>
-            <label>
-              <span class="label">{{ 'entry.lastEpisode' | translate }}</span>
-              <input
-                #ep
-                class="field"
-                type="number"
-                min="0"
-                [value]="e.current_episode ?? 0"
-                (change)="saveProgress(season.value, ep.value)"
-              />
-            </label>
-          </form>
-        </section>
-      }
-
-      @if (e.item.type === 'webtoon') {
-        <section class="panel">
-          <h2 class="section-title">{{ 'entry.whereYouAre' | translate }}</h2>
-          <form class="progress" (submit)="$event.preventDefault(); saveChapter(chapter.value)">
-            <label>
-              <span class="label">{{ 'entry.lastChapter' | translate }}</span>
-              <input
-                #chapter
-                class="field"
-                type="number"
-                min="0"
-                max="9999"
-                [value]="e.current_chapter ?? 0"
-                (change)="saveChapter(chapter.value)"
-              />
-            </label>
-          </form>
-        </section>
-      }
-
       <section class="panel wide">
         <h2 class="section-title">
           {{ 'entry.notes' | translate }}
@@ -373,143 +318,6 @@
           [(ngModel)]="notes"
           (blur)="saveNotes()"
         ></textarea>
-      </section>
-
-      <section class="panel wide">
-        <h2 class="section-title">
-          {{ (reading() ? 'entry.reads' : 'entry.watches') | translate }}
-          <small>{{ e.sessions.length }}</small>
-        </h2>
-        <div class="reads">
-          @if (e.sessions.length) {
-            <ul class="sessions">
-              @for (s of e.sessions; track s.id; let i = $index; let count = $count) {
-                <li [class.editing]="editingId() === s.id">
-                  @if (editingId() === s.id) {
-                    <form class="session-form" (submit)="$event.preventDefault(); saveEdit(s)">
-                      <label>
-                        <span class="label">{{ 'entry.started' | translate }}</span>
-                        <input class="field" type="date" name="start" [(ngModel)]="editStart" />
-                      </label>
-                      <label>
-                        <span class="label">{{ 'entry.finished' | translate }}</span>
-                        <input class="field" type="date" name="finish" [(ngModel)]="editFinish" />
-                      </label>
-                      <div class="end">
-                        <button class="btn" type="submit" [disabled]="busy()">
-                          {{ 'entry.saveSession' | translate }}
-                        </button>
-                        <button class="btn ghost" type="button" (click)="editingId.set(null)">
-                          {{ 'entry.cancel' | translate }}
-                        </button>
-                      </div>
-                    </form>
-                  } @else {
-                    @if (count > 1) {
-                      <span class="ordinal muted">{{
-                        ordinal(count - i, e.item.type) | translate: { n: count - i }
-                      }}</span>
-                    }
-                    <span class="when">
-                      @let start = s.started_on | date: 'd MMM y' : undefined : lang();
-                      @let finish = s.finished_on | date: 'd MMM y' : undefined : lang();
-                      @if (s.undated) {
-                        @if (start) {
-                          {{ start }} → {{ 'entry.dateUnknown' | translate }}
-                        } @else {
-                          {{ 'entry.dateUnknown' | translate }}
-                        }
-                      } @else if (finish && start) {
-                        {{ start }} → {{ finish }}
-                        @if (days(s); as d) {
-                          <span class="muted">· {{ 'entry.days' | translate: { n: d } }}</span>
-                        }
-                      } @else if (finish) {
-                        {{ 'entry.finishedOn' | translate: { date: finish } }}
-                      } @else if (start) {
-                        {{ 'entry.ongoingSince' | translate: { date: start } }}
-                      } @else {
-                        {{ 'entry.ongoing' | translate }}
-                      }
-                    </span>
-                    <span class="end">
-                      <button
-                        type="button"
-                        class="btn ghost small"
-                        data-testid="edit-session"
-                        [disabled]="busy()"
-                        (click)="editSession(s)"
-                        [attr.aria-label]="'entry.editSession' | translate"
-                        [title]="'entry.editSession' | translate"
-                      >
-                        <ab-icon name="pencil" />
-                      </button>
-                      <button
-                        type="button"
-                        class="btn danger small"
-                        (click)="deleteSession(s)"
-                        [attr.aria-label]="'entry.deleteSession' | translate"
-                      >
-                        <ab-icon name="x" />
-                      </button>
-                    </span>
-                  }
-                </li>
-              }
-            </ul>
-          } @else if (!addingSession()) {
-            <p class="muted small">
-              {{ (reading() ? 'entry.noReads' : 'entry.noWatches') | translate }}
-            </p>
-          }
-          @if (addingSession()) {
-            <form class="session-form new-session" (submit)="$event.preventDefault(); addSession()">
-              <label>
-                <span class="label">{{ 'entry.started' | translate }}</span>
-                <input
-                  class="field"
-                  type="date"
-                  name="start"
-                  [disabled]="newUndated()"
-                  [(ngModel)]="newStart"
-                />
-              </label>
-              <label>
-                <span class="label">{{ 'entry.finished' | translate }}</span>
-                <input
-                  class="field"
-                  type="date"
-                  name="finish"
-                  [disabled]="newUndated()"
-                  [(ngModel)]="newFinish"
-                />
-              </label>
-              <label class="check">
-                <input type="checkbox" name="undated" [(ngModel)]="newUndated" />
-                {{ 'entry.dateUnknown' | translate }}
-              </label>
-              <div class="end">
-                <button
-                  class="btn"
-                  type="submit"
-                  [disabled]="busy() || (!newUndated() && !newStart() && !newFinish())"
-                >
-                  {{ 'entry.addSession' | translate }}
-                </button>
-                <button class="btn ghost" type="button" (click)="closeNewSession()">
-                  {{ 'entry.cancel' | translate }}
-                </button>
-              </div>
-            </form>
-          } @else {
-            <p class="add-session">
-              <button type="button" class="btn soft small" (click)="openNewSession()">
-                <ab-icon name="plus" />
-                {{ (reading() ? 'entry.addRead' : 'entry.addWatch') | translate }}
-              </button>
-            </p>
-          }
-        </div>
       </section>
     </div>
 

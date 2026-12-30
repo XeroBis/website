@@ -147,7 +147,7 @@ def test_add_an_owned_book_to_a_series_read_on_an_unknown_date(client, web, writ
     )["entry"]
     assert entry["owned"] is True and entry["series_name"] == "Piranesi"
     assert entry["series_volume"] == 1
-    assert [s["undated"] for s in entry["sessions"]] == [True]
+    assert ["viewed_on" in v for v in entry["viewings"]] == [False]
 
 
 @pytest.mark.parametrize(

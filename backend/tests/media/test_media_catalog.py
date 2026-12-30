@@ -148,9 +148,7 @@ def test_second_user_reuses_catalog_row(client, other_client, web):
 def test_user_isolation(client, other_client, add_manual):
     entry_id = add_manual(title="Mine", owned=True)["id"]
     client.post(f"/api/media/library/{entry_id}/finish")
-    session_id = client.get(f"/api/media/library/{entry_id}").json()["sessions"][0][
-        "id"
-    ]
+    mine = client.get(f"/api/media/library/{entry_id}").json()
 
     base = f"/api/media/library/{entry_id}"
     assert other_client.get(base).status_code == 404
@@ -158,17 +156,18 @@ def test_user_isolation(client, other_client, add_manual):
     assert other_client.delete(base).status_code == 404
     for action in ("start", "finish", "drop", "next-episode"):
         assert other_client.post(f"{base}/{action}").status_code == 404
-    assert other_client.post(f"{base}/sessions", json={}).status_code == 404
-    session = f"{base}/sessions/{session_id}"
-    assert other_client.put(session, json={}).status_code == 404
-    assert other_client.delete(session).status_code == 404
+    body = {"viewed_on": None}
+    assert other_client.post(f"{base}/viewings", json=body).status_code == 404
+    viewing = f"{base}/viewings/{mine['viewings'][0]['id']}"
+    assert other_client.put(viewing, json=body).status_code == 404
+    assert other_client.delete(viewing).status_code == 404
 
     assert other_client.get("/api/media/library").json() == []
     assert other_client.get("/api/media/library/genres").json() == []
 
     # And nothing changed for the owner.
     mine = client.get(base).json()
-    assert (mine["rating"], mine["status"], len(mine["sessions"])) == (None, "done", 1)
+    assert (mine["rating"], mine["status"], len(mine["viewings"])) == (None, "done", 1)
 
 
 def test_search_result_not_marked_for_other_users(client, other_client, web):

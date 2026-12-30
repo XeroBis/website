@@ -156,7 +156,7 @@ describe('Library', () => {
   });
 
   it('runs a quick action and reloads', async () => {
-    const { el } = await open('/videos', [entry({ id: 5 })]);
+    const { el } = await open('/videos', [entry({ id: 5, item: SERIES })]);
     const button = cells(el)[0].querySelector('ab-quick-actions button') as HTMLButtonElement;
     expect(button.textContent?.trim()).toBe('Commencer');
     button.click();

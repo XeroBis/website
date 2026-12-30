@@ -1,0 +1,209 @@
+<h2 class="section-title">{{ 'entry.episodes' | translate }}</h2>
+<p class="muted small lead">{{ 'entry.episodesHint' | translate }}</p>
+
+@for (s of seasons(); track s.number) {
+  <section class="season">
+    <h3>
+      <button
+        type="button"
+        class="season-head"
+        [attr.aria-expanded]="isOpen(s.number)"
+        (click)="toggle(s.number)"
+      >
+        <ab-icon [name]="isOpen(s.number) ? 'chevron-down' : 'chevron-right'" />
+        <span class="name">{{ 'entry.seasonNumber' | translate: { n: s.number } }}</span>
+        @if (s.count !== null) {
+          <span class="muted">{{
+            (s.count === 1 ? 'entry.episodesOne' : 'entry.episodesMany')
+              | translate: { count: s.count }
+          }}</span>
+        }
+        <span class="segments" aria-hidden="true">
+          @for (t of s.tiles; track t.episode) {
+            <span [class.on]="t.viewing"></span>
+          }
+        </span>
+        <span class="progress-text">
+          @if (s.finishedOn) {
+            {{
+              'entry.seasonDone'
+                | translate: { date: s.finishedOn | date: 'd MMM y' : undefined : lang() }
+            }}
+          } @else if (s.done) {
+            {{ 'entry.seasonDoneNoDate' | translate }}
+          } @else if (s.count !== null && s.watched) {
+            {{ 'entry.watchedOf' | translate: { count: s.watched, total: s.count } }}
+          } @else if (s.watched) {
+            {{ 'entry.watchedCount' | translate: { count: s.watched } }}
+          } @else {
+            {{ 'entry.notStarted' | translate }}
+          }
+        </span>
+      </button>
+    </h3>
+
+    @if (isOpen(s.number)) {
+      <div class="tiles">
+        @for (t of s.tiles; track t.episode) {
+          <button
+            type="button"
+            class="tile"
+            data-testid="episode"
+            [class.seen]="t.viewing"
+            [class.next]="t.next"
+            [class.selected]="t.viewing && key(t) === selected()"
+            [disabled]="busy()"
+            [attr.aria-pressed]="!!t.viewing"
+            (click)="pick(t)"
+          >
+            <span class="number">
+              <span class="visually-hidden">{{ 'entry.episode' | translate }} </span>{{ t.episode }}
+              @if (t.viewing) {
+                <ab-icon name="check" />
+              }
+            </span>
+            <span class="day">
+              @if (t.viewing ?? t.others[0]; as v) {
+                @if (v.viewed_on; as day) {
+                  {{
+                    day
+                      | date
+                        : (day.slice(0, 4) === thisYear ? 'd MMM' : 'd MMM y')
+                        : undefined
+                        : lang()
+                  }}
+                } @else {
+                  {{ 'entry.noDate' | translate }}
+                }
+              } @else {
+                {{ (t.next ? 'entry.upNext' : 'entry.notWatched') | translate }}
+              }
+            </span>
+          </button>
+        }
+      </div>
+
+      @if (editing(s); as t) {
+        @let v = t.viewing!;
+        <div class="edit-day">
+          <label [attr.for]="'day-' + s.number">{{
+            'entry.episodeWatchedOn' | translate: { n: t.episode }
+          }}</label>
+          <input
+            #day
+            class="field day"
+            type="date"
+            [id]="'day-' + s.number"
+            [min]="firstDay"
+            [max]="today()"
+            [value]="v.viewed_on ?? ''"
+            (change)="setDay(v, day.value)"
+          />
+          @if (v.viewed_on !== today()) {
+            <button
+              type="button"
+              class="btn soft small"
+              [disabled]="busy()"
+              (click)="update(v, today())"
+            >
+              {{ 'entry.today' | translate }}
+            </button>
+          }
+          @if (v.viewed_on !== null) {
+            <button
+              type="button"
+              class="btn soft small"
+              [disabled]="busy()"
+              (click)="update(v, null)"
+            >
+              {{ 'entry.noDate' | translate }}
+            </button>
+          }
+          @let earlier = missed(t);
+          @if (earlier.length) {
+            <button
+              type="button"
+              class="btn soft small"
+              [disabled]="busy()"
+              (click)="watch(earlier, v.viewed_on)"
+            >
+              {{
+                (earlier.length === 1 ? 'entry.earlierOne' : 'entry.earlierMany')
+                  | translate: { count: earlier.length }
+              }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn ghost small danger-text"
+            [disabled]="busy()"
+            (click)="unwatch(v)"
+          >
+            {{ 'entry.notWatched' | translate }}
+          </button>
+          <button type="button" class="btn ghost small end" (click)="selected.set(null)">
+            {{ 'entry.close' | translate }}
+          </button>
+          @if (t.others.length) {
+            <p class="muted small others">
+              {{ 'entry.alsoWatched' | translate }}
+              @for (o of t.others; track o.id; let last = $last) {
+                {{
+                  o.viewed_on
+                    ? (o.viewed_on | date: 'd MMM y' : undefined : lang())
+                    : ('entry.unknownDate' | translate)
+                }}{{ last ? '' : ', ' }}
+              }
+            </p>
+          }
+        </div>
+      }
+
+      @if (s.count === null) {
+        <form
+          class="up-to"
+          (submit)="$event.preventDefault(); watchUpTo(s, last.value); last.value = ''"
+        >
+          <label [attr.for]="'up-to-' + s.number">{{ 'entry.upToEpisode' | translate }}</label>
+          <input
+            #last
+            class="field"
+            type="number"
+            min="1"
+            max="2000"
+            required
+            [id]="'up-to-' + s.number"
+          />
+          <button type="submit" class="btn soft small" [disabled]="busy()">
+            {{ 'entry.watchedToday' | translate }}
+          </button>
+        </form>
+      } @else if (!s.done) {
+        <p class="whole-season">
+          <span class="muted">{{ 'entry.wholeSeason' | translate }}</span>
+          <button
+            type="button"
+            class="btn ghost small"
+            [disabled]="busy()"
+            (click)="watchSeason(s, today())"
+          >
+            {{ 'entry.watchedToday' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn ghost small"
+            [disabled]="busy()"
+            (click)="watchSeason(s, null)"
+          >
+            {{ 'entry.watchedNoDate' | translate }}
+          </button>
+        </p>
+      }
+    }
+  </section>
+}
+<p class="add-season">
+  <button type="button" class="btn ghost small" (click)="addSeason()">
+    <ab-icon name="plus" /> {{ 'entry.addSeason' | translate: { n: seasons().length + 1 } }}
+  </button>
+</p>

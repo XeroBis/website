@@ -8,8 +8,8 @@ import { MediaApi, errorMessage } from '../media/media-api';
 import { EntryDetail, EntrySummary, QuickAction } from '../media/models';
 
 /**
- * One-tap progress from a card: Start, then Finish (books, films),
- * +1 episode (series, offering Finish after the last known episode) or
+ * One-tap progress from a card: Watched today (films), or Start, then Finish
+ * (books), +1 episode (series, offering Finish when no known one is left) or
  * +1 chapter (webtoons).
  */
 @Component({
@@ -62,15 +62,20 @@ export class QuickActions {
       const book = isRead(e.item.type);
       switch (e.status) {
         case 'want':
+        case 'dropped':
+          if (e.item.type === 'film') {
+            return { action: 'finish', label: 'action.watchedToday', icon: 'check' };
+          }
+          if (e.status === 'dropped') {
+            return { action: 'start', label: 'action.resume', icon: 'play' };
+          }
           return {
             action: 'start',
             label: book ? 'action.startReading' : 'action.start',
             icon: 'play',
           };
-        case 'dropped':
-          return { action: 'start', label: 'action.resume', icon: 'play' };
         case 'in_progress':
-          if (e.item.type === 'series' && !e.at_last_known_episode) {
+          if (e.item.type === 'series' && e.next_episode) {
             return { action: 'next-episode', label: 'action.nextEpisode' };
           }
           if (e.item.type === 'webtoon') {

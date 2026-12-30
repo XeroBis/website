@@ -20,8 +20,8 @@ import {
   MediaType,
   QuickAction,
   SearchResult,
-  SessionInput,
   Shelf,
+  ViewingInput,
 } from './models';
 
 function params(values: object): HttpParams {
@@ -158,18 +158,21 @@ export class MediaApi {
     return this.run(this.http.delete<void>(`${API}/library/${id}`));
   }
 
-  addSession(id: number, session: SessionInput): Promise<EntryDetail> {
-    return this.run(this.http.post<EntryDetail>(`${API}/library/${id}/sessions`, session));
+  addViewing(id: number, viewing: ViewingInput): Promise<EntryDetail> {
+    return this.run(this.http.post<EntryDetail>(`${API}/library/${id}/viewings`, viewing));
   }
 
-  updateSession(id: number, sessionId: number, session: SessionInput): Promise<EntryDetail> {
+  /** `viewedOn` null = the date is unknown. */
+  updateViewing(id: number, viewingId: number, viewedOn: string | null): Promise<EntryDetail> {
     return this.run(
-      this.http.put<EntryDetail>(`${API}/library/${id}/sessions/${sessionId}`, session),
+      this.http.put<EntryDetail>(`${API}/library/${id}/viewings/${viewingId}`, {
+        viewed_on: viewedOn,
+      }),
     );
   }
 
-  deleteSession(id: number, sessionId: number): Promise<EntryDetail> {
-    return this.run(this.http.delete<EntryDetail>(`${API}/library/${id}/sessions/${sessionId}`));
+  deleteViewing(id: number, viewingId: number): Promise<EntryDetail> {
+    return this.run(this.http.delete<EntryDetail>(`${API}/library/${id}/viewings/${viewingId}`));
   }
 
   allSeries(): Promise<BookSeries[]> {

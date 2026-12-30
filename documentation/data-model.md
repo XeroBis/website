@@ -403,7 +403,7 @@ Cards the user is selling ("Liste des ventes"), in named lists created empty, th
 
 ## `media`
 
-Books, films, series and webtoons (ported from `media`). Metadata lives once in a shared catalog (`media_items`), whoever added it. Everything personal (status, rating, notes, ownership of books, progress) is in a per-user `library_entries` row, and each read/watch is a `reading_sessions` row. Models in `backend/domains/media/models.py`. Enum types (`media.media_type`, `media.media_source`, `media.entry_status`) live in the schema too.
+Books, films, series and webtoons (ported from `media`). Metadata lives once in a shared catalog (`media_items`), whoever added it. Everything personal (status, rating, notes, ownership of books, progress) is in a per-user `library_entries` row, and each film, book, episode or day of chapters finished is a `viewings` row. Models in `backend/domains/media/models.py`. Enum types (`media.media_type`, `media.media_source`, `media.entry_status`) live in the schema too.
 
 ### `media.media_items`
 
@@ -453,9 +453,7 @@ No row = the frontend draws a generated placeholder.
 | `rating` | smallint, null | 1–10 = 0.5–5 stars (`ck_library_entries_rating`); null = unrated. |
 | `notes` | text, null | Trimmed; blank → null. |
 | `owned` | boolean, not null, default false | Books only (a paper copy; no formats): always false for films, series and webtoons. Independent of `status`. Replaced `owned_formats` in migration `0015` (a book with any format became owned, films' and series' formats were dropped). |
-| `current_season` | smallint, null | Series only, 1–999. |
-| `current_episode` | smallint, null | Series only; last episode watched in `current_season` (0 = none yet), 0–9999. |
-| `current_chapter` | smallint, null | Webtoons only; last chapter read (0 = none yet), 0–9999. Migration `0024`. |
+| `run` | smallint, not null, default 1 | Series and webtoons: which time through it. The progress is about this run's viewings. Migration `0026`. |
 | `added_at` / `updated_at` | timestamptz, not null, default `now()` | |
 
 | `series_id` | integer, FK → `media.book_series.id` `ON DELETE SET NULL`, null, indexed | Books only; the series must be the entry owner's. |
@@ -476,43 +474,46 @@ A user's own grouping of books (One Piece, Dune…); the volumes are their libra
 
 Unique index `uq_book_series_user_id_name` on `(user_id, lower(name))`.
 
-### `media.reading_sessions`
+### `media.viewings`
 
-One read / watch of an entry (also used for films, series and webtoons). Re-reads and re-watches are extra rows.
+Something finished on a day: a film, a book, one episode, or a webtoon's chapters up to one. One date, never a start date. Replaced `reading_sessions` and the `current_season` / `current_episode` / `current_chapter` columns in migration `0026`: a finished read keeps its finish date (a start date alone is dropped), the episodes up to the current one are kept undated, and the finish date of a series goes on its last episode.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | integer, PK | |
 | `library_entry_id` | integer, FK → `media.library_entries.id` `ON DELETE CASCADE`, indexed | |
-| `started_on` | date, null | |
-| `finished_on` | date, null | null = still open (unless `undated`). Not before `started_on`. |
-| `undated` | boolean, not null, default false | A finished read whose finish date is unknown ("I've read it, I don't remember when"). Requires `finished_on` null (`ck_reading_sessions_undated`). |
+| `viewed_on` | date, null | null = seen, but when is unknown. |
+| `run` | smallint, not null, default 1 | The entry's `run` it belongs to (series and webtoons). |
+| `season` / `episode` | smallint, null | Series only, both or neither (`ck_viewings_episode`). |
+| `chapter` | smallint, null | Webtoons only: the last chapter read that day; the day's first one follows the previous row's. Never with an episode (`ck_viewings_one_kind`). |
 
-Partial unique index `uq_reading_sessions_one_open` on `library_entry_id` where `finished_on` is null and not `undated`.
+A series or webtoon row with neither episode nor chapter is the whole of it, finished without its parts being known.
 
 ### Rules
 
 - **Scoping**: every route needs the `media` app (grant or admin). Library routes only see the current user's entries; anyone else's entry is a 404. The catalog and covers are shared by every media user.
-- **At most one open session** (`finished_on` null and not `undated`) per entry.
-- **Start** (from `want`, `done` or `dropped`; refused when already `in_progress`): status → `in_progress`. Opens a session with `started_on = today` unless one is open (resuming a dropped item reuses it). For series, a new session resets progress to S1 E0; for webtoons, to chapter 0.
-- **Finish** (from any status but `done`): status → `done`; the open session gets `finished_on = today`, or a finish-only session is created. **Finish, date unknown** (`undated`): the open session is marked `undated` instead (keeping its `started_on`), or an undated session is created.
-- **Drop** (from `want` or `in_progress`): status → `dropped`; the open session stays open.
-- **+1 episode** (series, `in_progress`): `current_episode + 1`, rolling to the next season's E1 when the season's count is known and reached. On the last known episode of the last season it is refused (409) and the app offers Finish instead (new seasons may come). With unknown counts it just increments.
-- **Episode set by hand**: not past the season's episode count when the catalog knows it (422 "Season 2 has 10 episodes"), so progress can't read 19/19 on a 20-episode show. A season past the known ones is open (a new season may have aired since the add).
-- Refused transitions are 409. Editing sessions never changes the status.
-- **Initial status** on add goes through the same transitions from `want` (adding as Done records a finish-only session today, or an undated one with `undated`).
-- **Sessions saved by hand**: a finish date clears `undated`. No date after tomorrow (422; tomorrow passes because the server's UTC date can be a day behind the reader's). Undated sessions sort after dated ones and don't count for `last_finished_on`.
+- **The status follows the viewings**: a film or book with a date is `done` (a book being read stays `in_progress` when an earlier date is added). A series or webtoon is `in_progress` once something of it is seen, and `done` by itself when every known episode or chapter is seen; with an unknown total it is finished by hand. A dropped one stays dropped.
+- **Start** (from `want`, `done` or `dropped`; refused when already `in_progress`): status → `in_progress`, no date. Starting a `done` series or webtoon again is a new `run`: progress restarts from nothing, the earlier dates stay.
+- **Finish** (from any status but `done`): status → `done`. A film or book gets a viewing today. A series or webtoon gets everything left of the run, today. **Finish, date unknown** (`undated`): the same without a date.
+- **Drop** (from `want` or `in_progress`): status → `dropped`. Dropping a new run in which nothing was seen goes back to `done` and the previous run.
+- **Next episode** = the first unseen one of the run, rolling to the next season when the season's count is known. None left: refused (409), and the app offers Finish. **+1 episode** adds it with today's date.
+- **Episodes**: not past the season's episode count when the catalog knows it (422 "Season 2 has 10 episodes"). A season past the known ones is open (a new season may have aired since the add). One already seen in the run is left as it is.
+- **Chapters**: one row per reading day; reading more the same day extends that day's row. A chapter at or before the current one is refused (409).
+- **Removing a viewing**: the last one of a first run puts the entry back to `want`. A webtoon day removed gives its chapters to the next one.
+- Refused transitions are 409. Changing a viewing's date never changes the status.
+- **Initial status** on add goes through the same transitions from `want` (adding as Done records it finished today, or on an unknown date with `undated`).
+- **Dates**: none after tomorrow (422; tomorrow passes because the server's UTC date can be a day behind the reader's). Unknown ones sort after the others and don't count for `last_viewed_on`.
 - **Series**: books only, and only the user's own (anyone else's id is a 404). Deleting a series detaches its volumes. **Mark** applies to the series' volumes in the range (`from_volume`–`to_volume`, inclusive; a range leaves unnumbered ones out; none = all): `read` finishes undated each that isn't `done`; `owned` sets ownership. Series counts: `volumes` = entries, `read` = `done` ones, `owned` = owned ones; `cover_item` = the lowest-numbered volume with a cover, else the lowest-numbered one.
-- **Series progress** = episodes of earlier seasons + current episode, over the sum of all seasons; only when every season's count is known.
-- **+1 chapter** (webtoons, `in_progress`): `current_chapter + 1`. Never refused at the known total (a webtoon may go on, and AniList's count can lag); finishing stays a manual choice. **Webtoon progress** = `current_chapter` (capped at the total) over `chapter_count`, only when the total is known.
+- **Series progress** = the run's episodes seen, over the sum of all seasons; only when every season's count is known.
+- **+1 chapter** (webtoons): the current chapter + 1, today. Never refused at the known total (a webtoon may go on, and AniList's count can lag). **Webtoon progress** = the last chapter read in the run (capped at the total) over `chapter_count`, only when the total is known.
 - **Displayed title** = `title_fr` for French viewers when set, else `title` (same for synopses). Text search matches `title`, `title_fr`, `original_title` and `creators`; the title sort uses the title in the user's saved language (`core.users.language`).
 - "Today" is the server's date (UTC in the containers).
-- Removing an entry deletes its sessions but keeps the catalog row and its cover.
+- Removing an entry deletes its viewings but keeps the catalog row and its cover.
 - **Editing a book's details** (from an entry): title, creators, year, ISBN, genres and synopsis are written to the shared `media_items` row (for everyone who has it), `source` and `external_id` unchanged. Nothing re-fetches a catalog row after it is added, so the edit sticks. Books only.
 - **Changing a cover** (from an entry): replaces the shared `media.covers` row (one cover per item, for everyone who has it) and bumps `media_items.updated_at`. Raster images only (JPEG, PNG, WebP, GIF, AVIF), ≤ 2 MB; a URL must resolve to public addresses only, redirects included.
 - **Ownership**: only books can be owned (`owned` true on a film, series or webtoon is a 422).
 - **Shelves**: `books` = type `book`, `videos` = types `film` and `series`, `webtoons` = type `webtoon`.
-- **Journal**: each session gives a "started" event on `started_on` and a "finished" event on `finished_on`, when set and inside the period (a month, or a whole year). Open sessions only give their start; undated ones only give their start, if they have one. Events are sorted newest first (then finished before started, then newest session).
+- **Journal**: one line per entry and day inside the period (a month, or a whole year), with that day's episodes or chapters, newest first. `finished` marks a film or book, or the day a series or webtoon run ended. Unknown dates don't appear.
 
 ## `tools`
 

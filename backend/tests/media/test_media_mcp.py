@@ -71,7 +71,7 @@ def compact(entry: dict) -> dict:
             "current_chapter": entry["current_chapter"],
             "progress": entry["progress"],
             "added_on": entry["added_at"][:10],
-            "last_finished_on": entry["last_finished_on"],
+            "last_viewed_on": entry["last_viewed_on"],
         }
     )
 
@@ -85,13 +85,14 @@ def full(entry: dict) -> dict:
             **{k: item[k] for k in ("synopsis", "synopsis_fr", "runtime_minutes")},
             **{k: item[k] for k in ("isbn", "season_episode_counts", "chapter_count")},
             "notes": entry["notes"],
-            "sessions": [
+            "viewings": [
                 without_nulls(
-                    {k: s[k] for k in ("id", "started_on", "finished_on")}
-                    # Only when true.
-                    | {"undated": s["undated"] or None}
+                    {k: v[k] for k in ("id", "viewed_on", "season", "episode")}
+                    | {"chapter": v["chapter"]}
+                    # Only from the second time on.
+                    | {"run": v["run"] if v["run"] > 1 else None}
                 )
-                for s in entry["sessions"]
+                for v in entry["viewings"]
             ],
         }
     )
@@ -191,22 +192,22 @@ def ref(entry: dict) -> dict:
 def test_journal_matches_the_route(client, shelf, alice_mcp):
     book, film = shelf["book"]["id"], shelf["film"]["id"]
     for entry_id, body in [
-        (book, {"started_on": "2026-10-28", "finished_on": "2026-11-03"}),
-        (film, {"finished_on": "2026-11-05"}),
+        (book, {"viewed_on": "2026-11-03"}),
+        (film, {"viewed_on": "2026-11-05"}),
     ]:
-        r = client.post(f"{URL}/library/{entry_id}/sessions", json=body)
+        r = client.post(f"{URL}/library/{entry_id}/viewings", json=body)
         assert r.status_code == 201, r.text
     for params in [{"year": 2026}, {"year": 2026, "month": 11, "type": "film"}]:
         routed = client.get(f"{URL}/journal", params=params).json()
         answer = alice_mcp.result("media_journal", **params)
         assert answer["events"] == [
-            {"date": e["date"], "event": e["event"], "entry": ref(e["entry"])}
+            {"date": e["date"], "finished": True, "entry": ref(e["entry"])}
             for e in routed
         ]
     finishes = [
         e["entry"]["item"]["type"]
         for e in client.get(f"{URL}/journal", params={"year": 2026}).json()
-        if e["event"] == "finished"
+        if e["finished"]
     ]
     assert alice_mcp.result("media_journal", year=2026)["finished"] == {
         t: finishes.count(t) for t in ("book", "film", "series", "webtoon")
@@ -225,8 +226,8 @@ def test_answers_have_no_null_and_match_their_output_schema(client, shelf, alice
     """What a strict client checks: an answer without its null fields still
     matches the tool's output schema."""
     r = client.post(
-        f"{URL}/library/{shelf['book']['id']}/sessions",
-        json={"finished_on": "2026-11-03"},
+        f"{URL}/library/{shelf['book']['id']}/viewings",
+        json={"viewed_on": "2026-11-03"},
     )
     assert r.status_code == 201, r.text
     schemas = {

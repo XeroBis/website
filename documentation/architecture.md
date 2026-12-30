@@ -44,7 +44,7 @@ website/
 │   │   ├── media/              #   /api/media routes, `media` schema models, rules.py (status transitions),
 │   │   │                       #   library.py (read side: library, genres, entry, series queries + serializers,
 │   │   │                       #   FastAPI-free, shared by the routes and the MCP tools), editing.py
-│   │   │                       #   (write side: search, add, edits, status actions, sessions, series;
+│   │   │                       #   (write side: search, add, edits, status actions, viewings, series;
 │   │   │                       #   FastAPI-free, domain errors), mcp_tools.py
 │   │   │                       #   (MCP tools: reads over library.py, writes over editing.py), catalog.py,
 │   │   │                       #   sources/ (TMDB + Google Books + AniList via httpx2)
