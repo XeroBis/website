@@ -508,3 +508,11 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **Over**: drawing the 3D view by hand on a canvas (perspective, depth sorting and picking to rewrite); Babylon.js (a much bigger engine for a scene of boxes); an isometric 2D drawing (no orbiting, and stacked pieces hide each other).
 - **Why**: boxes, shadows, orbit controls and click picking are a few lines with three.js, it is the most used WebGL library, and lazy loading keeps it off every other tool.
 
+
+## Tools: one PDF editor instead of Merge, Extract, Organize and Sign (2026-12-30)
+
+- **What**: `/pdf` (#83) replaces four tools that all worked on the pages of a PDF: adding files, reordering, rotating, deleting, extracting and placing images now happen on one document, saved once. Images → PDF and PDF → images stay apart: they convert, with options of their own.
+- **A grid, and one page opened large**, over a permanent strip beside a large page (tight on phones and with long documents) and over two tabs.
+- **The old addresses are removed**, over redirects: the app has few users.
+- **Images follow their page**: a placed image keeps its box as shown plus its own quarter turns, both updated when the page turns, so an image placed after a turn is upright and one placed before turns along.
+- **Changed in place when a file keeps all its pages in order**, over always copying pages into a new PDF: copying drops bookmarks and form fields, which signing a file must not. Not used once pages are deleted: pdf-lib would leave their content in the file.

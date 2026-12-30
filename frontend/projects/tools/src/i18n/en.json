@@ -1,12 +1,9 @@
 {
   "pageTitle": {
     "home": "PDF tools",
-    "merge": "Merge",
-    "extract": "Extract",
-    "organize": "Organize",
+    "pdf": "Edit PDF",
     "imagesToPdf": "Images → PDF",
     "pdfToImages": "PDF → images",
-    "sign": "Sign / add image",
     "paint": "Paint mixer",
     "transfer": "Transfer",
     "rooms": "Room planner"
@@ -16,23 +13,11 @@
     "lead": "Merge, split, reorder, convert and sign PDFs, mix paint colours, and move files between your devices."
   },
   "tool": {
-    "merge": {
-      "name": "Merge",
-      "desc": "Combine several PDFs into one, in the order you choose, page by page.",
-      "title": "Merge PDFs",
-      "lead": "Drag files or single pages to set the order of the merged PDF."
-    },
-    "extract": {
-      "name": "Extract",
-      "desc": "Pick pages or ranges like 1-3, 7 and save them as one or several PDFs.",
-      "title": "Extract / split",
-      "lead": "Click pages or type ranges. Both stay in sync."
-    },
-    "organize": {
-      "name": "Organize",
-      "desc": "Reorder, rotate and delete pages, then save the cleaned-up PDF.",
-      "title": "Organize pages",
-      "lead": "Drag to reorder. Rotate or delete page by page."
+    "pdf": {
+      "name": "Edit PDF",
+      "desc": "Combine PDFs, reorder, rotate, delete or extract pages, and add images or a signature.",
+      "title": "Edit PDF",
+      "lead": "Add PDFs, arrange their pages, sign or place images on them, then save it all at once."
     },
     "imagesToPdf": {
       "name": "Images → PDF",
@@ -45,12 +30,6 @@
       "desc": "Export pages as PNG or JPG; several pages come as a zip.",
       "title": "PDF → images",
       "lead": "Choose the pages to export. Several pages download as a zip."
-    },
-    "sign": {
-      "name": "Sign",
-      "desc": "Place a signature or any JPG/PNG image on the pages of a PDF.",
-      "title": "Sign / add an image",
-      "lead": "Upload a JPG or PNG, or draw your signature, then drag it into place."
     },
     "paint": {
       "name": "Paint mixer",
@@ -72,8 +51,10 @@
     }
   },
   "common": {
-    "page": { "one": "{{count}} page", "other": "{{count}} pages" },
-    "file": { "one": "{{count}} file", "other": "{{count}} files" },
+    "page": {
+      "one": "{{count}} page",
+      "other": "{{count}} pages"
+    },
     "pagesLabel": "Pages",
     "pageN": "Page {{n}}",
     "changeFile": "Change file",
@@ -82,34 +63,46 @@
     "emptyOne": "Drop a PDF here, or choose one.",
     "choosePdf": "Choose a PDF"
   },
-  "merge": {
+  "pdf": {
     "add": "Add PDFs",
+    "addImage": "Add image / sign",
     "files": "Files",
     "removeFile": "Remove {{name}}",
-    "removePage": "Remove page {{page}} of {{name}}",
     "empty": "Drop PDFs here, or choose them.",
-    "fileName": "File name",
-    "run": "Merge & download"
-  },
-  "extract": {
-    "pages": "Pages",
+    "selection": "Select pages",
     "placeholder": "e.g. 1-3, 7, 10-12",
-    "output": "Output",
-    "mode": { "one": "One PDF", "perRange": "One PDF per range" },
     "invalid": "Ignored: {{parts}} (pages go from 1 to {{max}}).",
-    "toOne": "1 PDF",
-    "toMany": "{{count}} PDFs (zip)",
-    "run": "Extract pages"
-  },
-  "organize": {
-    "deleted": "Deleted",
-    "undo": "Undo",
+    "selected": {
+      "one": "{{count}} page selected",
+      "other": "{{count}} pages selected"
+    },
+    "leftSelection": "Rotate the selection left",
+    "rightSelection": "Rotate the selection right",
+    "deleteSelection": "Delete the selection",
+    "output": "Output",
+    "mode": {
+      "one": "One PDF",
+      "perRange": "One PDF per range"
+    },
+    "downloadSelection": "Download selection",
+    "downloadParts": "Download {{count}} PDFs (.zip)",
     "left": "Rotate page {{n}} left",
     "right": "Rotate page {{n}} right",
+    "open": "Place an image or sign on page {{n}}",
     "delete": "Delete page {{n}}",
-    "rotated": { "one": "{{count}} rotated", "other": "{{count}} rotated" },
-    "removed": { "one": "{{count}} deleted", "other": "{{count}} deleted" },
-    "reset": "Reset",
+    "deleted": "Deleted",
+    "undo": "Undo",
+    "back": "Back to pages",
+    "rotated": {
+      "one": "{{count}} rotated",
+      "other": "{{count}} rotated"
+    },
+    "removed": {
+      "one": "{{count}} deleted",
+      "other": "{{count}} deleted"
+    },
+    "fileName": "File name",
+    "reset": "Reset pages",
     "run": "Save PDF"
   },
   "images": {
@@ -118,13 +111,28 @@
     "remove": "Remove {{name}}",
     "empty": "Drop JPG or PNG images here, or choose them.",
     "size": "Page size",
-    "sizes": { "a4": "A4", "letter": "Letter", "fit": "Fit image" },
+    "sizes": {
+      "a4": "A4",
+      "letter": "Letter",
+      "fit": "Fit image"
+    },
     "orientation": "Orientation",
-    "orientations": { "auto": "Auto", "portrait": "Portrait", "landscape": "Landscape" },
+    "orientations": {
+      "auto": "Auto",
+      "portrait": "Portrait",
+      "landscape": "Landscape"
+    },
     "margin": "Margins",
-    "margins": { "none": "None", "small": "Small", "large": "Large" },
+    "margins": {
+      "none": "None",
+      "small": "Small",
+      "large": "Large"
+    },
     "preview": "Preview: page 1",
-    "count": { "one": "{{count}} image", "other": "{{count}} images" },
+    "count": {
+      "one": "{{count}} image",
+      "other": "{{count}} images"
+    },
     "run": "Create PDF"
   },
   "toImages": {
@@ -147,7 +155,6 @@
     "addImage": "Add image",
     "draw": "Draw signature",
     "placeHint": "Click an image to place it on the page shown.",
-    "openFirst": "Open a PDF to place them.",
     "place": "Place {{name}} on the page",
     "removeImage": "Remove {{name}}",
     "clearWhite": "Remove white background",
@@ -163,13 +170,17 @@
     "drawTitle": "Draw your signature",
     "drawArea": "Signature area",
     "ink": "Ink",
-    "inks": { "black": "Black", "blue": "Blue" },
+    "inks": {
+      "black": "Black",
+      "blue": "Blue"
+    },
     "clear": "Clear",
     "cancel": "Cancel",
     "use": "Use",
-    "placed": { "one": "{{count}} image placed", "other": "{{count}} images placed" },
-    "onPages": { "one": "on {{count}} page", "other": "on {{count}} pages" },
-    "run": "Save PDF"
+    "placed": {
+      "one": "{{count}} image placed",
+      "other": "{{count}} images placed"
+    }
   },
   "paint": {
     "targetTitle": "Target colour",
