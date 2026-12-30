@@ -87,7 +87,9 @@
     "label": "Equipment",
     "used": "Equipment used",
     "none": "None ticked = not specified",
-    "noneLine": "No equipment ticked"
+    "noneLine": "No equipment ticked",
+    "filter": "Filter by equipment",
+    "filterNone": "None ticked = every exercise"
   },
   "editor": {
     "exercises": "Exercises",

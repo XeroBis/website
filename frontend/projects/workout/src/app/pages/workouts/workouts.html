@@ -35,14 +35,14 @@
 
 @if (showFilters()) {
   <div class="toolbar filters">
-    <label class="toolbar-field filter-exercise">
+    <div class="field toolbar-field filter-exercise">
       <span>{{ 'workouts.filterExercise' | translate }}</span>
       <ab-exercise-picker
         [exercises]="catalog.value() ?? []"
         [value]="filterExercise()"
         (picked)="setFilter('exercise', $event.id)"
       />
-    </label>
+    </div>
     <label class="toolbar-field">
       <span>{{ 'dashboard.from' | translate }}</span>
       <input

@@ -26,14 +26,14 @@ import { Modal } from './modal';
       (closed)="closed.emit()"
     >
       <div class="stack merge-form">
-        <label>
+        <div class="field">
           <span>{{ 'exercises.mergeTarget' | translate }}</span>
           <ab-exercise-picker
             [exercises]="targets()"
             [value]="target()"
             (picked)="target.set($event)"
           />
-        </label>
+        </div>
         @if (target(); as t) {
           @if (usage.value(); as u) {
             <p data-testid="merge-moves">

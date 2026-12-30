@@ -5,19 +5,21 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService, Icon } from '@shared';
 
 import { ConfirmButton } from '../../ui/confirm-button';
+import { EquipmentChips } from '../../ui/equipment-chips';
 import { HistoryModal } from '../../ui/history-modal';
 import { MergeModal } from '../../ui/merge-modal';
 import { Modal } from '../../ui/modal';
 import { MuscleMap } from '../../ui/muscle-map';
 import { WorkoutApi, errorMessage } from '../../workout/api';
-import { matchesExercise } from '../../workout/format';
-import { Exercise, ExerciseType, MuscleIntensity } from '../../workout/models';
+import { exercisesEquipments, matchesEquipment, matchesExercise } from '../../workout/format';
+import { Equipment, Exercise, ExerciseType, MuscleIntensity } from '../../workout/models';
 
 /** The shared catalog, filtered in the browser. */
 @Component({
   selector: 'ab-exercises',
   imports: [
     ConfirmButton,
+    EquipmentChips,
     HistoryModal,
     Icon,
     MergeModal,
@@ -55,6 +57,19 @@ import { Exercise, ExerciseType, MuscleIntensity } from '../../workout/models';
           <span class="count">{{ muscles().length }}</span>
         }
       </button>
+      <button
+        type="button"
+        class="btn ghost"
+        data-testid="equipment-filter"
+        [class.active]="showEquipment() || selectedEquipment().length"
+        [attr.aria-expanded]="showEquipment()"
+        (click)="showEquipment.set(!showEquipment())"
+      >
+        {{ 'equipment.label' | translate }}
+        @if (selectedEquipment().length) {
+          <span class="count">{{ selectedEquipment().length }}</span>
+        }
+      </button>
       <a class="btn primary push" routerLink="/exercises/new"
         ><ab-icon name="plus" /> {{ 'exercises.new' | translate }}</a
       >
@@ -63,6 +78,16 @@ import { Exercise, ExerciseType, MuscleIntensity } from '../../workout/models';
       <section class="card">
         <ab-muscle-map mode="toggle" [(muscles)]="muscles" [list]="true" />
       </section>
+    }
+    @if (showEquipment()) {
+      <ab-equipment-chips
+        class="equip-filter"
+        label="equipment.filter"
+        hint="equipment.filterNone"
+        [options]="equipment()"
+        [selected]="selectedEquipment()"
+        (toggled)="toggleEquipment($event)"
+      />
     }
     @if (error(); as e) {
       <p class="error" data-testid="error">{{ e | translate }}</p>
@@ -144,22 +169,41 @@ export class Exercises {
   protected readonly type = signal<ExerciseType | ''>('');
   protected readonly muscles = signal<MuscleIntensity[]>([]);
   protected readonly showMap = signal(false);
+  protected readonly showEquipment = signal(false);
+  protected readonly equipmentIds = signal<number[]>([]);
+  protected readonly equipment = computed(() => exercisesEquipments(this.exercises.value() ?? []));
+  protected readonly selectedEquipment = computed<Equipment[]>(() =>
+    this.equipment().filter((eq) => this.equipmentIds().includes(eq.id)),
+  );
   protected readonly details = signal<Exercise | null>(null);
   protected readonly history = signal<Exercise | null>(null);
   protected readonly merging = signal<Exercise | null>(null);
   protected readonly error = signal<string | null>(null);
 
   protected readonly filtering = computed(
-    () => !!(this.q().trim() || this.type() || this.muscles().length),
+    () =>
+      !!(
+        this.q().trim() ||
+        this.type() ||
+        this.muscles().length ||
+        this.selectedEquipment().length
+      ),
   );
   protected readonly filtered = computed(() =>
     (this.exercises.value() ?? []).filter(
       (ex) =>
         matchesExercise(ex, this.q()) &&
         (!this.type() || ex.type === this.type()) &&
+        matchesEquipment(ex, this.selectedEquipment()) &&
         this.muscles().every((m) => ex.muscles.some((em) => em.name === m.name)),
     ),
   );
+
+  protected toggleEquipment(id: number): void {
+    this.equipmentIds.update((ids) =>
+      ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
+    );
+  }
 
   protected async remove(ex: Exercise): Promise<void> {
     try {
