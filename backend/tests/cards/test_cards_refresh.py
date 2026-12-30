@@ -760,7 +760,7 @@ def test_details_match_main_sets_by_name_and_number(data_dir, web):
         assert db.get(m.CardCatalog, known).details == {"en": {"hp": 90}}
         for untouched in (special, promo, ambiguous):
             assert db.get(m.CardCatalog, untouched).details is None
-    # Responses are cached on disk: a rerun asks nothing already fetched.
+    # Cards are cached on disk: a rerun only asks for the lists again.
     assert (data_dir / "card-details" / "en" / "cards" / "sv01-001.json").is_file()
     with database.SessionLocal() as db:
         db.get(m.CardCatalog, sprigatito).details = None
@@ -768,7 +768,73 @@ def test_details_match_main_sets_by_name_and_number(data_dir, web):
     web.requests.clear()
     with database.SessionLocal() as db:
         card_details.import_details(db, data_dir)
-    assert web.requests == [f"{TCGDEX}/fr/cards/sv01-001"]  # the 404 isn't cached
+    assert web.requests == [
+        f"{TCGDEX}/en/sets",
+        f"{TCGDEX}/en/sets/sv01",
+        f"{TCGDEX}/fr/cards/sv01-001",  # the 404 isn't cached
+    ]
+
+
+def test_a_set_tcgdex_added_since_the_last_import_is_found(data_dir, web):
+    delta = add_catalog_card(set_name="Delta Reign", card_number="1")
+    web.json(f"{TCGDEX}/en/sets", [])
+    with database.SessionLocal() as db:
+        assert card_details.import_details(db, data_dir)["unmatched"] == 1
+
+    # Listed, but its cards aren't there yet.
+    web.json(f"{TCGDEX}/en/sets", [{"id": "me06", "name": "Delta Reign"}])
+    web.json(f"{TCGDEX}/en/sets/me06", {"cards": []})
+    with database.SessionLocal() as db:
+        assert card_details.import_details(db, data_dir)["unmatched"] == 1
+
+    web.json(
+        f"{TCGDEX}/en/sets/me06", {"cards": [{"id": "me06-001", "localId": "001"}]}
+    )
+    payload = {"set": {"id": "me06"}, "localId": "001", "hp": 110}
+    for language in ("en", "fr"):
+        web.json(f"{TCGDEX}/{language}/cards/me06-001", payload)
+    with database.SessionLocal() as db:
+        assert card_details.import_details(db, data_dir)["matched"] == 1
+        assert db.get(m.CardCatalog, delta).details["en"] == {"hp": 110}
+
+    # TCGdex down: the saved lists and cards still serve.
+    for resource in ("sets", "sets/me06"):
+        web.add(f"{TCGDEX}/en/{resource}", status=503)
+    with database.SessionLocal() as db:
+        db.get(m.CardCatalog, delta).details = None
+        db.commit()
+    with database.SessionLocal() as db:
+        assert card_details.import_details(db, data_dir)["matched"] == 1
+
+
+def test_html_tags_are_removed_from_new_and_stored_details(data_dir, web):
+    def attack(effect: str) -> dict:
+        return {"attacks": [{"name": "Storm", "effect": effect, "damage": 50}]}
+
+    tagged = (
+        '<p>50 dégâts par Énergie <span class="energy-symbol Fire" title="Feu">'
+        "Fire</span>.</p><p>Un Pokémon-<em>ex</em>. <em>(Sauf le Banc.) </em>Fin.</p>"
+    )
+    clean = "50 dégâts par Énergie Feu. Un Pokémon-ex. (Sauf le Banc.) Fin."
+    new = add_catalog_card(set_name="Delta Reign", card_number="1")
+    stored = add_catalog_card(card_number="2", details={"fr": attack(tagged)})
+    web.json(f"{TCGDEX}/en/sets", [{"id": "me06", "name": "Delta Reign"}])
+    web.json(f"{TCGDEX}/en/sets/me06", {"cards": [{"id": "me06-1", "localId": "1"}]})
+    for language in ("en", "fr"):
+        web.json(
+            f"{TCGDEX}/{language}/cards/me06-1",
+            {"set": {"id": "me06"}, "localId": "1"} | attack(tagged),
+        )
+
+    with database.SessionLocal() as db:
+        card_details.import_details(db, data_dir)
+
+    with database.SessionLocal() as db:
+        assert db.get(m.CardCatalog, new).details == {
+            "en": attack(clean),
+            "fr": attack(clean),
+        }
+        assert db.get(m.CardCatalog, stored).details == {"fr": attack(clean)}
 
 
 def test_a_mismatched_or_failed_card_is_left_alone(data_dir, web):
