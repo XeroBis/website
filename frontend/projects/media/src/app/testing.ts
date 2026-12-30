@@ -10,7 +10,7 @@ import { LanguageService, User, provideI18n } from '@shared';
 
 import en from '../i18n/en.json';
 import fr from '../i18n/fr.json';
-import { EntryDetail, MediaItem } from './media/models';
+import { EntryDetail, MediaItem, Viewing } from './media/models';
 
 // Spec helpers.
 
@@ -97,20 +97,33 @@ export function entry(overrides: Partial<EntryDetail> = {}): EntryDetail {
     status: 'want',
     rating: null,
     owned: false,
+    run: 1,
     current_season: null,
     current_episode: null,
     current_chapter: null,
+    next_episode: null,
     series_id: null,
     series_name: null,
     series_volume: null,
     added_at: '2026-10-01T10:00:00Z',
     updated_at: '2026-10-01T10:00:00Z',
-    last_finished_on: null,
+    last_viewed_on: null,
     progress: null,
-    at_last_known_episode: false,
     item: FILM,
     notes: null,
-    sessions: [],
+    viewings: [],
+    ...overrides,
+  };
+}
+
+export function viewing(overrides: Partial<Viewing> = {}): Viewing {
+  return {
+    id: 1,
+    viewed_on: null,
+    run: 1,
+    season: null,
+    episode: null,
+    chapter: null,
     ...overrides,
   };
 }

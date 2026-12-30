@@ -20,7 +20,7 @@ from domains.media.models import (
     LibraryEntry,
     MediaItem,
     MediaType,
-    ReadingSession,
+    Viewing,
 )
 
 
@@ -33,27 +33,35 @@ class NotFoundError(LookupError):
 
 def _summary_fields(entry: LibraryEntry) -> dict:
     progress = rules.progress(entry)
-    finished = [s.finished_on for s in entry.sessions if s.finished_on]
+    episode = rules.current_episode(entry)
+    upcoming = rules.upcoming_episode(entry)
     return dict(
         id=entry.id,
         status=entry.status,
         rating=entry.rating,
         owned=entry.owned,
-        current_season=entry.current_season,
-        current_episode=entry.current_episode,
-        current_chapter=entry.current_chapter,
+        run=entry.run,
+        current_season=episode[0] if episode else None,
+        current_episode=episode[1] if episode else None,
+        current_chapter=rules.current_chapter(entry),
+        next_episode=(
+            schemas.EpisodeRef(season=upcoming[0], episode=upcoming[1])
+            if upcoming
+            else None
+        ),
         series_id=entry.series_id,
         series_name=entry.series.name if entry.series else None,
         series_volume=entry.series_volume,
         added_at=entry.added_at,
         updated_at=entry.updated_at,
-        last_finished_on=max(finished, default=None),
+        last_viewed_on=max(
+            (v.viewed_on for v in entry.viewings if v.viewed_on), default=None
+        ),
         progress=(
             schemas.SeriesProgress(watched=progress[0], total=progress[1])
             if progress
             else None
         ),
-        at_last_known_episode=rules.at_last_known_episode(entry),
         item=schemas.MediaItemOut.model_validate(entry.media_item),
     )
 
@@ -66,7 +74,7 @@ def detail(entry: LibraryEntry) -> schemas.EntryDetail:
     return schemas.EntryDetail(
         **_summary_fields(entry),
         notes=entry.notes,
-        sessions=[schemas.SessionOut.model_validate(s) for s in entry.sessions],
+        viewings=[schemas.ViewingOut.model_validate(v) for v in entry.viewings],
     )
 
 
@@ -108,13 +116,13 @@ def series_detail(db: Session, user: User, series: BookSeries) -> schemas.Series
 
 
 def entries_query(db: Session, user: User) -> Query[LibraryEntry]:
-    """The user's entries, with media item and sessions loaded."""
+    """The user's entries, with media item and viewings loaded."""
     return (
         db.query(LibraryEntry)
         .join(LibraryEntry.media_item)
         .options(
             contains_eager(LibraryEntry.media_item),
-            selectinload(LibraryEntry.sessions),
+            selectinload(LibraryEntry.viewings),
         )
         .filter(LibraryEntry.user_id == user.id)
     )
@@ -171,9 +179,9 @@ def list_library(
             )
         )
 
-    last_finished = (
-        select(func.max(ReadingSession.finished_on))
-        .where(ReadingSession.library_entry_id == LibraryEntry.id)
+    last_viewed = (
+        select(func.max(Viewing.viewed_on))
+        .where(Viewing.library_entry_id == LibraryEntry.id)
         .correlate(LibraryEntry)
         .scalar_subquery()
     )
@@ -189,7 +197,7 @@ def list_library(
         "title": (func.lower(shown_title), LibraryEntry.id),
         "year": (MediaItem.year.desc().nulls_last(), func.lower(shown_title)),
         "rating": (LibraryEntry.rating.desc().nulls_last(), *newest),
-        "finished": (last_finished.desc().nulls_last(), *newest),
+        "finished": (last_viewed.desc().nulls_last(), *newest),
     }[sort]
     return [summary(e) for e in query.order_by(*order).all()]
 
@@ -231,6 +239,35 @@ def get_series(db: Session, user: User, series_id: int) -> schemas.SeriesDetail:
     return series_detail(db, user, find_series(db, user, series_id))
 
 
+def _chapters_read(
+    entry: LibraryEntry, viewings: list[Viewing]
+) -> schemas.ChapterRange | None:
+    """The chapters of one day's rows: each starts after the run's previous one."""
+    lasts = [(v.run, v.chapter) for v in viewings if v.chapter is not None]
+    if not lasts:
+        return None
+    run, first = min(lasts)
+    before = [
+        v.chapter
+        for v in entry.viewings
+        if v.run == run and v.chapter is not None and v.chapter < first
+    ]
+    return schemas.ChapterRange(first=max(before, default=0) + 1, last=max(lasts)[1])
+
+
+def _finishes(entry: LibraryEntry, day: date, viewings: list[Viewing]) -> bool:
+    """Whether the entry was finished that day: always for a film or a book,
+    else when it holds the last date of a run seen to its end."""
+    if entry.media_item.type in (MediaType.film, MediaType.book):
+        return True
+    return any(
+        (v.run < entry.run or entry.status == EntryStatus.done)
+        and day
+        == max(o.viewed_on for o in entry.viewings if o.run == v.run and o.viewed_on)
+        for v in viewings
+    )
+
+
 def journal(
     db: Session,
     user: User,
@@ -238,10 +275,9 @@ def journal(
     year: int,
     month: int | None = None,
     type: MediaType | None = None,
-    event: schemas.JournalEvent | None = None,
 ) -> list[schemas.JournalEntry]:
-    """Each session's start and finish inside the month (or the whole year),
-    newest first."""
+    """What was read or watched inside the month (or the whole year), one line
+    per entry and day, newest first."""
     if month is None:
         first, last = date(year, 1, 1), date(year, 12, 31)
     else:
@@ -249,29 +285,30 @@ def journal(
         last = date(year, month, calendar.monthrange(year, month)[1])
 
     query = entries_query(db, user).filter(
-        LibraryEntry.sessions.any(
-            or_(
-                ReadingSession.started_on.between(first, last),
-                ReadingSession.finished_on.between(first, last),
-            )
-        )
+        LibraryEntry.viewings.any(Viewing.viewed_on.between(first, last))
     )
     if type is not None:
         query = query.filter(MediaItem.type == type)
 
-    events: list[schemas.JournalEntry] = []
+    lines: list[tuple[date, int, schemas.JournalEntry]] = []
     for entry in query.all():
         entry_summary = summary(entry)
-        for s in entry.sessions:
-            for kind, day in (("started", s.started_on), ("finished", s.finished_on)):
-                if day and first <= day <= last and event in (None, kind):
-                    events.append(
-                        schemas.JournalEntry(
-                            date=day, event=kind, session_id=s.id, entry=entry_summary
-                        )
-                    )
-    # Newest first; on the same day a finish before a start, then newest session.
-    events.sort(
-        key=lambda e: (e.date, e.event == "finished", e.session_id), reverse=True
-    )
-    return events
+        days: dict[date, list[Viewing]] = {}
+        for v in entry.viewings:
+            if v.viewed_on and first <= v.viewed_on <= last:
+                days.setdefault(v.viewed_on, []).append(v)
+        for day, viewings in days.items():
+            episodes = {(v.season, v.episode) for v in viewings if v.season is not None}
+            line = schemas.JournalEntry(
+                date=day,
+                finished=_finishes(entry, day, viewings),
+                episodes=[
+                    schemas.EpisodeRef(season=s, episode=e) for s, e in sorted(episodes)
+                ],
+                chapters=_chapters_read(entry, viewings),
+                entry=entry_summary,
+            )
+            lines.append((day, max(v.id for v in viewings), line))
+    # Newest first; on the same day, the last one recorded.
+    lines.sort(key=lambda line: line[:2], reverse=True)
+    return [line[2] for line in lines]

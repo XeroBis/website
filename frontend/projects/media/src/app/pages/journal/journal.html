@@ -22,7 +22,7 @@
     </button>
     <h2 class="display">
       @if (month() !== null) {
-        {{ periodStart() | date: 'MMMM y' : 'UTC' : lang() }}
+        {{ periodStart() | date: 'MMMM y' : undefined : lang() }}
       } @else {
         {{ year() }}
       }
@@ -54,14 +54,6 @@
         </button>
       }
     </div>
-    <label>
-      <span class="label">{{ 'journal.events' | translate }}</span>
-      <select class="field" [(ngModel)]="event" (ngModelChange)="apply()">
-        <option value="">{{ 'journal.both' | translate }}</option>
-        <option value="finished">{{ 'journal.finishedOnly' | translate }}</option>
-        <option value="started">{{ 'journal.startedOnly' | translate }}</option>
-      </select>
-    </label>
   </div>
 
   @if (error()) {
@@ -88,11 +80,11 @@
     @for (g of groups(); track g.key) {
       <section class="group">
         <h3 class="section-title">
-          {{ g.key | date: (month() === null ? 'MMMM' : 'EEEE d MMMM') : 'UTC' : lang() }}
+          {{ g.key | date: (month() === null ? 'MMMM' : 'EEEE d MMMM') : undefined : lang() }}
         </h3>
         <ul>
-          @for (e of g.events; track e.session_id + e.event) {
-            <li data-testid="event" [class]="e.event">
+          @for (e of g.events; track e.date + e.entry.id) {
+            <li data-testid="event" [class.finished]="e.finished">
               <a
                 abPoster
                 class="thumb"
@@ -113,20 +105,22 @@
                     {{ typeLabel[e.entry.item.type] | translate }}</span
                   >
                   @if (month() === null) {
-                    {{ e.date | date: 'd MMM' : 'UTC' : lang() }}
+                    {{ e.date | date: 'd MMM' : undefined : lang() }}
                   }
                 </span>
               </div>
               <span class="event">
-                {{
-                  'journal.' + e.event + '.' + (isRead(e.entry.item.type) ? 'book' : 'watch')
-                    | translate
-                }}
-                @if (e.event === 'finished' && e.entry.rating) {
-                  <span class="rating"
-                    ><ab-icon name="star" />
-                    {{ e.entry.rating / 2 | number: '1.0-1' : lang() }}</span
-                  >
+                @if (part(e); as label) {
+                  <span class="part">{{ label }}</span>
+                }
+                @if (e.finished) {
+                  <span class="end">{{ finishedLabel(e) | translate }}</span>
+                  @if (e.entry.rating) {
+                    <span class="rating"
+                      ><ab-icon name="star" />
+                      {{ e.entry.rating / 2 | number: '1.0-1' : lang() }}</span
+                    >
+                  }
                 }
               </span>
             </li>

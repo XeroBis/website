@@ -1,5 +1,5 @@
 """The write side of a user's media library: search and add, edits, status
-actions, sessions and book series (see features.md "Media").
+actions, viewings and book series (see features.md "Media").
 
 Like `library.py`, every function takes `(db, user, …)`, commits its change
 and returns the API schemas, so the REST routes and the MCP tools apply the
@@ -25,7 +25,7 @@ from domains.media.models import (
     MediaItem,
     MediaSource,
     MediaType,
-    ReadingSession,
+    Viewing,
 )
 
 logger = logging.getLogger(__name__)
@@ -40,10 +40,11 @@ class ConflictError(Exception):
 
 
 SEARCH_OPTIONS_BOOKS_ONLY = "Only book searches have pages, a language and an ISBN"
-SEASON_SERIES_ONLY = "Season and episode are for series only"
+EPISODES_SERIES_ONLY = "Episodes are for series only"
+EPISODES_REQUIRED = "Say which episodes were watched"
 CHAPTER_WEBTOONS_ONLY = "The chapter is for webtoons only"
+CHAPTER_REQUIRED = "Say up to which chapter was read"
 DETAILS_BOOKS_ONLY = "Only a book's details can be edited"
-OPEN_SESSION_EXISTS = "This entry already has an open session"
 SERIES_NAME_TAKEN = "You already have a series with that name"
 
 
@@ -133,7 +134,8 @@ def _create_entry(
         owned=options.owned,
         series=series,
         series_volume=options.series_volume,
-        sessions=[],
+        run=1,
+        viewings=[],
     )
     rules.apply_initial_status(entry, options.status, date.today(), options.undated)
     db.add(entry)
@@ -232,18 +234,7 @@ def update_entry(
     """Applies only the fields set in `body`."""
     entry = library.find_entry(db, user, entry_id)
     changes = body.model_dump(exclude_unset=True)
-    media_type = entry.media_item.type
-    if {"current_season", "current_episode"} & changes.keys():
-        if media_type != MediaType.series:
-            raise InvalidError(SEASON_SERIES_ONLY)
-        season = changes.get("current_season") or entry.current_season or 1
-        episode = changes.get("current_episode", entry.current_episode) or 0
-        count = rules.episodes_in_season(entry, season)
-        if count is not None and episode > count:
-            raise InvalidError(f"Season {season} has {count} episodes")
-    if "current_chapter" in changes and media_type != MediaType.webtoon:
-        raise InvalidError(CHAPTER_WEBTOONS_ONLY)
-    book = media_type == MediaType.book
+    book = entry.media_item.type == MediaType.book
     if "owned" in changes:
         changes["owned"] = bool(changes["owned"])
         if changes["owned"] and not book:
@@ -274,7 +265,7 @@ def edit_book_details(
 
 
 def delete_entry(db: Session, user: User, entry_id: int) -> None:
-    """Deletes the entry and its sessions; the catalog item stays."""
+    """Deletes the entry and its viewings; the catalog item stays."""
     db.delete(library.find_entry(db, user, entry_id))
     db.commit()
 
@@ -284,7 +275,7 @@ def delete_entry(db: Session, user: User, entry_id: int) -> None:
 
 def start(db: Session, user: User, entry_id: int) -> schemas.EntryDetail:
     entry = library.find_entry(db, user, entry_id)
-    rules.start(entry, date.today())
+    rules.start(entry)
     return _commit_detail(db, entry)
 
 
@@ -293,7 +284,7 @@ def finish(
 ) -> schemas.EntryDetail:
     """`undated`: finished on an unknown date."""
     entry = library.find_entry(db, user, entry_id)
-    rules.finish(entry, date.today(), undated)
+    rules.finish(entry, None if undated else date.today())
     return _commit_detail(db, entry)
 
 
@@ -305,71 +296,76 @@ def drop(db: Session, user: User, entry_id: int) -> schemas.EntryDetail:
 
 def next_episode(db: Session, user: User, entry_id: int) -> schemas.EntryDetail:
     entry = library.find_entry(db, user, entry_id)
-    rules.next_episode(entry)
+    rules.next_episode(entry, date.today())
     return _commit_detail(db, entry)
 
 
 def next_chapter(db: Session, user: User, entry_id: int) -> schemas.EntryDetail:
     entry = library.find_entry(db, user, entry_id)
-    rules.next_chapter(entry)
+    rules.next_chapter(entry, date.today())
     return _commit_detail(db, entry)
 
 
-# ── sessions ─────────────────────────────────────────────────────────────────
+# ── viewings ─────────────────────────────────────────────────────────────────
 
 
-def _check_single_open(
-    entry: LibraryEntry, body: schemas.SessionIn, editing_id: int | None = None
-) -> None:
-    if body.finished_on is not None or body.undated:
-        return
-    other_open = [
-        s
-        for s in entry.sessions
-        if s.finished_on is None and not s.undated and s.id != editing_id
-    ]
-    if other_open:
-        raise ConflictError(OPEN_SESSION_EXISTS)
+def _find_viewing(entry: LibraryEntry, viewing_id: int) -> Viewing:
+    viewing = next((v for v in entry.viewings if v.id == viewing_id), None)
+    if viewing is None:
+        raise NotFoundError("Viewing not found")
+    return viewing
 
 
-def _find_session(entry: LibraryEntry, session_id: int) -> ReadingSession:
-    session = next((s for s in entry.sessions if s.id == session_id), None)
-    if session is None:
-        raise NotFoundError("Session not found")
-    return session
+def _episodes_to_view(
+    entry: LibraryEntry, body: schemas.ViewingIn
+) -> list[rules.Episode]:
+    if not body.episodes:
+        raise InvalidError(EPISODES_REQUIRED)
+    episodes = [(e.season, e.episode) for e in body.episodes]
+    for season, episode in episodes:
+        count = rules.episodes_in_season(entry, season)
+        if count is not None and episode > count:
+            raise InvalidError(f"Season {season} has {count} episodes")
+    if body.with_earlier:
+        episodes += rules.unseen_before(entry, max(episodes))
+    return episodes
 
 
-def add_session(
-    db: Session, user: User, entry_id: int, body: schemas.SessionIn
+def add_viewing(
+    db: Session, user: User, entry_id: int, body: schemas.ViewingIn
 ) -> schemas.EntryDetail:
+    """A film or book finished, episodes watched or chapters read, on a day or
+    an unknown one."""
     entry = library.find_entry(db, user, entry_id)
-    _check_single_open(entry, body)
-    entry.sessions.append(
-        ReadingSession(
-            started_on=body.started_on,
-            finished_on=body.finished_on,
-            undated=body.undated,
-        )
-    )
+    media_type = entry.media_item.type
+    if body.episodes and media_type != MediaType.series:
+        raise InvalidError(EPISODES_SERIES_ONLY)
+    if body.chapter is not None and media_type != MediaType.webtoon:
+        raise InvalidError(CHAPTER_WEBTOONS_ONLY)
+    if media_type == MediaType.series:
+        rules.view_episodes(entry, _episodes_to_view(entry, body), body.viewed_on)
+    elif media_type == MediaType.webtoon:
+        if body.chapter is None:
+            raise InvalidError(CHAPTER_REQUIRED)
+        rules.view_chapters(entry, body.chapter, body.viewed_on)
+    else:
+        rules.view_whole(entry, body.viewed_on)
     return _commit_detail(db, entry)
 
 
-def update_session(
-    db: Session, user: User, entry_id: int, session_id: int, body: schemas.SessionIn
+def update_viewing(
+    db: Session, user: User, entry_id: int, viewing_id: int, body: schemas.ViewingUpdate
 ) -> schemas.EntryDetail:
     entry = library.find_entry(db, user, entry_id)
-    session = _find_session(entry, session_id)
-    _check_single_open(entry, body, editing_id=session.id)
-    session.started_on, session.finished_on = body.started_on, body.finished_on
-    session.undated = body.undated
+    _find_viewing(entry, viewing_id).viewed_on = body.viewed_on
     return _commit_detail(db, entry)
 
 
-def delete_session(
-    db: Session, user: User, entry_id: int, session_id: int
+def delete_viewing(
+    db: Session, user: User, entry_id: int, viewing_id: int
 ) -> schemas.EntryDetail:
     entry = library.find_entry(db, user, entry_id)
-    entry.sessions.remove(_find_session(entry, session_id))
+    rules.remove_viewing(entry, _find_viewing(entry, viewing_id))
     return _commit_detail(db, entry)
 
 

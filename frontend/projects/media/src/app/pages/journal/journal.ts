@@ -1,15 +1,22 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon, LanguageService } from '@shared';
 
-import { TYPES, TYPE_ICON, TYPE_LABEL, TYPE_PLURAL, isRead } from '../../media/labels';
+import {
+  TYPES,
+  TYPE_ICON,
+  TYPE_LABEL,
+  TYPE_PLURAL,
+  chaptersLabel,
+  episodesLabel,
+  isRead,
+} from '../../media/labels';
 import { LocalTitlePipe } from '../../media/local-title';
 import { MediaApi, errorMessage } from '../../media/media-api';
-import { JournalEntry, JournalEvent, MediaType } from '../../media/models';
+import { JournalEntry, MediaType } from '../../media/models';
 import { Poster } from '../../ui/poster';
 
 interface Group {
@@ -19,22 +26,13 @@ interface Group {
 }
 
 /**
- * What was started and finished in a month or a year. The period and filters
+ * What was read and watched in a month or a year, one line per title and day. The period and filters
  * live in the URL: `?year=2026&month=11` (no `month` = the whole year); no
  * `year` = the current month.
  */
 @Component({
   selector: 'ab-journal',
-  imports: [
-    DatePipe,
-    DecimalPipe,
-    FormsModule,
-    Icon,
-    LocalTitlePipe,
-    Poster,
-    RouterLink,
-    TranslatePipe,
-  ],
+  imports: [DatePipe, DecimalPipe, Icon, LocalTitlePipe, Poster, RouterLink, TranslatePipe],
   templateUrl: './journal.html',
 })
 export class Journal {
@@ -46,7 +44,6 @@ export class Journal {
   /** 1-12, or null for the year view. */
   protected readonly month = signal<number | null>(null);
   protected readonly type = signal<MediaType | ''>('');
-  protected readonly event = signal<JournalEvent | ''>('');
 
   protected readonly events = signal<JournalEntry[] | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -54,7 +51,6 @@ export class Journal {
   protected readonly types = TYPES;
   protected readonly typePlural = TYPE_PLURAL;
   protected readonly typeLabel = TYPE_LABEL;
-  protected readonly isRead = isRead;
   protected readonly icon = TYPE_ICON;
 
   /** First day of the period, for the heading's date pipe. */
@@ -77,8 +73,7 @@ export class Journal {
   protected readonly finished = computed(() => {
     const counts = new Map<MediaType, number>();
     for (const e of this.events() ?? []) {
-      if (e.event === 'finished')
-        counts.set(e.entry.item.type, (counts.get(e.entry.item.type) ?? 0) + 1);
+      if (e.finished) counts.set(e.entry.item.type, (counts.get(e.entry.item.type) ?? 0) + 1);
     }
     return TYPES.filter((t) => counts.has(t)).map((t) => ({ type: t, count: counts.get(t)! }));
   });
@@ -97,8 +92,6 @@ export class Journal {
       }
       const type = params.get('type') as MediaType | null;
       this.type.set(type && TYPES.includes(type) ? type : '');
-      const event = params.get('event');
-      this.event.set(event === 'started' || event === 'finished' ? event : '');
       this.load();
     });
   }
@@ -110,13 +103,25 @@ export class Journal {
           year: this.year(),
           month: this.month(),
           type: this.type() || null,
-          event: this.event() || null,
         }),
       );
       this.error.set(null);
     } catch (e) {
       this.error.set(errorMessage(e));
     }
+  }
+
+  /** The day's episodes or chapters, or what was done to the whole. */
+  protected part(e: JournalEntry): string | null {
+    if (e.episodes.length) return episodesLabel(e.episodes);
+    return e.chapters ? chaptersLabel(e.chapters) : null;
+  }
+
+  /** "Finished" when a series or webtoon ends that day, "Read" / "Watched" for the rest. */
+  protected finishedLabel(e: JournalEntry): string {
+    const { type } = e.entry.item;
+    if (type === 'series' || type === 'webtoon') return 'journal.ended';
+    return isRead(type) ? 'journal.finished.book' : 'journal.finished.watch';
   }
 
   private go(changes: { year?: number; month?: number | null }): void {
@@ -128,18 +133,13 @@ export class Journal {
         year,
         month: month ?? null,
         type: this.type() || null,
-        event: this.event() || null,
       },
     });
   }
 
-  protected apply(): void {
-    this.go({});
-  }
-
   protected setType(type: MediaType | ''): void {
     this.type.set(type);
-    this.apply();
+    this.go({});
   }
 
   protected showYear(): void {

@@ -38,7 +38,7 @@ describe('Dialogs', () => {
     expect(dialog().open).toBe(true);
     expect(el.querySelector('.dialog-title')?.textContent).toBe('Retirer de la bibliothèque');
     expect(el.querySelector('.dialog-message')?.textContent).toBe(
-      'Retirer « Dune » de votre bibliothèque ? Ses sessions, sa note et ses notes seront supprimées.',
+      'Retirer « Dune » de votre bibliothèque ? Ses dates, sa note et ses notes seront supprimées.',
     );
     expect(cancelButton().textContent?.trim()).toBe('Annuler');
     expect(confirmButton().textContent?.trim()).toBe('Retirer');

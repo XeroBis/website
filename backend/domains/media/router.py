@@ -1,4 +1,4 @@
-"""`/api/media`: search, library, sessions and covers.
+"""`/api/media`: search, library, viewings and covers.
 
 Every route needs the `media` app (`require_app`), and every library route is
 scoped to the current user: anyone else's entry is a 404.
@@ -187,7 +187,7 @@ def delete_entry(
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    """Deletes the entry and its sessions; the catalog item stays."""
+    """Deletes the entry and its viewings; the catalog item stays."""
     with _http_errors():
         editing.delete_entry(db, user, entry_id)
 
@@ -247,49 +247,49 @@ def next_chapter(
         return editing.next_chapter(db, user, entry_id)
 
 
-# ── sessions ─────────────────────────────────────────────────────────────────
+# ── viewings ─────────────────────────────────────────────────────────────────
 
 
 @router.post(
-    "/library/{entry_id}/sessions",
+    "/library/{entry_id}/viewings",
     response_model=schemas.EntryDetail,
     status_code=status.HTTP_201_CREATED,
 )
-def add_session(
+def add_viewing(
     entry_id: int,
-    body: schemas.SessionIn,
+    body: schemas.ViewingIn,
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
     with _http_errors():
-        return editing.add_session(db, user, entry_id, body)
+        return editing.add_viewing(db, user, entry_id, body)
 
 
 @router.put(
-    "/library/{entry_id}/sessions/{session_id}", response_model=schemas.EntryDetail
+    "/library/{entry_id}/viewings/{viewing_id}", response_model=schemas.EntryDetail
 )
-def update_session(
+def update_viewing(
     entry_id: int,
-    session_id: int,
-    body: schemas.SessionIn,
+    viewing_id: int,
+    body: schemas.ViewingUpdate,
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
     with _http_errors():
-        return editing.update_session(db, user, entry_id, session_id, body)
+        return editing.update_viewing(db, user, entry_id, viewing_id, body)
 
 
 @router.delete(
-    "/library/{entry_id}/sessions/{session_id}", response_model=schemas.EntryDetail
+    "/library/{entry_id}/viewings/{viewing_id}", response_model=schemas.EntryDetail
 )
-def delete_session(
+def delete_viewing(
     entry_id: int,
-    session_id: int,
+    viewing_id: int,
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
     with _http_errors():
-        return editing.delete_session(db, user, entry_id, session_id)
+        return editing.delete_viewing(db, user, entry_id, viewing_id)
 
 
 # ── series ───────────────────────────────────────────────────────────────────
@@ -352,13 +352,12 @@ def journal(
     year: int = Query(ge=1, le=9999),
     month: int | None = Query(default=None, ge=1, le=12),
     type: MediaType | None = None,
-    event: schemas.JournalEvent | None = None,
     user: User = Depends(media_user),
     db: Session = Depends(get_db),
 ):
-    """Each session's start and finish inside the month (or the whole year),
-    newest first."""
-    return library.journal(db, user, year=year, month=month, type=type, event=event)
+    """What was read or watched inside the month (or the whole year), one line
+    per entry and day, newest first."""
+    return library.journal(db, user, year=year, month=month, type=type)
 
 
 # ── covers ───────────────────────────────────────────────────────────────────

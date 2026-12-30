@@ -85,70 +85,14 @@ def test_manual_add_fields(add_manual):
     assert e["owned"] is False
 
 
-# ── sessions ----------------------------------------------------------------
+# ── deletion ----------------------------------------------------------------
 
 
-def test_add_past_session_and_edit_it(client, add_manual):
-    entry_id = add_manual()["id"]
-    r = client.post(
-        f"/api/media/library/{entry_id}/sessions",
-        json={"started_on": "2019-01-02", "finished_on": "2019-02-03"},
-    )
-    assert r.status_code == 201
-    session_id = r.json()["sessions"][0]["id"]
-    assert r.json()["last_finished_on"] == "2019-02-03"
-
-    r = client.put(
-        f"/api/media/library/{entry_id}/sessions/{session_id}",
-        json={"started_on": None, "finished_on": "2018-05-05"},
-    )
-    assert r.json()["sessions"][0]["started_on"] is None
-
-    r = client.delete(f"/api/media/library/{entry_id}/sessions/{session_id}")
-    assert r.status_code == 200
-    assert r.json()["sessions"] == []
-
-
-def test_session_cannot_finish_before_it_starts(client, add_manual):
-    entry_id = add_manual()["id"]
-    r = client.post(
-        f"/api/media/library/{entry_id}/sessions",
-        json={"started_on": "2020-05-02", "finished_on": "2020-05-01"},
-    )
-    assert r.status_code == 422
-
-
-def test_only_one_open_session(client, add_manual):
-    entry_id = add_manual()["id"]
-    open_one = client.post(f"/api/media/library/{entry_id}/start").json()["sessions"][0]
-    r = client.post(
-        f"/api/media/library/{entry_id}/sessions", json={"started_on": "2020-01-01"}
-    )
-    assert r.status_code == 409
-
-    past = client.post(
-        f"/api/media/library/{entry_id}/sessions",
-        json={"started_on": "2020-01-01", "finished_on": "2020-01-10"},
-    ).json()
-    past_id = next(s["id"] for s in past["sessions"] if s["id"] != open_one["id"])
-    r = client.put(
-        f"/api/media/library/{entry_id}/sessions/{past_id}",
-        json={"started_on": "2020-01-01", "finished_on": None},
-    )
-    assert r.status_code == 409
-    # Re-saving the open session itself is fine.
-    r = client.put(
-        f"/api/media/library/{entry_id}/sessions/{open_one['id']}",
-        json={"started_on": "2026-01-01", "finished_on": None},
-    )
-    assert r.status_code == 200
-
-
-def test_delete_entry_removes_sessions_keeps_catalog(client, web):
+def test_delete_entry_removes_viewings_keeps_catalog(client, web):
     tmdb_film(web, 603)
     body = {"source": "tmdb", "external_id": "603", "type": "film"}
     entry = client.post("/api/media/library/from-search", json=body).json()
-    client.post(f"/api/media/library/{entry['id']}/start")
+    client.post(f"/api/media/library/{entry['id']}/finish")
 
     assert client.delete(f"/api/media/library/{entry['id']}").status_code == 204
     assert client.get(f"/api/media/library/{entry['id']}").status_code == 404
@@ -158,7 +102,7 @@ def test_delete_entry_removes_sessions_keeps_catalog(client, web):
     again = client.post("/api/media/library/from-search", json=body)
     assert again.status_code == 201
     assert again.json()["item"]["id"] == entry["item"]["id"]
-    assert again.json()["sessions"] == []
+    assert again.json()["viewings"] == []
 
 
 # ── list, filters, sort -----------------------------------------------------
@@ -181,12 +125,15 @@ def test_filters_and_sort(client, add_manual):
     client.patch(f"/api/media/library/{c['id']}", json={"rating": 9})
     client.post(f"/api/media/library/{b['id']}/start")
     client.post(
-        f"/api/media/library/{a['id']}/sessions",
-        json={"started_on": "2020-01-01", "finished_on": "2020-01-02"},
+        f"/api/media/library/{a['id']}/viewings",
+        json={"viewed_on": "2020-01-02"},
     )
     client.post(
-        f"/api/media/library/{c['id']}/sessions",
-        json={"started_on": "2021-01-01", "finished_on": "2021-01-02"},
+        f"/api/media/library/{c['id']}/viewings",
+        json={
+            "viewed_on": "2021-01-02",
+            "episodes": [{"season": 1, "episode": 1}],
+        },
     )
 
     assert _titles(client) == ["charlie", "Bravo", "Alpha"]
@@ -196,7 +143,7 @@ def test_filters_and_sort(client, add_manual):
     assert _titles(client, sort="finished") == ["charlie", "Alpha", "Bravo"]
 
     assert _titles(client, type="film") == ["Bravo"]
-    assert _titles(client, status="in_progress") == ["Bravo"]
+    assert _titles(client, status="in_progress") == ["charlie", "Bravo"]
     assert _titles(client, owned="true") == ["Alpha"]
     assert _titles(client, owned="false") == ["charlie", "Bravo"]
     assert _titles(client, shelf="books") == ["Alpha"]

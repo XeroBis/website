@@ -1,0 +1,114 @@
+<h2 class="section-title">{{ 'entry.chapters' | translate }}</h2>
+<form
+  class="up-to"
+  (submit)="$event.preventDefault(); read(chapter.value, day.value); chapter.value = ''"
+>
+  <label for="up-to-chapter">{{ 'entry.upToChapter' | translate }}</label>
+  <input
+    #chapter
+    class="field"
+    id="up-to-chapter"
+    type="number"
+    required
+    max="9999"
+    [min]="current() + 1"
+  />
+  <label for="read-on">{{ 'entry.on' | translate }}</label>
+  <input
+    #day
+    class="field day"
+    id="read-on"
+    type="date"
+    required
+    [min]="firstDay"
+    [max]="today()"
+    [value]="today()"
+  />
+  <button type="submit" class="btn soft" [disabled]="busy()">
+    {{ 'entry.markRead' | translate }}
+  </button>
+</form>
+
+@if (blocks().length) {
+  <ul class="blocks">
+    @for (b of blocks(); track b.first) {
+      <li>
+        <span class="range">{{ 'entry.range' | translate: b }}</span>
+        <span class="bar" aria-hidden="true"><span [style.width.%]="b.percent"></span></span>
+        <span class="progress-text">
+          @if (b.finished; as f) {
+            @if (f.viewed_on) {
+              {{
+                'entry.blockRead'
+                  | translate: { date: f.viewed_on | date: 'd MMM y' : undefined : lang() }
+              }}
+            } @else {
+              {{ 'entry.blockReadNoDate' | translate }}
+            }
+          } @else if (b.read) {
+            {{ 'entry.readOf' | translate: { count: current(), total: b.last } }}
+          } @else {
+            {{ 'entry.notRead' | translate }}
+          }
+        </span>
+      </li>
+    }
+  </ul>
+}
+
+@if (readings().length) {
+  <h3 class="section-title readings-title">
+    {{ 'entry.readings' | translate }} <small>{{ readings().length }}</small>
+  </h3>
+  <ul class="dates">
+    @for (r of shown(); track r.viewing.id) {
+      <li data-testid="reading">
+        <input
+          #readOn
+          class="field day"
+          type="date"
+          [min]="firstDay"
+          [max]="today()"
+          [value]="r.viewing.viewed_on ?? ''"
+          [attr.aria-label]="'entry.date' | translate"
+          (change)="setDay(r.viewing, readOn.value)"
+        />
+        <span class="what">{{
+          (r.first === r.last ? 'entry.chapterNumber' : 'entry.chapterRange') | translate: r
+        }}</span>
+        @if (r.viewing.run !== entry().run) {
+          <span class="muted">{{
+            (r.viewing.run === 1 ? 'entry.readFirst' : 'entry.readNth')
+              | translate: { n: r.viewing.run }
+          }}</span>
+        }
+        @if (r.viewing.viewed_on === null) {
+          <span class="muted">{{ 'entry.dateUnknown' | translate }}</span>
+        } @else {
+          <button
+            type="button"
+            class="btn ghost small"
+            [disabled]="busy()"
+            (click)="update(r.viewing, null)"
+          >
+            {{ 'entry.noDate' | translate }}
+          </button>
+        }
+        <button
+          type="button"
+          class="btn danger small end"
+          [disabled]="busy()"
+          [attr.aria-label]="'entry.deleteDate' | translate"
+          (click)="remove(r.viewing)"
+        >
+          <ab-icon name="x" />
+        </button>
+      </li>
+    }
+  </ul>
+  @if (readings().length > shown().length) {
+    <button type="button" class="btn ghost small" (click)="showAll.set(true)">
+      {{ 'entry.showAll' | translate: { count: readings().length } }}
+    </button>
+  }
+}

@@ -1,4 +1,4 @@
-"""Tables in the `media` schema: shared catalog, per-user library, sessions and
+"""Tables in the `media` schema: shared catalog, per-user library, viewings and
 cached covers (see data-model.md `media`)."""
 
 import enum
@@ -165,10 +165,9 @@ class LibraryEntry(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # Books only: a paper copy (always false for films and series).
     owned: Mapped[bool] = mapped_column(default=False, server_default=false())
-    current_season: Mapped[int | None] = mapped_column(SmallInteger)
-    current_episode: Mapped[int | None] = mapped_column(SmallInteger)
-    # Webtoons only: last chapter read (0 = none yet).
-    current_chapter: Mapped[int | None] = mapped_column(SmallInteger)
+    # Which time through a series or webtoon this is: watching it again starts
+    # run 2, and progress only counts that run's viewings. Always 1 otherwise.
+    run: Mapped[int] = mapped_column(SmallInteger, default=1, server_default=text("1"))
     # Books only: the user's series and the volume number in it.
     series_id: Mapped[int | None] = mapped_column(
         ForeignKey("media.book_series.id", ondelete="SET NULL"), index=True
@@ -183,30 +182,26 @@ class LibraryEntry(Base):
 
     media_item: Mapped[MediaItem] = relationship(lazy="joined")
     series: Mapped[BookSeries | None] = relationship(lazy="joined")
-    sessions: Mapped[list[ReadingSession]] = relationship(
+    viewings: Mapped[list[Viewing]] = relationship(
         back_populates="entry",
         cascade="all, delete-orphan",
         passive_deletes=True,
-        # Open session first, then most recently finished, undated ones last.
-        order_by="(ReadingSession.undated, "
-        "ReadingSession.finished_on.desc().nulls_first(), "
-        "ReadingSession.started_on.desc().nulls_last(), ReadingSession.id.desc())",
+        # Latest first, unknown dates last.
+        order_by="(Viewing.run.desc(), Viewing.viewed_on.desc().nulls_last(), "
+        "Viewing.season.desc(), Viewing.episode.desc(), Viewing.chapter.desc(), "
+        "Viewing.id.desc())",
     )
 
 
-class ReadingSession(Base):
-    """One read / watch of an entry (also used for films and series)."""
+class Viewing(Base):
+    """Something finished on a day: a film, a book, one episode, or a webtoon's
+    chapters up to `chapter`. A series or webtoon row with neither is the whole
+    of it, finished without its episodes or chapters being known."""
 
-    __tablename__ = "reading_sessions"
+    __tablename__ = "viewings"
     __table_args__ = (
-        # At most one open session per entry.
-        Index(
-            "uq_reading_sessions_one_open",
-            "library_entry_id",
-            unique=True,
-            postgresql_where=text("finished_on IS NULL AND NOT undated"),
-        ),
-        CheckConstraint("NOT undated OR finished_on IS NULL", name="undated"),
+        CheckConstraint("(season IS NULL) = (episode IS NULL)", name="episode"),
+        CheckConstraint("chapter IS NULL OR episode IS NULL", name="one_kind"),
         {"schema": "media"},
     )
 
@@ -214,9 +209,14 @@ class ReadingSession(Base):
     library_entry_id: Mapped[int] = mapped_column(
         ForeignKey("media.library_entries.id", ondelete="CASCADE"), index=True
     )
-    started_on: Mapped[date | None]
-    finished_on: Mapped[date | None]
-    # Finished, but when is unknown (finished_on stays null).
-    undated: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Null = seen, but when is unknown.
+    viewed_on: Mapped[date | None]
+    run: Mapped[int] = mapped_column(SmallInteger, default=1, server_default=text("1"))
+    # Series only.
+    season: Mapped[int | None] = mapped_column(SmallInteger)
+    episode: Mapped[int | None] = mapped_column(SmallInteger)
+    # Webtoons only: the last chapter read that day; the first one follows the
+    # previous row's.
+    chapter: Mapped[int | None] = mapped_column(SmallInteger)
 
-    entry: Mapped[LibraryEntry] = relationship(back_populates="sessions")
+    entry: Mapped[LibraryEntry] = relationship(back_populates="viewings")

@@ -23,9 +23,9 @@ ROUTES = [
     ("POST", "/library/{id}/drop"),
     ("POST", "/library/{id}/next-episode"),
     ("POST", "/library/{id}/next-chapter"),
-    ("POST", "/library/{id}/sessions"),
-    ("PUT", "/library/{id}/sessions/{sid}"),
-    ("DELETE", "/library/{id}/sessions/{sid}"),
+    ("POST", "/library/{id}/viewings"),
+    ("PUT", "/library/{id}/viewings/{vid}"),
+    ("DELETE", "/library/{id}/viewings/{vid}"),
     ("GET", "/items/{item}/cover"),
 ]
 UNSAFE = [(m, p) for m, p in ROUTES if m != "GET"]
@@ -33,7 +33,7 @@ UNSAFE = [(m, p) for m, p in ROUTES if m != "GET"]
 
 @pytest.fixture
 def entry(client, web) -> dict:
-    """The client's film, finished (so it has a session) with a cover."""
+    """The client's film, finished (so it has a viewing) with a cover."""
     tmdb_film(web, 603)
     e = client.post(f"{URL}/library/from-search", json=FILM).json()
     return client.post(f"{URL}/library/{e['id']}/finish").json()
@@ -41,7 +41,7 @@ def entry(client, web) -> dict:
 
 def _url(path: str, entry: dict) -> str:
     return URL + path.format(
-        id=entry["id"], sid=entry["sessions"][0]["id"], item=entry["item"]["id"]
+        id=entry["id"], vid=entry["viewings"][0]["id"], item=entry["item"]["id"]
     )
 
 
@@ -113,9 +113,3 @@ def test_search_validation(client):
         client.get(f"{URL}/search", params={"type": "book", "q": "x" * 201}).status_code
         == 422
     )
-
-
-def test_season_and_episode_are_for_series_only(client, add_manual):
-    film = add_manual(type="film")
-    r = client.patch(f"{URL}/library/{film['id']}", json={"current_season": 2})
-    assert r.status_code == 422

@@ -25,12 +25,22 @@ describe('QuickActions', () => {
 
   it.each([
     ['a wanted book', entry({ item: { ...SERIES, type: 'book' } }), 'Commencer la lecture'],
-    ['a dropped film', entry({ status: 'dropped' }), 'Reprendre'],
+    ['a wanted film', entry(), "Vu aujourd'hui"],
+    ['a dropped film', entry({ status: 'dropped' }), "Vu aujourd'hui"],
+    ['a dropped series', entry({ item: SERIES, status: 'dropped' }), 'Reprendre'],
     ['a film in progress', entry({ status: 'in_progress' }), 'Terminer'],
-    ['a series in progress', entry({ item: SERIES, status: 'in_progress' }), '+1 épisode'],
     [
-      'a series at its last known episode',
-      entry({ item: SERIES, status: 'in_progress', at_last_known_episode: true }),
+      'a series in progress',
+      entry({
+        item: SERIES,
+        status: 'in_progress',
+        next_episode: { season: 1, episode: 1 },
+      }),
+      '+1 épisode',
+    ],
+    [
+      'a series with no known episode left',
+      entry({ item: SERIES, status: 'in_progress' }),
       'Terminer',
     ],
     ['a wanted webtoon', entry({ item: WEBTOON }), 'Commencer la lecture'],
@@ -45,13 +55,24 @@ describe('QuickActions', () => {
   });
 
   it('emits the updated entry, or shows the error', async () => {
-    const fixture = await render(entry({ item: SERIES, status: 'in_progress' }));
+    const fixture = await render(
+      entry({
+        item: SERIES,
+        status: 'in_progress',
+        next_episode: { season: 1, episode: 1 },
+      }),
+    );
     const changed = vi.fn();
     fixture.componentInstance.changed.subscribe(changed);
     const el = fixture.nativeElement as HTMLElement;
 
     el.querySelector('button')!.click();
-    const updated = entry({ item: SERIES, status: 'in_progress', current_episode: 1 });
+    const updated = entry({
+      item: SERIES,
+      status: 'in_progress',
+      current_episode: 1,
+      next_episode: { season: 1, episode: 2 },
+    });
     http.expectOne({ method: 'POST', url: '/api/media/library/3/next-episode' }).flush(updated);
     await settle();
     expect(changed).toHaveBeenCalledWith(updated);

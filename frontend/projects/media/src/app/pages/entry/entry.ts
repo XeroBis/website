@@ -7,37 +7,29 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon, IconName, LanguageService, httpStatus } from '@shared';
 
-import {
-  TYPE_ICON,
-  TYPE_LABEL,
-  chapterLabel,
-  episodeLabel,
-  hue,
-  isRead,
-  progressPercent,
-  shelfUrl,
-  statusLabel,
-} from '../../media/labels';
+import { TYPE_ICON, TYPE_LABEL, hue, isRead, shelfUrl, statusLabel } from '../../media/labels';
 import { LocalSynopsisPipe, LocalTitlePipe, localTitle } from '../../media/local-title';
 import { normalizeIsbn } from '../../media/isbn';
 import { MediaApi, errorMessage } from '../../media/media-api';
 import {
   BookSeries,
   EntryDetail,
+  EntryRequest,
   EntryUpdate,
-  MediaType,
   QuickAction,
-  Session,
 } from '../../media/models';
 import { Poster } from '../../ui/poster';
 import { StarRating } from '../../ui/star-rating';
 import { Dialogs } from '../../ui/dialogs';
+import { today } from '../../media/days';
+import { Chapters } from './chapters';
+import { Dates } from './dates';
+import { Episodes } from './episodes';
 
 interface StatusButton {
-  action: QuickAction;
-  /** Finish with the date unknown. */
-  undated?: boolean;
+  request: EntryRequest;
   label: string;
+  params?: object;
   icon?: IconName;
   style: '' | 'soft' | 'ghost';
 }
@@ -55,8 +47,11 @@ interface DetailsDraft {
 @Component({
   selector: 'ab-entry',
   imports: [
-    Icon,
+    Chapters,
     DatePipe,
+    Dates,
+    Episodes,
+    Icon,
     FormsModule,
     RouterLink,
     Poster,
@@ -82,8 +77,6 @@ export class EntryPage {
   protected readonly busy = signal(false);
   protected readonly notes = signal('');
   protected readonly notesSaved = signal(false);
-  protected readonly newStart = signal('');
-  protected readonly newFinish = signal('');
   /** The cover editor (file or URL) under the cover. */
   protected readonly coverOpen = signal(false);
   protected readonly coverUrl = signal('');
@@ -119,93 +112,165 @@ export class EntryPage {
     const e = this.entry();
     return e ? hue(e.item) : 0;
   });
-  /** "S1 · E3" (series) or "Ch. 12" (webtoons). */
-  protected readonly episode = computed(() => {
-    const e = this.entry();
-    return e ? (episodeLabel(e) ?? chapterLabel(e)) : null;
-  });
   /** Books and webtoons are read, films and series watched (labels). */
   protected readonly reading = computed(() => {
     const e = this.entry();
     return e ? isRead(e.item.type) : false;
   });
-  protected readonly percent = computed(() => {
+  /** A series' or webtoon's figures: how much there is, seen and left. */
+  protected readonly counts = computed((): { label: string; value: number; seen?: boolean }[] => {
     const e = this.entry();
-    return e ? progressPercent(e) : null;
+    if (e?.item.type === 'webtoon') {
+      const total = e.item.chapter_count;
+      const read = e.current_chapter ?? 0;
+      return [
+        ...(total ? [{ label: 'entry.count.chapters', value: total }] : []),
+        { label: total ? 'entry.count.read' : 'entry.count.chaptersRead', value: read, seen: true },
+        ...(total ? [{ label: 'entry.count.left', value: Math.max(0, total - read) }] : []),
+      ];
+    }
+    if (e?.item.type !== 'series') return [];
+    const seasons = e.item.season_episode_counts?.length;
+    const watched = new Set(
+      e.viewings
+        .filter((v) => v.run === e.run && v.episode !== null)
+        .map((v) => `${v.season}-${v.episode}`),
+    ).size;
+    return [
+      ...(seasons
+        ? [
+            {
+              label: seasons === 1 ? 'entry.count.season' : 'entry.count.seasons',
+              value: seasons,
+            },
+          ]
+        : []),
+      ...(e.progress ? [{ label: 'entry.count.episodes', value: e.progress.total }] : []),
+      { label: 'entry.count.watched', value: watched, seen: true },
+      ...(e.progress
+        ? [{ label: 'entry.count.left', value: e.progress.total - e.progress.watched }]
+        : []),
+    ];
   });
-  /** The "of N" after the episode or chapter: the season's episodes, or the webtoon's chapters. */
-  protected readonly seasonCount = computed(() => {
-    const e = this.entry();
-    if (e?.item.type === 'webtoon') return e.item.chapter_count;
-    const counts = e?.item.season_episode_counts;
-    if (!e || !counts || e.current_season === null) return null;
-    return counts[e.current_season - 1] ?? null;
-  });
+  /** A series or webtoon recorded as a whole, without its episodes or chapters. */
+  protected readonly hasWhole = computed(
+    () => this.entry()?.viewings.some((v) => v.episode === null && v.chapter === null) ?? false,
+  );
 
   protected readonly buttons = computed((): StatusButton[] => {
     const e = this.entry();
-    if (!e) return [];
-    const book = isRead(e.item.type);
-    const series = e.item.type === 'series';
-    const webtoon = e.item.type === 'webtoon';
-    switch (e.status) {
-      case 'want':
-        return [
-          {
-            action: 'start',
-            label: book ? 'action.startReading' : 'action.start',
-            icon: 'play',
-            style: '',
-          },
-          {
-            action: 'finish',
-            label: book ? 'action.readToday' : 'action.watchedToday',
-            icon: 'check',
-            style: 'soft',
-          },
-          {
-            action: 'finish',
-            undated: true,
-            label: book ? 'action.readUndated' : 'action.watchedUndated',
-            icon: 'check',
-            style: 'soft',
-          },
-          { action: 'drop', label: 'action.notForMe', style: 'ghost' },
-        ];
-      case 'in_progress': {
-        const next: StatusButton[] =
-          series && !e.at_last_known_episode
-            ? [{ action: 'next-episode', label: 'action.nextEpisode', style: '' }]
-            : webtoon
-              ? [{ action: 'next-chapter', label: 'action.nextChapter', style: '' }]
-              : [];
-        return [
-          ...next,
-          {
-            action: 'finish',
-            label: 'action.finish',
-            icon: 'check',
-            style: next.length ? 'soft' : '',
-          },
-          { action: 'drop', label: 'action.drop', style: 'ghost' },
-        ];
+    if (!e || e.status === 'done') return e ? [this.again(e)] : [];
+    const { type } = e.item;
+    const read = isRead(type);
+    const act =
+      (action: QuickAction, undated = false) =>
+      () =>
+        this.api.act(e.id, action, undated);
+    const next = this.next(e);
+    const start: StatusButton[] =
+      type === 'book' && e.status !== 'in_progress'
+        ? [
+            {
+              request: act('start'),
+              label: e.status === 'want' ? 'action.startReading' : 'action.resume',
+              icon: 'play',
+              style: '',
+            },
+          ]
+        : [];
+    // With a known end, a series or webtoon finishes with its last episode or chapter.
+    const endless = e.progress === null || (type === 'series' && !e.next_episode);
+    const finish: StatusButton[] = [];
+    if (e.status === 'in_progress') {
+      if (endless) {
+        finish.push({
+          request: act('finish'),
+          label: 'action.finish',
+          icon: 'check',
+          style: next.length ? 'soft' : '',
+        });
       }
-      case 'done':
-        return [
-          {
-            action: 'start',
-            label: book ? 'action.readAgain' : 'action.watchAgain',
-            icon: 'again',
-            style: '',
-          },
-        ];
-      case 'dropped':
-        return [
-          { action: 'start', label: 'action.resume', icon: 'play', style: '' },
-          { action: 'finish', label: 'action.finish', icon: 'check', style: 'soft' },
-        ];
+    } else {
+      if (type === 'film' || type === 'book') {
+        finish.push({
+          request: act('finish'),
+          label: read ? 'action.readToday' : 'action.watchedToday',
+          icon: 'check',
+          style: start.length ? 'soft' : '',
+        });
+      }
+      finish.push({
+        request: act('finish', true),
+        label: next.length
+          ? read
+            ? 'action.allReadUndated'
+            : 'action.allWatchedUndated'
+          : read
+            ? 'action.readUndated'
+            : 'action.watchedUndated',
+        icon: 'check',
+        style: 'soft',
+      });
     }
+    const drop: StatusButton[] =
+      e.status === 'dropped'
+        ? []
+        : [
+            {
+              request: act('drop'),
+              label: e.status === 'want' ? 'action.notForMe' : 'action.drop',
+              style: 'ghost',
+            },
+          ];
+    return [...next, ...start, ...finish, ...drop];
   });
+
+  /** The next episode or chapter, seen today. */
+  private next(e: EntryDetail): StatusButton[] {
+    if (e.item.type === 'series' && e.next_episode) {
+      const episode = e.next_episode;
+      return [
+        {
+          request: () => this.api.addViewing(e.id, { viewed_on: today(), episodes: [episode] }),
+          label: 'action.episodeToday',
+          params: episode,
+          icon: 'check',
+          style: '',
+        },
+      ];
+    }
+    if (e.item.type === 'webtoon') {
+      const chapter = (e.current_chapter ?? 0) + 1;
+      return [
+        {
+          request: () => this.api.addViewing(e.id, { viewed_on: today(), chapter }),
+          label: 'action.chapterToday',
+          params: { chapter },
+          icon: 'check',
+          style: '',
+        },
+      ];
+    }
+    return [];
+  }
+
+  /** A film takes one more date; the others start over. */
+  private again(e: EntryDetail): StatusButton {
+    if (e.item.type === 'film') {
+      return {
+        request: () => this.api.addViewing(e.id, { viewed_on: today() }),
+        label: 'action.watchedAgainToday',
+        icon: 'again',
+        style: '',
+      };
+    }
+    return {
+      request: () => this.api.act(e.id, 'start'),
+      label: isRead(e.item.type) ? 'action.readAgain' : 'action.watchAgain',
+      icon: 'again',
+      style: '',
+    };
+  }
 
   constructor() {
     effect(() => {
@@ -222,7 +287,7 @@ export class EntryPage {
     });
   }
 
-  private async run(request: () => Promise<EntryDetail>): Promise<boolean> {
+  protected async run(request: EntryRequest): Promise<boolean> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -241,11 +306,6 @@ export class EntryPage {
   private update(changes: EntryUpdate): Promise<boolean> {
     const id = this.entry()!.id;
     return this.run(() => this.api.update(id, changes));
-  }
-
-  protected act(button: StatusButton): void {
-    const id = this.entry()!.id;
-    this.run(() => this.api.act(id, button.action, button.undated));
   }
 
   private loadSeries(): void {
@@ -308,122 +368,6 @@ export class EntryPage {
 
   protected toggleOwned(): void {
     this.update({ owned: !this.entry()!.owned });
-  }
-
-  protected saveProgress(season: string, episode: string): void {
-    const s = Number(season);
-    const ep = Number(episode);
-    if (!Number.isInteger(s) || s < 1 || !Number.isInteger(ep) || ep < 0) {
-      this.error.set('entry.errorProgress');
-      return;
-    }
-    const e = this.entry()!;
-    if (s === e.current_season && ep === e.current_episode) return;
-    this.update({ current_season: s, current_episode: ep });
-  }
-
-  protected saveChapter(value: string): void {
-    const chapter = Number(value);
-    if (value.trim() === '' || !Number.isInteger(chapter) || chapter < 0 || chapter > 9999) {
-      this.error.set('entry.errorChapter');
-      return;
-    }
-    if (chapter === this.entry()!.current_chapter) return;
-    this.update({ current_chapter: chapter });
-  }
-
-  /** Checked here too so the message is in the UI language (ISO dates compare as strings). */
-  private finishesBeforeStart(started: string, finished: string): boolean {
-    if (started && finished && finished < started) {
-      this.error.set('entry.errorSessionOrder');
-      return true;
-    }
-    return false;
-  }
-
-  /** The read being edited in place (its dates as form fields). */
-  protected readonly editingId = signal<number | null>(null);
-  protected readonly editStart = signal('');
-  protected readonly editFinish = signal('');
-
-  protected editSession(session: Session): void {
-    this.editStart.set(session.started_on ?? '');
-    this.editFinish.set(session.finished_on ?? '');
-    this.editingId.set(session.id);
-  }
-
-  protected async saveEdit(session: Session): Promise<void> {
-    const started = this.editStart();
-    const finished = this.editFinish();
-    if (this.finishesBeforeStart(started, finished)) return;
-    const id = this.entry()!.id;
-    const ok = await this.run(() =>
-      this.api.updateSession(id, session.id, {
-        started_on: started || null,
-        finished_on: finished || null,
-        // A finish date makes it a dated read (the server clears it too).
-        undated: session.undated && !finished,
-      }),
-    );
-    if (ok) this.editingId.set(null);
-  }
-
-  /** "1re lecture", "2e visionnage"…: reads are numbered oldest first. */
-  protected ordinal(n: number, type: MediaType): string {
-    const kind = isRead(type) ? 'read' : 'watch';
-    return `entry.${kind}${n === 1 ? 'First' : 'Nth'}`;
-  }
-
-  /** Days from start to finish, when both are known and differ. */
-  protected days(session: Session): number | null {
-    if (!session.started_on || !session.finished_on) return null;
-    const ms = Date.parse(session.finished_on) - Date.parse(session.started_on);
-    const d = Math.round(ms / 86_400_000);
-    return d > 0 ? d : null;
-  }
-
-  protected async deleteSession(session: Session): Promise<void> {
-    const ok = await this.dialogs.confirm({
-      title: 'entry.deleteSession',
-      message: 'entry.confirmDeleteSession',
-      confirm: 'dialog.delete',
-      danger: true,
-    });
-    if (!ok) return;
-    const id = this.entry()!.id;
-    this.run(() => this.api.deleteSession(id, session.id));
-  }
-
-  /** The add form, closed behind one button until needed. */
-  protected readonly addingSession = signal(false);
-  protected readonly newUndated = signal(false);
-
-  protected openNewSession(): void {
-    this.addingSession.set(true);
-  }
-
-  protected closeNewSession(): void {
-    this.addingSession.set(false);
-    this.newStart.set('');
-    this.newFinish.set('');
-    this.newUndated.set(false);
-  }
-
-  protected async addSession(): Promise<void> {
-    const undated = this.newUndated();
-    const started = undated ? '' : this.newStart();
-    const finished = undated ? '' : this.newFinish();
-    if (this.finishesBeforeStart(started, finished)) return;
-    const id = this.entry()!.id;
-    const ok = await this.run(() =>
-      this.api.addSession(
-        id,
-        undated
-          ? { started_on: null, finished_on: null, undated: true }
-          : { started_on: started || null, finished_on: finished || null },
-      ),
-    );
-    if (ok) this.closeNewSession();
   }
 
   protected openDetails(): void {

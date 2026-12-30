@@ -1,6 +1,6 @@
 import { IconName } from '@shared';
 
-import { EntryStatus, EntrySummary, MediaItem, MediaType, Shelf } from './models';
+import { EntryStatus, EntrySummary, EpisodeRef, MediaItem, MediaType, Shelf } from './models';
 
 export const TYPES: MediaType[] = ['book', 'film', 'series', 'webtoon'];
 
@@ -75,6 +75,29 @@ export function episodeLabel(entry: EntrySummary): string | null {
 export function chapterLabel(entry: EntrySummary): string | null {
   if (entry.item.type !== 'webtoon' || entry.current_chapter === null) return null;
   return `Ch. ${entry.current_chapter}`;
+}
+
+/** "S1 · E1–E3, E5" for the episodes of a day, given in order. */
+export function episodesLabel(episodes: EpisodeRef[]): string {
+  const seasons = new Map<number, [number, number][]>();
+  for (const { season, episode } of episodes) {
+    const ranges = seasons.get(season) ?? [];
+    const last = ranges.at(-1);
+    if (last?.[1] === episode - 1) last[1] = episode;
+    else ranges.push([episode, episode]);
+    seasons.set(season, ranges);
+  }
+  return [...seasons]
+    .map(([season, ranges]) => {
+      const parts = ranges.map(([a, b]) => (a === b ? `E${a}` : `E${a}–E${b}`));
+      return `S${season} · ${parts.join(', ')}`;
+    })
+    .join(' ; ');
+}
+
+/** "Ch. 61–74" for the chapters of a day. */
+export function chaptersLabel({ first, last }: { first: number; last: number }): string {
+  return first === last ? `Ch. ${last}` : `Ch. ${first}–${last}`;
 }
 
 /** 0-100 for the progress ring, or null when there's nothing to show. */
