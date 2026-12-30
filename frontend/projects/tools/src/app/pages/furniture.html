@@ -4,13 +4,27 @@
       <h1>{{ 'furniture.title' | translate }}</h1>
       <p class="lead">{{ 'furniture.lead' | translate }}</p>
     </div>
-    <a
-      class="btn-secondary"
-      routerLink="/rooms"
-      [queryParams]="room() ? { room: room() } : undefined"
-    >
-      <ab-icon name="arrow-left" /> {{ 'furniture.back' | translate }}
-    </a>
+    <div class="links-row">
+      @if (loaded()) {
+        @if (pieces().length) {
+          <button type="button" class="btn-secondary" (click)="exportAll()">
+            <ab-icon name="download" /> {{ 'furniture.exportAll' | translate }}
+          </button>
+        }
+        <ab-file-button
+          [label]="'rooms.import' | translate"
+          accept="application/json,.json"
+          (picked)="importFile($event)"
+        />
+      }
+      <a
+        class="btn-secondary"
+        routerLink="/rooms"
+        [queryParams]="room() ? { room: room() } : undefined"
+      >
+        <ab-icon name="arrow-left" /> {{ 'furniture.back' | translate }}
+      </a>
+    </div>
   </header>
 
   @if (error(); as message) {
@@ -65,6 +79,9 @@
             </button>
             <button type="button" class="btn-small" (click)="duplicate(piece)">
               <ab-icon name="copy" /> {{ 'rooms.duplicate' | translate }}
+            </button>
+            <button type="button" class="btn-small" (click)="exportPiece(piece)">
+              <ab-icon name="download" /> {{ 'rooms.export' | translate }}
             </button>
             <button type="button" class="btn-small danger" (click)="confirming.set(true)">
               <ab-icon name="trash" /> {{ 'furniture.delete' | translate }}

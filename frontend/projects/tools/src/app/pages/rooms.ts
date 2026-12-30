@@ -42,7 +42,7 @@ import {
 import { blockingDoors, followRect, newOpening, putOnWall, wallOf } from '../rooms/openings';
 import { OpeningsEditor } from '../rooms/openings-editor';
 import { PlanMode, RoomPlan } from '../rooms/plan';
-import { exportRoom, parseRoomFile } from '../rooms/room-file';
+import { exportRoom, jsonName, parseRoomFile } from '../rooms/room-file';
 import { RoomsApi } from '../rooms/rooms-api';
 import { Saver } from '../rooms/saver';
 import { RoomScene } from '../rooms/scene';
@@ -271,8 +271,7 @@ export class Rooms {
     const room = this.current();
     if (!room) return;
     const file = new Blob([exportRoom(room)], { type: 'application/json' });
-    const name = room.name.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'room';
-    downloadBlob(file, `${name}.json`);
+    downloadBlob(file, jsonName(room.name, 'room'));
   }
 
   protected async importRoom(files: File[]): Promise<void> {

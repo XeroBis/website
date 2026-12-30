@@ -2,9 +2,10 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { exportFurniture } from '../rooms/furniture-file';
 import { Furniture, Item } from '../rooms/model';
 import { RoomScene } from '../rooms/scene';
-import { click, settle, setup, text } from '../testing';
+import { catchDownloads, click, fileOf, pick, settle, setup, text } from '../testing';
 import { FurnitureCatalogue } from './furniture';
 
 // Specs have no WebGL: a stand-in with the same API.
@@ -20,7 +21,7 @@ class FakeScene {
   frame(): void {}
 }
 
-const URL = '/api/tools/furniture';
+const API = '/api/tools/furniture';
 const DESK: Furniture = {
   id: 5,
   name: 'Bureau',
@@ -47,7 +48,7 @@ describe('FurnitureCatalogue', () => {
     ({ http } = setup());
     fixture = TestBed.createComponent(FurnitureCatalogue);
     el = fixture.nativeElement;
-    http.expectOne(URL).flush(pieces);
+    http.expectOne(API).flush(pieces);
     await settle(fixture);
   }
 
@@ -70,7 +71,7 @@ describe('FurnitureCatalogue', () => {
   /** Leaves the page, which saves what is waiting, and gives the request made. */
   async function saved(id = 5) {
     const left = fixture.componentInstance.leave();
-    const req = http.expectOne({ method: 'PATCH', url: `${URL}/${id}` });
+    const req = http.expectOne({ method: 'PATCH', url: `${API}/${id}` });
     req.flush({});
     expect(await left).toBe(true);
     return req.request.body;
@@ -85,7 +86,7 @@ describe('FurnitureCatalogue', () => {
     await start([]);
     expect(text(el.querySelector('.empty'))).toContain('Aucun meuble');
     click(el, 'Nouveau meuble');
-    const req = http.expectOne({ method: 'POST', url: URL });
+    const req = http.expectOne({ method: 'POST', url: API });
     expect(req.request.body).toEqual({
       name: 'Meuble 1',
       boxes: [{ x: 0, y: 0, z: 0, w: 100, d: 60, h: 75, color: '#7aa2f7' }],
@@ -168,7 +169,7 @@ describe('FurnitureCatalogue', () => {
     click(el, '.furniture-list li:last-child .piece');
     await settle(fixture);
     click(el, 'Dupliquer');
-    const req = http.expectOne({ method: 'POST', url: URL });
+    const req = http.expectOne({ method: 'POST', url: API });
     expect(req.request.body).toEqual({ name: 'Bureau (copie)', boxes: DESK.boxes });
     req.flush({ ...req.request.body, id: 7, updated_at: '' });
     await settle(fixture);
@@ -180,7 +181,7 @@ describe('FurnitureCatalogue', () => {
     await start([DESK]);
     click(el, 'Nouveau meuble');
     http
-      .expectOne({ method: 'POST', url: URL })
+      .expectOne({ method: 'POST', url: API })
       .flush(
         { detail: 'At most 100 pieces of furniture' },
         { status: 409, statusText: 'Conflict' },
@@ -202,9 +203,74 @@ describe('FurnitureCatalogue', () => {
     await settle(fixture);
     el.querySelector<HTMLButtonElement>('dialog .danger')!.click();
     await settle(fixture);
-    http.expectOne({ method: 'DELETE', url: `${URL}/6` }).flush(null);
+    http.expectOne({ method: 'DELETE', url: `${API}/6` }).flush(null);
     await settle(fixture);
     expect(names()).toEqual(['Bureau']);
+  });
+
+  it('exports the open piece, or the whole catalogue, with the last edits', async () => {
+    const downloads = catchDownloads();
+    await start([BED, DESK]);
+    await type(el.querySelector<HTMLInputElement>('ab-piece-form input')!, 'Lit / mezzanine');
+    click(el, 'Exporter');
+    click(el, 'Tout exporter');
+    expect(downloads.map((d) => d.name)).toEqual([
+      'Lit-mezzanine.json',
+      'Catalogue-de-meubles.json',
+    ]);
+    const bed = { name: 'Lit / mezzanine', boxes: BED.boxes };
+    const [one, all] = await Promise.all(downloads.map((d) => d.blob.text()));
+    expect(JSON.parse(one).pieces).toEqual([bed]);
+    expect(JSON.parse(all).pieces).toEqual([bed, { name: 'Bureau', boxes: DESK.boxes }]);
+    await saved(6);
+  });
+
+  const furnitureFile = (...pieces: Furniture[]) =>
+    fileOf(exportFurniture(pieces), 'meubles.json', 'application/json');
+
+  it.each([[[]], [[DESK]]])('imports every piece and opens the first one added', async (before) => {
+    await start(before);
+    pick(el, [furnitureFile(BED, DESK)]);
+    await settle(fixture);
+    const req = http.expectOne({ method: 'POST', url: `${API}/import` });
+    expect(req.request.body).toEqual({
+      pieces: [
+        { name: 'Lit', boxes: BED.boxes },
+        { name: 'Bureau', boxes: DESK.boxes },
+      ],
+    });
+    req.flush([
+      { ...BED, id: 20 },
+      { ...DESK, id: 21 },
+    ]);
+    await settle(fixture);
+    expect(names()).toEqual([...before.map((p) => p.name), 'Lit', 'Bureau']);
+    expect(text(el.querySelector('.piece.on .piece-name'))).toBe('Lit');
+  });
+
+  it("adds nothing and shows the server's reason when an import is refused", async () => {
+    await start([DESK]);
+    pick(el, [furnitureFile(BED)]);
+    await settle(fixture);
+    http
+      .expectOne({ method: 'POST', url: `${API}/import` })
+      .flush(
+        { detail: 'At most 100 pieces of furniture' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await settle(fixture);
+    expect(text(el.querySelector('.notice'))).toContain('At most 100 pieces of furniture');
+    expect(names()).toEqual(['Bureau']);
+  });
+
+  it.each([
+    ['{"room": {"w": 400, "d": 300, "h": 250}, "items": []}', 'Ce fichier est une pièce.'],
+    ['{}', "Ce fichier n'est pas un meuble"],
+  ])('refuses %s without sending anything', async (content, message) => {
+    await start([DESK]);
+    pick(el, [fileOf(content, 'x.json', 'application/json')]);
+    await settle(fixture);
+    expect(text(el.querySelector('.notice'))).toContain(message);
   });
 
   it('opens the fields of a box clicked in the preview', async () => {
