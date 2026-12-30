@@ -532,3 +532,9 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **7 dailies plus one dump per tier (about 14, 30, 60 days)**, over 60 dailies: approximate ages are enough. The newest 7 are kept by count, not age, so backups that stopped never expire away.
 - **Card images as one archive named by a fingerprint**, over a file-by-file sync: Drive takes about 2 new files per second, so 51,000 files are hours to upload and to restore. A change re-uploads the whole ~2 GB, which is rare. An empty volume is refused rather than replacing the copy.
 - **Transfer's files left out**: temporary by nature, and up to 5 GB per user.
+
+## CI: our own copy of the Postgres image, on GHCR (2026-12-30)
+
+- **What**: a weekly workflow copies the official `postgres:18-alpine` to `ghcr.io/xerobis/postgres:18-alpine`, for the backend CI job to pull with the workflow's own token (#93). Replaces pulling from Amazon ECR Public (2026-12-16). Dev and prod still pull from Docker Hub.
+- **Over**: ECR Public (it throttles the runners' shared IPs too: "Data limit exceeded", 5 failed runs in two days); a Docker Hub login (an account and a secret to keep, still a limit); installing Postgres with apt in the job (slower, and not the image dev and prod run); more retries (the limit outlasts them).
+- **Why**: an authenticated pull from GitHub's own registry doesn't depend on what other runners pull, and needs no new secret. A source registry refusing the weekly copy only delays an update.
