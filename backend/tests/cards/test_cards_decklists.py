@@ -653,26 +653,44 @@ def test_delta_reign_product_names(name, product):
     assert parsed(text) == [card]
 
 
-def test_legendary_trench_halves():
+@pytest.mark.parametrize(
+    ("name", "product", "french_name", "numbers"),
+    [
+        (
+            "Legendary Lava Tube",
+            "Legendary Pyroduct",
+            "Pyroconduit Légendaire",
+            ("94", "95"),
+        ),
+        ("Legendary Summit", "Legendary Summit", "Sommet Légendaire", ("96", "97")),
+        (
+            "Legendary Marine Trench",
+            "Legendary Trench",
+            "Fosse Légendaire",
+            ("98", "99"),
+        ),
+    ],
+)
+def test_delta_reign_stadium_halves(name, product, french_name, numbers):
     halves = {
         side: add_catalog_card(
             set_code="DLR",
             set_name="Delta Reign",
             card_number=number,
-            name="Legendary Marine Trench",
-            display_name="Fosse Légendaire",
+            name=name,
+            display_name=french_name,
             supertype="Trainer",
         )
-        for number, side in (("98", "Left"), ("99", "Right"))
+        for number, side in zip(numbers, ("Left", "Right"), strict=True)
     }
     for side, card in halves.items():
         text = cardmarket(card)
-        assert text == f"1x Legendary Trench [{side}] (Delta Reign)"
+        assert text == f"1x {product} [{side}] (Delta Reign)"
         assert parsed(text) == [card]
         with database.SessionLocal() as db:
             line = decklists.entry(db.get(m.CardCatalog, card), 1, "fr")
             french = decklists.render([line], "cardmarket")
-        assert french == f"1x Fosse Légendaire [{side}] (Delta Reign)"
+        assert french == f"1x {french_name} [{side}] (Delta Reign)"
 
 
 def test_temporal_forces_pineco_bracket():

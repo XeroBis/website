@@ -119,8 +119,15 @@ _CARDMARKET_PRINT_IDENTIFIERS = {
     "OBF": {"116": (("Bite",), ("Bite", "sv3"))},
     "PFL": {"76": (("Ball Roll",), ("Ball Roll", "PFL"))},
     "TEF": {"2": (("Ram",), ("Ram", "SV5M"))},
-    # The two halves of Legendary Marine Trench, Trainers without moves.
-    "DLR": {"98": ((), ("Left",)), "99": ((), ("Right",))},
+    # Stadiums printed as two halves, Trainers without moves.
+    "DLR": {
+        "94": ((), ("Left",)),
+        "95": ((), ("Right",)),
+        "96": ((), ("Left",)),
+        "97": ((), ("Right",)),
+        "98": ((), ("Left",)),
+        "99": ((), ("Right",)),
+    },
     # Main-set prints sharing their name and moves with an Illustration Rare.
     "BLK": {
         number: (moves, (*moves, _SV))
@@ -170,6 +177,7 @@ _CARDMARKET_NAME_OVERRIDES = {
         "Voltaic Lightning Energy": "Voltaic L Energy",
     },
     "DLR": {
+        "Legendary Lava Tube": "Legendary Pyroduct",
         "Legendary Marine Trench": "Legendary Trench",
         "Adventuring Lantern": "Adventure Lantern",
         "Delicious Onigiri": "Tasty Rice Ball",
