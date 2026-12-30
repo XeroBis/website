@@ -32,7 +32,7 @@ Building the image compiles the six Angular apps on the VPS. Check `free -h` bef
 
 ## CI and deploy
 
-`.github/workflows/ci.yml`, on every PR and every push to `main` (a work branch runs only through its PR, not twice; a new commit on a PR cancels its run in progress): `lint` (ruff + `black --check` on the backend, `prettier --check` on the frontend), `backend` (pytest against a `postgres:18` service on port 5440, like the dev `db`) and `frontend` (`npm test`, every project, Node 24). On a push to `main`, `deploy` runs once all three pass: over SSH, `cd website && git pull --ff-only origin main && make prod`, then `docker image prune -f` to drop the previous build's images. Deploys never overlap.
+`.github/workflows/ci.yml`, on every PR and every push to `main` (a work branch runs only through its PR, not twice; a new commit on a PR cancels its run in progress): `lint` (ruff + `black --check` on the backend, `prettier --check` on the frontend), `backend` (pytest against a `postgres:18` service on port 5440, like the dev `db`, pulled from our GHCR copy with the workflow's token) and `frontend` (`npm test`, every project, Node 24). On a push to `main`, `deploy` runs once all three pass: over SSH, `cd website && git pull --ff-only origin main && make prod`, then `docker image prune -f` to drop the previous build's images. Deploys never overlap.
 
 Actions are pinned by commit SHA (the tag in a comment), and uv by version, the same in CI (`setup-uv`'s `version`) and in `backend/Dockerfile` (`ghcr.io/astral-sh/uv:<version>`): bump both together.
 
