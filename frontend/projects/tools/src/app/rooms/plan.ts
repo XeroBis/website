@@ -44,7 +44,7 @@ interface View {
 }
 
 type Drag =
-  | { kind: 'item'; id: number; dx: number; dy: number }
+  | { kind: 'item'; id: number; dx: number; dy: number; x0: number; y0: number; moved: boolean }
   | { kind: 'room'; index: number; edge: Edge; sx: number; sy: number; orig: Rect };
 
 /** The floor plan, drawn on a canvas. In "items" mode pieces are dragged (5 cm snap,
@@ -69,6 +69,8 @@ export class RoomPlan {
   readonly selectItem = output<number | null>();
   /** Where the pointer wants the piece's centre, snapped; the page keeps it on the floor. */
   readonly moveItem = output<{ id: number; x: number; y: number }>();
+  /** A dragged piece was let go; a click that moves nothing doesn't count. */
+  readonly dropItem = output<number>();
   readonly selectRect = output<number>();
   readonly changeRect = output<{ index: number; rect: Rect }>();
 
@@ -424,7 +426,15 @@ export class RoomPlan {
     const item = pieceAt(this.items(), x, y);
     this.selectItem.emit(item?.id ?? null);
     if (!item) return;
-    this.drag = { kind: 'item', id: item.id, dx: item.x - x, dy: item.y - y };
+    this.drag = {
+      kind: 'item',
+      id: item.id,
+      dx: item.x - x,
+      dy: item.y - y,
+      x0: item.x,
+      y0: item.y,
+      moved: false,
+    };
     el.setPointerCapture(e.pointerId);
   }
 
@@ -446,7 +456,9 @@ export class RoomPlan {
       return;
     }
     if (drag.kind === 'item') {
-      this.moveItem.emit({ id: drag.id, x: snap(x + drag.dx), y: snap(y + drag.dy) });
+      const to = { x: snap(x + drag.dx), y: snap(y + drag.dy) };
+      drag.moved ||= to.x !== drag.x0 || to.y !== drag.y0;
+      this.moveItem.emit({ id: drag.id, ...to });
       return;
     }
     const o = drag.orig;
@@ -471,8 +483,9 @@ export class RoomPlan {
   }
 
   private up(): void {
-    const wasRoom = this.drag?.kind === 'room';
+    const drag = this.drag;
     this.drag = null;
-    if (wasRoom) this.draw();
+    if (drag?.kind === 'room') this.draw();
+    else if (drag?.moved) this.dropItem.emit(drag.id);
   }
 }

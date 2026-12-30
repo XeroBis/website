@@ -25,6 +25,7 @@ import {
   nextItemId,
   offFloor,
   pieceSize,
+  restingHeight,
   roomGeometry,
 } from '../rooms/geometry';
 import {
@@ -457,6 +458,12 @@ export class Rooms {
   protected move(id: number, x: number, y: number): void {
     const item = this.items().find((i) => i.id === id);
     if (item) this.changeItem(id, moveTo(this.rects(), item, x, y));
+  }
+
+  /** A piece let go after a drag stands on the floor or on what is under it. */
+  protected drop(id: number): void {
+    const item = this.items().find((i) => i.id === id);
+    if (item) this.changeItem(id, { z: restingHeight(this.items(), item) });
   }
 
   protected rotate(): void {
