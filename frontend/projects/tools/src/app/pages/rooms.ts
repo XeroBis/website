@@ -15,8 +15,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Icon, downloadBlob, httpErrorMessage, httpStatus } from '@shared';
 
-import { AddPiece, NewPiece } from '../rooms/add-piece';
-import { NEW_ROOM, PIECE_COLORS, oneBox } from '../rooms/defaults';
+import { NEW_ROOM } from '../rooms/defaults';
 import { CataloguePicker } from '../rooms/catalogue-picker';
 import {
   bounds,
@@ -29,7 +28,6 @@ import {
   roomGeometry,
 } from '../rooms/geometry';
 import {
-  Box,
   Furniture,
   Item,
   Layout,
@@ -56,7 +54,6 @@ type Confirm = 'room' | 'layout' | null;
 @Component({
   selector: 'ab-rooms',
   imports: [
-    AddPiece,
     CataloguePicker,
     FileButton,
     Icon,
@@ -92,6 +89,8 @@ export class Rooms {
   protected readonly current = signal<RoomDetail | null>(null);
   private readonly layoutId = signal<number | null>(null);
   protected readonly mode = signal<PlanMode>('items');
+  /** The Room shape section is unfolded. Working on furniture folds it. */
+  protected readonly shapeOpen = signal(true);
   protected readonly selectedId = signal<number | null>(null);
   protected readonly selectedRect = signal(0);
   protected readonly selectedOpening = signal<number | null>(null);
@@ -343,10 +342,12 @@ export class Rooms {
 
   protected setMode(mode: PlanMode): void {
     this.mode.set(mode);
+    this.shapeOpen.set(mode === 'room');
   }
 
   protected selectRect(index: number): void {
     this.selectedRect.set(index);
+    this.shapeOpen.set(true);
     this.selectedOpening.set(null);
   }
 
@@ -501,32 +502,23 @@ export class Rooms {
 
   protected select(id: number | null): void {
     this.selectedId.set(id);
-    if (id !== null) this.mode.set('items');
+    if (id !== null) this.setMode('items');
   }
 
-  /** Places a new one-box piece, in the next colour in turn. */
-  protected addPiece({ name, size }: NewPiece): void {
-    this.place(name, oneBox(size, PIECE_COLORS[this.items().length % PIECE_COLORS.length]));
-  }
-
-  /** Places a copy of a catalogue piece: later edits of it don't change the copy. */
+  /** Puts a copy of a catalogue piece in the middle of the largest rectangle and
+   * selects it. Later edits of the catalogue piece don't change the copy. */
   protected placeFurniture(piece: Furniture): void {
-    this.place(piece.name, piece.boxes, piece.id);
-  }
-
-  /** Puts a piece in the middle of the largest rectangle and selects it. */
-  private place(name: string, boxes: Box[], furnitureId: number | null = null): void {
     const items = this.items();
     const largest = [...this.rects()].sort((a, b) => b.w * b.d - a.w * a.d)[0];
     const item: Item = {
       id: nextItemId(items),
-      name,
+      name: piece.name,
       x: largest.x + largest.w / 2,
       y: largest.y + largest.d / 2,
       z: 0,
       rot: 0,
-      boxes,
-      furniture_id: furnitureId,
+      boxes: piece.boxes,
+      furniture_id: piece.id,
     };
     this.setItems([...items, item]);
     this.select(item.id);
@@ -622,7 +614,7 @@ export class Rooms {
       if (!r) return;
       if (arrow) this.changeRect(index, { ...r, x: r.x + arrow[0], y: r.y + arrow[1] });
       else if (e.key === 'Delete' || e.key === 'Backspace') this.removeRect(index);
-      else if (e.key === 'Escape') this.mode.set('items');
+      else if (e.key === 'Escape') this.setMode('items');
       else return;
       e.preventDefault();
       return;

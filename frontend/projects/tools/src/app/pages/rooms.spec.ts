@@ -148,37 +148,48 @@ describe('Rooms', () => {
     expect(el.querySelector<HTMLInputElement>('.rooms-bar input')!.value).toBe('Chambre');
     expect(text(el.querySelector('.layout-tab.on'))).toBe('Agencement 1');
     expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau']);
-    expect(text(el.querySelector('.rooms-side .hint:last-of-type'))).toContain('Sol 14.00 m²');
+    expect(text(el.querySelector('#room-shape + .hint'))).toContain('Sol 14.00 m²');
   });
 
-  it('places a piece by name and size and saves the layout', async () => {
-    await openRoom();
-    expect(el.querySelector('ab-add-piece select')).toBeNull();
-    const fields = el.querySelectorAll<HTMLInputElement>('ab-add-piece input');
-    ['Rack', '120', '140', '210'].forEach((value, i) => {
-      fields[i].value = value;
-      fields[i].dispatchEvent(new Event('input'));
-    });
-    await settle(fixture);
-    el.querySelector<HTMLButtonElement>('ab-add-piece button')!.click();
-    await settle(fixture);
-    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau', 'Rack']);
-    expect(text(el.querySelector('.save-state'))).toBe('Enregistrement…');
+  const fold = () => el.querySelector<HTMLButtonElement>('.fold')!;
+  const unfolded = () => {
+    const shown = !el.querySelector<HTMLElement>('#room-shape')!.hidden;
+    expect(fold().getAttribute('aria-expanded')).toBe(String(shown));
+    return shown;
+  };
 
-    const saved = saver().flush();
-    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
-    const items = req.request.body.items as Item[];
-    expect(items.map((i) => [i.id, i.name, i.x, i.y])).toEqual([
-      [1, 'Bureau', 100, 100],
-      [2, 'Rack', 200, 175],
-    ]);
-    expect(items[1].boxes).toEqual([
-      { x: 0, y: 0, z: 0, w: 120, d: 140, h: 210, color: '#bb9af7' },
-    ]);
-    req.flush({ ...ROOM.layouts[0], items });
-    await saved;
+  it('folds the room shape by hand, and keeps its warnings in view', async () => {
+    await openRoom();
+    expect(unfolded()).toBe(true);
+    fold().click();
     await settle(fixture);
-    expect(text(el.querySelector('.save-state'))).toBe('Enregistré');
+    expect(unfolded()).toBe(false);
+    expect(text(el.querySelector('#room-shape + .hint'))).toContain('Sol 14.00 m²');
+    fold().click();
+    await settle(fixture);
+    expect(unfolded()).toBe(true);
+  });
+
+  it('folds the room shape when working on furniture, unfolds it to draw the room', async () => {
+    await openRoom();
+    click(el, '.piece-list .piece');
+    await settle(fixture);
+    expect(unfolded()).toBe(false);
+
+    plan().selectRect.emit(0);
+    await settle(fixture);
+    expect(unfolded()).toBe(true);
+    click(el, 'Placer');
+    await settle(fixture);
+    expect(unfolded()).toBe(false);
+
+    click(el, 'Forme de la pièce');
+    await settle(fixture);
+    expect(unfolded()).toBe(true);
+    click(el, 'Meubles');
+    await settle(fixture);
+    expect(unfolded()).toBe(false);
+    saver().cancel();
   });
 
   it('places a copy of a catalogue piece, which turns and goes as one', async () => {
@@ -190,8 +201,9 @@ describe('Rooms', () => {
     expect(el.querySelectorAll('.piece-editor input')).toHaveLength(4);
     click(el, 'Tourner de 90°');
     await settle(fixture);
+    expect(text(el.querySelector('.save-state'))).toBe('Enregistrement…');
 
-    saver().flush();
+    const saved = saver().flush();
     const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
     expect(req.request.body.items[1]).toEqual({
       id: 2,
@@ -204,6 +216,9 @@ describe('Rooms', () => {
       furniture_id: 5,
     });
     req.flush(ROOM.layouts[0]);
+    await saved;
+    await settle(fixture);
+    expect(text(el.querySelector('.save-state'))).toBe('Enregistré');
 
     click(el, 'Retirer');
     await settle(fixture);

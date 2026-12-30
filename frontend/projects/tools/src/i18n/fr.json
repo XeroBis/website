@@ -65,7 +65,6 @@
     "choosePdf": "Choisir un PDF"
   },
   "pdf": {
-    "add": "Ajouter des PDF",
     "addImage": "Ajouter une image / signer",
     "files": "Fichiers",
     "removeFile": "Retirer {{name}}",
@@ -314,7 +313,6 @@
     "stats": "Sol {{floor}} m² (en tout {{width}} × {{depth}} cm) · meubles au sol ≈ {{used}} m² ({{percent}} %)",
     "colliding": "{{n}} en collision",
     "off": "{{n}} hors du sol",
-    "addTitle": "Ajouter un meuble (cm)",
     "add": "Ajouter",
     "addNote": {
       "noName": "Donnez un nom au meuble.",
@@ -354,7 +352,7 @@
       "furniture": "Votre catalogue de meubles n'a pas pu être chargé. Rechargez la page pour réessayer.",
       "windowTop": "Une fenêtre monte à {{top}} cm : le plafond ne peut pas être plus bas. Baissez d'abord la fenêtre."
     },
-    "catalogueTitle": "Depuis votre catalogue",
+    "catalogueTitle": "Ajouter depuis votre catalogue",
     "cataloguePiece": "Meuble du catalogue",
     "placePiece": "Placer",
     "catalogueEmpty": "Construisez vos meubles avec plusieurs blocs, puis placez-les ici.",

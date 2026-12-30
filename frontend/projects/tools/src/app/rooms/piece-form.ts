@@ -10,20 +10,34 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Icon } from '@shared';
 
-import { SIZE_RULES, pieceName } from './add-piece';
 import { fromCorner, pieceSize } from './geometry';
 import { Box, Furniture } from './model';
 import { FurnitureInput } from './rooms-api';
 
 export const MAX_BOXES = 50;
+const MAX_NAME = 100;
+const SIZE_RULES = [Validators.required, Validators.min(1), Validators.max(10_000)];
 const OFFSET_RULES = [Validators.required, Validators.min(0), Validators.max(10_000)];
 /** A box added to a piece, on the floor against its right side. */
 const NEW_BOX = { y: 0, z: 0, w: 40, d: 40, h: 40 };
+
+/** The server trims names, so spaces around one don't count. */
+function pieceName(control: AbstractControl<string>): ValidationErrors | null {
+  const length = control.value.trim().length;
+  if (!length) return { empty: true };
+  return length > MAX_NAME ? { tooLong: true } : null;
+}
 
 /** A catalogue piece's name and boxes. Gives the whole piece on every change that
  * is valid; an invalid field shows why, and nothing is given until it is fixed. */
