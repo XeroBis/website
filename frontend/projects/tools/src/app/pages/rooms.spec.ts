@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Item, RoomDetail, RoomSummary } from '../rooms/model';
+import { Furniture, Item, RoomDetail, RoomSummary } from '../rooms/model';
 import { RoomPlan } from '../rooms/plan';
 import { Saver } from '../rooms/saver';
 import { RoomScene } from '../rooms/scene';
@@ -61,6 +61,16 @@ const ROOM: RoomDetail = {
 };
 const SUMMARY: RoomSummary = { ...ROOM, layouts: [{ id: 7, name: 'Agencement 1' }] };
 
+const TABLE: Furniture = {
+  id: 5,
+  name: 'Table',
+  boxes: [
+    { x: 0, y: 0, z: 70, w: 120, d: 80, h: 5, color: '#aa7744' },
+    { x: 0, y: 0, z: 0, w: 5, d: 80, h: 70, color: '#333333' },
+  ],
+  updated_at: '',
+};
+
 describe('Rooms', () => {
   let fixture: ComponentFixture<Rooms>;
   let el: HTMLElement;
@@ -78,6 +88,7 @@ describe('Rooms', () => {
     el = fixture.nativeElement;
     if (open) fixture.componentRef.setInput('room', open);
     http.expectOne('/api/tools/rooms').flush(rooms);
+    http.expectOne('/api/tools/furniture').flush([TABLE]);
     await settle(fixture);
   }
 
@@ -161,6 +172,36 @@ describe('Rooms', () => {
     await saved;
     await settle(fixture);
     expect(text(el.querySelector('.save-state'))).toBe('Enregistré');
+  });
+
+  it('places a copy of a catalogue piece, which turns and goes as one', async () => {
+    await openRoom();
+    click(el, 'Placer');
+    await settle(fixture);
+    expect(text(el.querySelector('.piece-editor'))).toContain('120 × 80 × 75 cm');
+    // Name, centre and height off the floor: no size nor colour fields.
+    expect(el.querySelectorAll('.piece-editor input')).toHaveLength(4);
+    click(el, 'Tourner de 90°');
+    await settle(fixture);
+
+    saver().flush();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3/layouts/7' });
+    expect(req.request.body.items[1]).toEqual({
+      id: 2,
+      name: 'Table',
+      x: 200,
+      y: 175,
+      z: 0,
+      rot: 90,
+      boxes: TABLE.boxes,
+      furniture_id: 5,
+    });
+    req.flush(ROOM.layouts[0]);
+
+    click(el, 'Retirer');
+    await settle(fixture);
+    expect([...el.querySelectorAll('.piece-name')].map(text)).toEqual(['Bureau']);
+    saver().cancel();
   });
 
   it('edits the selected piece and keeps it on the floor when moved', async () => {

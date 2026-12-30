@@ -44,6 +44,15 @@ describe('RoomsApi', () => {
         { name: 'C' },
       ],
       [api.deleteLayout(3, 7), 'DELETE', '/api/tools/rooms/3/layouts/7', null],
+      [api.furniture(), 'GET', '/api/tools/furniture', null],
+      [
+        api.createFurniture({ name: 'D', boxes: [] }),
+        'POST',
+        '/api/tools/furniture',
+        { name: 'D', boxes: [] },
+      ],
+      [api.updateFurniture(5, { name: 'E' }), 'PATCH', '/api/tools/furniture/5', { name: 'E' }],
+      [api.deleteFurniture(5), 'DELETE', '/api/tools/furniture/5', null],
     ];
     for (const [promise, method, url, body] of calls) {
       const req = http.expectOne({ method, url });

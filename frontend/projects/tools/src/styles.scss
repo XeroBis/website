@@ -2172,6 +2172,151 @@ ab-page-editor {
   }
 }
 
+.catalogue-row {
+  display: grid;
+  gap: 0.5rem;
+
+  // A long name shortens instead of widening the panel.
+  select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+  .btn-primary {
+    justify-self: start;
+  }
+}
+
+.catalogue-link {
+  margin-top: 0.5rem;
+  text-decoration: none;
+}
+
+/* Furniture catalogue: the pieces and the open one's boxes, beside a 3D preview
+   that stays in view while the boxes scroll. */
+
+.furniture {
+  .tool-head a {
+    text-decoration: none;
+  }
+  .view-pane {
+    // Under the app's own sticky header.
+    position: sticky;
+    top: 4.75rem;
+    z-index: 1;
+  }
+  ab-piece-form {
+    display: block;
+    margin-top: 0.75rem;
+  }
+  .btn-small:disabled,
+  .icon-btn:disabled {
+    opacity: 0.45;
+  }
+}
+
+.furniture-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.furniture-list {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.piece-size {
+  flex: none;
+  color: var(--ab-muted);
+  font-size: 0.75rem;
+}
+
+.box-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.box-card {
+  // Clear of the sticky header (and, on a phone, of the preview).
+  scroll-margin-top: 5rem;
+  padding: 0.6rem 0.7rem 0;
+  border: 1px solid var(--ab-border);
+  border-radius: var(--radius);
+
+  &.on {
+    border-color: var(--ab-accent);
+  }
+}
+
+.box-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  h3 {
+    flex: 1;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .color-input {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+.hint-inline {
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+}
+
+.confirm {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--ab-surface);
+  color: var(--ab-text);
+  box-shadow: var(--shadow-lift);
+
+  &::backdrop {
+    background: rgb(10 12 18 / 55%);
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 0;
+    color: var(--ab-muted);
+  }
+}
+
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.btn-primary.danger,
+.btn-primary.danger:hover {
+  background: var(--tl-danger);
+  color: var(--ab-surface);
+}
+
 @media (max-width: 900px) {
   .rooms-work {
     grid-template-columns: 1fr;
@@ -2182,5 +2327,15 @@ ab-page-editor {
   .room-plan,
   .room-scene {
     height: clamp(18rem, 55vh, 30rem);
+  }
+  // Short, so the box being edited stays visible under it.
+  .furniture .view-pane {
+    top: 4rem;
+  }
+  .furniture .room-scene {
+    height: 14rem;
+  }
+  .box-card {
+    scroll-margin-top: 23rem;
   }
 }

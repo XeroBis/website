@@ -6,7 +6,8 @@
     "pdfToImages": "PDF → images",
     "paint": "Mélange de peinture",
     "transfer": "Transfert",
-    "rooms": "Plan de pièce"
+    "rooms": "Plan de pièce",
+    "furniture": "Catalogue de meubles"
   },
   "home": {
     "title": "Outils PDF",
@@ -349,7 +350,39 @@
       "load": "Vos pièces n'ont pas pu être chargées. Rechargez la page pour réessayer.",
       "save": "Ça n'a pas marché. Vérifiez votre connexion et réessayez.",
       "gone": "Cette pièce n'existe plus.",
-      "notRoom": "Ce fichier n'est pas une pièce exportée d'ici."
-    }
+      "notRoom": "Ce fichier n'est pas une pièce exportée d'ici.",
+      "furniture": "Votre catalogue de meubles n'a pas pu être chargé. Rechargez la page pour réessayer."
+    },
+    "catalogueTitle": "Depuis votre catalogue",
+    "cataloguePiece": "Meuble du catalogue",
+    "placePiece": "Placer",
+    "catalogueEmpty": "Construisez vos meubles avec plusieurs blocs, puis placez-les ici.",
+    "openCatalogue": "Construire et modifier des meubles"
+  },
+  "furniture": {
+    "title": "Catalogue de meubles",
+    "lead": "Construisez des meubles avec plusieurs blocs, puis placez-les dans vos pièces. Tout est enregistré sur votre compte.",
+    "back": "Retour à la pièce",
+    "loading": "Chargement de vos meubles…",
+    "empty": "Aucun meuble pour l'instant. Créez-en un, puis ajoutez-lui des blocs : une table, c'est un plateau et quatre pieds.",
+    "listTitle": "Vos meubles",
+    "new": "Nouveau meuble",
+    "newName": "Meuble {{n}}",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer « {{name}} » ?",
+    "deleteMessage": "Il quitte votre catalogue. Les meubles déjà placés dans vos pièces restent.",
+    "editTitle": "Blocs (cm)",
+    "editHint": "X va de gauche à droite, Y du fond vers l'avant. Les meubles déjà placés dans une pièce ne changent pas.",
+    "box": "Bloc {{n}}",
+    "boxColor": "Bloc {{n}} : couleur",
+    "duplicateBox": "Dupliquer le bloc {{n}}",
+    "removeBox": "Retirer le bloc {{n}}",
+    "lastBox": "Un meuble garde au moins un bloc",
+    "x": "X (gauche)",
+    "y": "Y (fond)",
+    "offsetNote": "X, Y et la hauteur du sol vont de 0 à 10 000 cm.",
+    "addBox": "Ajouter un bloc",
+    "maxBoxes": "{{n}} blocs au maximum.",
+    "previewHint": "Glissez pour tourner · molette pour zoomer · cliquez un bloc pour le modifier ·"
   }
 }

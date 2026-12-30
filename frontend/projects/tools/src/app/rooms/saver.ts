@@ -6,6 +6,7 @@ import { computed, signal } from '@angular/core';
 export class Saver {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly waiting = new Map<string, () => Promise<unknown>>();
+  private readonly inFlight = new Set<Promise<void>>();
   private readonly running = signal(0);
   private readonly pending = signal(0);
   /** The last save failed; cleared by the next one that works. */
@@ -21,14 +22,16 @@ export class Saver {
     this.waiting.set(key, run);
     this.timers.set(
       key,
-      setTimeout(() => this.save(key), this.delay),
+      setTimeout(() => this.start(key), this.delay),
     );
     this.pending.set(this.waiting.size);
   }
 
-  /** Saves everything waiting now; resolves once it is all done. */
+  /** Saves everything waiting now; resolves once it is all done, saves already
+   * on their way included. */
   async flush(): Promise<void> {
-    await Promise.all([...this.waiting.keys()].map((key) => this.save(key)));
+    [...this.waiting.keys()].forEach((key) => this.start(key));
+    await Promise.all(this.inFlight);
   }
 
   /** Forgets what is waiting, without saving it. */
@@ -37,6 +40,11 @@ export class Saver {
     this.timers.clear();
     this.waiting.clear();
     this.pending.set(0);
+  }
+
+  private start(key: string): void {
+    const saving = this.save(key).finally(() => this.inFlight.delete(saving));
+    this.inFlight.add(saving);
   }
 
   private async save(key: string): Promise<void> {

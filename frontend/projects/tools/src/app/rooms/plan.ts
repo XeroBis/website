@@ -12,7 +12,15 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { FRONT, RoomGeometry, bounds, distanceToWall, pieceSize } from './geometry';
+import {
+  FRONT,
+  RoomGeometry,
+  bounds,
+  distanceToWall,
+  pieceAt,
+  pieceSize,
+  worldBoxes,
+} from './geometry';
 import { Item, Rect } from './model';
 import { themeTick } from './theme-tick';
 
@@ -233,9 +241,23 @@ export class RoomPlan {
       const off = this.offFloor().has(item.id);
 
       ctx.globalAlpha = base * (item.z > 0 ? 0.55 : 0.9);
-      ctx.fillStyle = item.boxes[0].color;
-      ctx.fillRect(x0, y0, pw, ph);
+      // Box by box, the highest last, then every outline, so a table shows its legs.
+      const parts = worldBoxes(item).sort((p, q) => p.z1 - q.z1);
+      const areas = parts.map((p): [number, number, number, number] => [
+        ...this.toPx(p.x0, p.y0),
+        (p.x1 - p.x0) * s,
+        (p.y1 - p.y0) * s,
+      ]);
+      areas.forEach((area, i) => {
+        ctx.fillStyle = parts[i].color;
+        ctx.fillRect(...area);
+      });
       ctx.globalAlpha = base;
+      if (parts.length > 1) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgb(0 0 0 / 45%)';
+        for (const area of areas) ctx.strokeRect(...area);
+      }
       ctx.lineWidth = on || bad || off ? 2.5 : 1.5;
       ctx.strokeStyle = bad ? c['danger'] : off ? c['warn'] : on ? c['wall'] : 'rgb(0 0 0 / 45%)';
       if (item.z > 0) ctx.setLineDash([6, 4]);
@@ -360,15 +382,6 @@ export class RoomPlan {
     return [e.clientX - r.left, e.clientY - r.top];
   }
 
-  private hitItem(x: number, y: number): Item | undefined {
-    // The reverse of the drawing order: what is drawn last is on top.
-    const topFirst = [...this.items()].sort((a, b) => a.z - b.z).reverse();
-    return topFirst.find((item) => {
-      const b = bounds(item);
-      return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
-    });
-  }
-
   /** A rectangle's edge (to resize) or inside (to move); the selected one first. */
   private hitRect(px: number, py: number): { index: number; edge: Edge } | null {
     const T = 7;
@@ -408,7 +421,7 @@ export class RoomPlan {
       el.setPointerCapture(e.pointerId);
       return;
     }
-    const item = this.hitItem(x, y);
+    const item = pieceAt(this.items(), x, y);
     this.selectItem.emit(item?.id ?? null);
     if (!item) return;
     this.drag = { kind: 'item', id: item.id, dx: item.x - x, dy: item.y - y };
@@ -425,7 +438,7 @@ export class RoomPlan {
       const cursor =
         this.mode() === 'room'
           ? CURSOR[this.hitRect(px, py)?.edge ?? 'move']
-          : this.hitItem(x, y)
+          : pieceAt(this.items(), x, y)
             ? 'move'
             : 'default';
       const hover = this.mode() === 'room' ? !!this.hitRect(px, py) : true;

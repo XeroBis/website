@@ -1,0 +1,121 @@
+<section class="tool rooms furniture">
+  <header class="tool-head">
+    <div>
+      <h1>{{ 'furniture.title' | translate }}</h1>
+      <p class="lead">{{ 'furniture.lead' | translate }}</p>
+    </div>
+    <a
+      class="btn-secondary"
+      routerLink="/rooms"
+      [queryParams]="room() ? { room: room() } : undefined"
+    >
+      <ab-icon name="arrow-left" /> {{ 'furniture.back' | translate }}
+    </a>
+  </header>
+
+  @if (error(); as message) {
+    <div class="notice" role="alert">
+      <ab-icon name="info" />
+      <p>{{ message }}</p>
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="error.set(null)"
+        [attr.aria-label]="'rooms.dismiss' | translate"
+      >
+        <ab-icon name="x" />
+      </button>
+    </div>
+  }
+
+  @if (!loaded()) {
+    @if (!error()) {
+      <p class="muted">{{ 'furniture.loading' | translate }}</p>
+    }
+  } @else if (current(); as piece) {
+    <div class="rooms-work">
+      <aside class="panel rooms-side">
+        <section>
+          <div class="furniture-head">
+            <h2>{{ 'furniture.listTitle' | translate }}</h2>
+            <span class="save-state" [class.error]="saver.state() === 'error'" aria-live="polite">
+              {{ 'rooms.state.' + saver.state() | translate }}
+            </span>
+          </div>
+          <ul class="piece-list furniture-list">
+            @for (row of rows(); track row.piece.id) {
+              <li>
+                <button
+                  type="button"
+                  class="piece"
+                  [class.on]="row.piece.id === piece.id"
+                  [attr.aria-current]="row.piece.id === piece.id"
+                  (click)="open(row.piece.id)"
+                >
+                  <span class="piece-swatch" [style.background]="row.piece.boxes[0].color"></span>
+                  <span class="piece-name">{{ row.piece.name }}</span>
+                  <span class="piece-size">{{ 'rooms.sizeOf' | translate: row.size }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="rooms-row">
+            <button type="button" class="btn-small" (click)="newPiece()">
+              <ab-icon name="plus" /> {{ 'furniture.new' | translate }}
+            </button>
+            <button type="button" class="btn-small" (click)="duplicate(piece)">
+              <ab-icon name="copy" /> {{ 'rooms.duplicate' | translate }}
+            </button>
+            <button type="button" class="btn-small danger" (click)="confirming.set(true)">
+              <ab-icon name="trash" /> {{ 'furniture.delete' | translate }}
+            </button>
+          </div>
+        </section>
+        <section>
+          <h2>{{ 'furniture.editTitle' | translate }}</h2>
+          <p class="hint">{{ 'furniture.editHint' | translate }}</p>
+          <ab-piece-form
+            [piece]="piece"
+            [(selected)]="selectedBox"
+            (edited)="change(piece.id, $event)"
+          />
+        </section>
+      </aside>
+
+      <div class="view-pane">
+        <ab-room-scene
+          [geometry]="floor()"
+          [height]="size().h"
+          [items]="previewItems()"
+          [selectedId]="selectedBox()"
+          [walls]="false"
+          [roomId]="piece.id"
+          (selectItem)="pickBox($event)"
+        />
+        <p class="view-hint">
+          {{ 'rooms.sizeOf' | translate: size() }} · {{ 'furniture.previewHint' | translate }}
+          <button type="button" class="btn-link" (click)="frame()">
+            {{ 'rooms.resetView' | translate }}
+          </button>
+        </p>
+      </div>
+    </div>
+
+    @if (confirming()) {
+      <ab-confirm-dialog
+        [heading]="'furniture.deleteTitle' | translate: { name: piece.name }"
+        [message]="'furniture.deleteMessage' | translate"
+        [confirm]="'furniture.delete' | translate"
+        (closed)="confirmed($event, piece)"
+      />
+    }
+  } @else {
+    <div class="empty rooms-empty">
+      <ab-icon name="sofa" class="empty-icon" />
+      <p>{{ 'furniture.empty' | translate }}</p>
+      <button type="button" class="btn-primary" (click)="newPiece()">
+        <ab-icon name="plus" /> {{ 'furniture.new' | translate }}
+      </button>
+    </div>
+  }
+</section>

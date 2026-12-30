@@ -42,6 +42,14 @@ describe('room files', () => {
     });
   });
 
+  it('keeps pieces of several boxes', () => {
+    const [desk] = ROOM.layouts[0].items;
+    const boxes = [desk.boxes[0], { ...desk.boxes[0], y: 40, z: 75, d: 20, h: 40 }];
+    const items = [{ ...desk, boxes, furniture_id: 5 }];
+    const room = { ...ROOM, layouts: [{ ...ROOM.layouts[0], items }] };
+    expect(parseRoomFile(exportRoom(room), NAMES)?.layouts?.[0].items).toEqual(items);
+  });
+
   it('reads the prototype, a rectangle or several, as one layout', () => {
     const old = {
       room: { w: 400, d: 350, h: 240 },

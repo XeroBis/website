@@ -10,13 +10,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Icon, downloadBlob, httpErrorMessage, httpStatus } from '@shared';
 
 import { AddPiece, NewPiece } from '../rooms/add-piece';
 import { NEW_ROOM, PIECE_COLORS, oneBox } from '../rooms/defaults';
+import { CataloguePicker } from '../rooms/catalogue-picker';
 import {
   bounds,
   collisions,
@@ -26,7 +27,16 @@ import {
   pieceSize,
   roomGeometry,
 } from '../rooms/geometry';
-import { Item, Layout, Rect, RoomDetail, RoomSummary, Rotation } from '../rooms/model';
+import {
+  Box,
+  Furniture,
+  Item,
+  Layout,
+  Rect,
+  RoomDetail,
+  RoomSummary,
+  Rotation,
+} from '../rooms/model';
 import { PlanMode, RoomPlan } from '../rooms/plan';
 import { exportRoom, parseRoomFile } from '../rooms/room-file';
 import { RoomsApi } from '../rooms/rooms-api';
@@ -41,7 +51,16 @@ type Confirm = 'room' | 'layout' | null;
 /** `/rooms?room=<id>`: the room planner (features.md "Tools", `/rooms`). */
 @Component({
   selector: 'ab-rooms',
-  imports: [AddPiece, FileButton, Icon, RoomPlan, RoomScene, TranslatePipe],
+  imports: [
+    AddPiece,
+    CataloguePicker,
+    FileButton,
+    Icon,
+    RoomPlan,
+    RoomScene,
+    RouterLink,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rooms.html',
   host: { '(document:keydown)': 'key($event)' },
@@ -63,6 +82,8 @@ export class Rooms {
 
   protected readonly loaded = signal(false);
   protected readonly rooms = signal<RoomSummary[]>([]);
+  /** The user's catalogue; null until it is loaded. */
+  protected readonly furniture = signal<Furniture[] | null>(null);
   protected readonly current = signal<RoomDetail | null>(null);
   private readonly layoutId = signal<number | null>(null);
   protected readonly mode = signal<PlanMode>('items');
@@ -119,6 +140,10 @@ export class Rooms {
         this.loaded.set(true);
       })
       .catch((e) => this.fail(e, 'load'));
+    this.api
+      .furniture()
+      .then((pieces) => this.furniture.set(pieces))
+      .catch((e) => this.fail(e, 'furniture'));
 
     // Open the room in the URL; with none (or one not in the list, e.g. just
     // deleted), the last one changed.
@@ -401,8 +426,18 @@ export class Rooms {
     if (id !== null) this.mode.set('items');
   }
 
-  /** Places a new one-box piece in the middle of the largest rectangle. */
+  /** Places a new one-box piece, in the next colour in turn. */
   protected addPiece({ name, size }: NewPiece): void {
+    this.place(name, oneBox(size, PIECE_COLORS[this.items().length % PIECE_COLORS.length]));
+  }
+
+  /** Places a copy of a catalogue piece: later edits of it don't change the copy. */
+  protected placeFurniture(piece: Furniture): void {
+    this.place(piece.name, piece.boxes, piece.id);
+  }
+
+  /** Puts a piece in the middle of the largest rectangle and selects it. */
+  private place(name: string, boxes: Box[], furnitureId: number | null = null): void {
     const items = this.items();
     const largest = [...this.rects()].sort((a, b) => b.w * b.d - a.w * a.d)[0];
     const item: Item = {
@@ -412,8 +447,8 @@ export class Rooms {
       y: largest.y + largest.d / 2,
       z: 0,
       rot: 0,
-      boxes: oneBox(size, PIECE_COLORS[items.length % PIECE_COLORS.length]),
-      furniture_id: null,
+      boxes,
+      furniture_id: furnitureId,
     };
     this.setItems([...items, item]);
     this.select(item.id);

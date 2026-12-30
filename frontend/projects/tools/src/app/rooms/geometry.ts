@@ -161,13 +161,22 @@ export function pieceSize(boxes: readonly Box[]): { w: number; d: number; h: num
   };
 }
 
+/** The same boxes, moved so the piece's top-left corner is at 0, 0: its footprint
+ * then has no empty strip. Heights stay (a wall shelf keeps its own). */
+export function fromCorner(boxes: readonly Box[]): Box[] {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return boxes.map((b) => ({ ...b, x: b.x - x, y: b.y - y }));
+}
+
 /** Its footprint on the plan, once rotated. */
 export function footprint(item: Pick<Item, 'boxes' | 'rot'>): { w: number; d: number } {
   const { w, d } = pieceSize(item.boxes);
   return item.rot % 180 ? { w: d, d: w } : { w, d };
 }
 
-export function bounds(item: Item, x = item.x, y = item.y): Bounds {
+export function bounds(item: Item): Bounds {
+  const { x, y } = item;
   const f = footprint(item);
   return { x0: x - f.w / 2, x1: x + f.w / 2, y0: y - f.d / 2, y1: y + f.d / 2 };
 }
@@ -231,9 +240,14 @@ export function collisions(items: readonly Item[]): Set<number> {
   return hit;
 }
 
+/** True when every box of the piece is over the floor: an L-shaped desk can go
+ * around a corner of the room. */
+const onRects = (rects: readonly Rect[], item: Item) =>
+  worldBoxes(item).every((b) => covered(rects, b));
+
 /** Ids of the pieces not fully on the floor. */
 export function offFloor(rects: readonly Rect[], items: readonly Item[]): Set<number> {
-  return new Set(items.filter((item) => !covered(rects, bounds(item))).map((item) => item.id));
+  return new Set(items.filter((item) => !onRects(rects, item)).map((item) => item.id));
 }
 
 /** Where a piece ends up when dragged toward (nx, ny): as far as it fits along x,
@@ -245,7 +259,7 @@ export function moveTo(
   nx: number,
   ny: number,
 ): { x: number; y: number } {
-  const fits = (x: number, y: number) => covered(rects, bounds(item, x, y));
+  const fits = (x: number, y: number) => onRects(rects, { ...item, x, y });
   if (fits(nx, ny) || !fits(item.x, item.y)) return { x: nx, y: ny };
   const x = reach(item.x, nx, (v) => fits(v, item.y));
   const y = reach(item.y, ny, (v) => fits(x, v));
@@ -264,6 +278,18 @@ function reach(from: number, to: number, ok: (v: number) => boolean): number {
   }
   const v = from + (to - from) * lo;
   return ok(Math.round(v)) ? Math.round(v) : v;
+}
+
+/** The piece under a point of the plan, the topmost first. A point in the gap of a
+ * piece (inside an L-shaped desk) picks what stands there, else the piece itself. */
+export function pieceAt(items: readonly Item[], x: number, y: number): Item | undefined {
+  const inside = (b: Bounds) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  // The reverse of the drawing order: what is drawn last is on top.
+  const topFirst = [...items].sort((a, b) => a.z - b.z).reverse();
+  return (
+    topFirst.find((item) => worldBoxes(item).some(inside)) ??
+    topFirst.find((item) => inside(bounds(item)))
+  );
 }
 
 export const nextItemId = (items: readonly Item[]) => Math.max(0, ...items.map((i) => i.id)) + 1;

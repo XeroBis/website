@@ -6,7 +6,8 @@
     "pdfToImages": "PDF → images",
     "paint": "Paint mixer",
     "transfer": "Transfer",
-    "rooms": "Room planner"
+    "rooms": "Room planner",
+    "furniture": "Furniture catalogue"
   },
   "home": {
     "title": "PDF tools",
@@ -349,7 +350,39 @@
       "load": "Your rooms couldn't be loaded. Reload the page to try again.",
       "save": "That didn't work. Check your connection and try again.",
       "gone": "This room no longer exists.",
-      "notRoom": "This file isn't a room exported from here."
-    }
+      "notRoom": "This file isn't a room exported from here.",
+      "furniture": "Your furniture catalogue couldn't be loaded. Reload the page to try again."
+    },
+    "catalogueTitle": "From your catalogue",
+    "cataloguePiece": "Catalogue piece",
+    "placePiece": "Place",
+    "catalogueEmpty": "Build your own pieces from several boxes, then place them here.",
+    "openCatalogue": "Build and edit furniture"
+  },
+  "furniture": {
+    "title": "Furniture catalogue",
+    "lead": "Build pieces from several boxes, then place them in any room. Everything is saved on your account.",
+    "back": "Back to the room",
+    "loading": "Loading your furniture…",
+    "empty": "No furniture yet. Create a piece, then add boxes to it: a table is a top and four legs.",
+    "listTitle": "Your furniture",
+    "new": "New piece",
+    "newName": "Furniture {{n}}",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteMessage": "It leaves your catalogue. Pieces already placed in your rooms stay.",
+    "editTitle": "Boxes (cm)",
+    "editHint": "X goes from left to right, Y from back to front. Pieces already placed in a room don't change.",
+    "box": "Box {{n}}",
+    "boxColor": "Box {{n}}: colour",
+    "duplicateBox": "Duplicate box {{n}}",
+    "removeBox": "Remove box {{n}}",
+    "lastBox": "A piece keeps at least one box",
+    "x": "X (left)",
+    "y": "Y (back)",
+    "offsetNote": "X, Y and height off the floor go from 0 to 10,000 cm.",
+    "addBox": "Add box",
+    "maxBoxes": "{{n}} boxes at most.",
+    "previewHint": "Drag to orbit · scroll to zoom · click a box to edit it ·"
   }
 }
