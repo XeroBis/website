@@ -15,6 +15,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Icon, downloadBlob, httpErrorMessage, httpStatus } from '@shared';
 
+import { AddPiece, NewPiece } from '../rooms/add-piece';
+import { NEW_ROOM, PIECE_COLORS, oneBox } from '../rooms/defaults';
 import {
   bounds,
   collisions,
@@ -26,7 +28,7 @@ import {
 } from '../rooms/geometry';
 import { Item, Layout, Rect, RoomDetail, RoomSummary, Rotation } from '../rooms/model';
 import { PlanMode, RoomPlan } from '../rooms/plan';
-import { NEW_ROOM, PRESETS, exportRoom, oneBox, parseRoomFile } from '../rooms/presets';
+import { exportRoom, parseRoomFile } from '../rooms/room-file';
 import { RoomsApi } from '../rooms/rooms-api';
 import { Saver } from '../rooms/saver';
 import { RoomScene } from '../rooms/scene';
@@ -39,7 +41,7 @@ type Confirm = 'room' | 'layout' | null;
 /** `/rooms?room=<id>`: the room planner (features.md "Tools", `/rooms`). */
 @Component({
   selector: 'ab-rooms',
-  imports: [FileButton, Icon, RoomPlan, RoomScene, TranslatePipe],
+  imports: [AddPiece, FileButton, Icon, RoomPlan, RoomScene, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rooms.html',
   host: { '(document:keydown)': 'key($event)' },
@@ -52,7 +54,6 @@ export class Rooms {
   /** The open room, from the URL (`?room=<id>`). */
   readonly room = input<string>();
 
-  protected readonly presets = PRESETS;
   protected readonly rotations = ROTATIONS;
   protected readonly rectFields: (keyof Rect)[] = ['x', 'y', 'w', 'd'];
   protected readonly sizeFields = ['w', 'd', 'h'] as const;
@@ -67,7 +68,6 @@ export class Rooms {
   protected readonly mode = signal<PlanMode>('items');
   protected readonly selectedId = signal<number | null>(null);
   protected readonly selectedRect = signal(0);
-  protected readonly preset = signal(PRESETS[0].key);
   protected readonly confirming = signal<Confirm>(null);
   /** A message to show above the page (already translated or from the server). */
   protected readonly error = signal<string | null>(null);
@@ -401,20 +401,21 @@ export class Rooms {
     if (id !== null) this.mode.set('items');
   }
 
-  protected addPreset(): void {
-    const preset = PRESETS.find((p) => p.key === this.preset()) ?? PRESETS[0];
+  /** Places a new one-box piece in the middle of the largest rectangle. */
+  protected addPiece({ name, size }: NewPiece): void {
+    const items = this.items();
     const largest = [...this.rects()].sort((a, b) => b.w * b.d - a.w * a.d)[0];
     const item: Item = {
-      id: nextItemId(this.items()),
-      name: this.translate.instant(`rooms.preset.${preset.key}`),
+      id: nextItemId(items),
+      name,
       x: largest.x + largest.w / 2,
       y: largest.y + largest.d / 2,
       z: 0,
       rot: 0,
-      boxes: oneBox(preset.size, preset.color),
+      boxes: oneBox(size, PIECE_COLORS[items.length % PIECE_COLORS.length]),
       furniture_id: null,
     };
-    this.setItems([...this.items(), item]);
+    this.setItems([...items, item]);
     this.select(item.id);
   }
 
@@ -464,7 +465,7 @@ export class Rooms {
     if (item && ROTATIONS.includes(rot)) this.changeItem(item.id, { rot });
   }
 
-  /** Size and colour apply to a one-box piece (a preset). */
+  /** Size and colour apply to a one-box piece. */
   protected setBox(field: 'w' | 'd' | 'h' | 'color', value: string): void {
     const item = this.selected();
     if (!item || item.boxes.length !== 1) return;

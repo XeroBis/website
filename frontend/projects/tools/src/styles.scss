@@ -1978,10 +1978,6 @@ ab-header {
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
-
-  select {
-    flex: 1;
-  }
 }
 
 .rect-grid {
@@ -2029,6 +2025,15 @@ ab-header {
   align-items: end;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+// Always there, so the form keeps its height when a message shows.
+.add-note {
+  min-height: 1.2rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--ab-muted);
+  font-size: 0.8rem;
+  line-height: 1.2rem;
 }
 
 .piece-list {

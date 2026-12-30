@@ -1,34 +1,5 @@
-import { Box, Item, LayoutInput, Rect, RoomDetail, RoomInput, Rotation } from './model';
-
-/** One-box pieces to place in a click: i18n key under `rooms.preset.`, then width,
- * depth, height in cm and colour. */
-export const PRESETS: readonly { key: string; size: [number, number, number]; color: string }[] = [
-  { key: 'doubleBed', size: [160, 200, 50], color: '#7aa2f7' },
-  { key: 'singleBed', size: [90, 190, 50], color: '#7aa2f7' },
-  { key: 'sofa', size: [200, 90, 85], color: '#bb9af7' },
-  { key: 'armchair', size: [80, 80, 85], color: '#bb9af7' },
-  { key: 'desk', size: [120, 60, 75], color: '#e0af68' },
-  { key: 'chair', size: [50, 50, 90], color: '#f7768e' },
-  { key: 'diningTable', size: [140, 80, 75], color: '#e0af68' },
-  { key: 'coffeeTable', size: [100, 50, 45], color: '#e0af68' },
-  { key: 'wardrobe', size: [100, 60, 200], color: '#9ece6a' },
-  { key: 'bookshelf', size: [80, 30, 180], color: '#73daca' },
-  { key: 'nightstand', size: [45, 40, 55], color: '#c0caf5' },
-  { key: 'tvStand', size: [150, 40, 50], color: '#565f89' },
-  { key: 'box', size: [60, 60, 60], color: '#a9b1d6' },
-];
-
-export const oneBox = ([w, d, h]: [number, number, number], color: string): Box[] => [
-  { x: 0, y: 0, z: 0, w, d, h, color },
-];
-
-/** A new room: one 400 × 350 cm rectangle under a 250 cm ceiling. */
-export const NEW_ROOM: Omit<RoomInput, 'name'> = {
-  height: 250,
-  rects: [{ x: 0, y: 0, w: 400, d: 350 }],
-};
-
-// ── JSON files ──────────────────────────────────────────────────────────────
+import { oneBox } from './defaults';
+import { Item, LayoutInput, Rect, RoomDetail, RoomInput, Rotation } from './model';
 
 const FORMAT = 'alanbignon-room';
 
@@ -74,7 +45,7 @@ function fromOldItem(o: OldItem, index: number): Item {
     y: o.y,
     z: isNum(o.z) ? o.z : 0,
     rot: ROTATIONS.includes(o.rot as Rotation) ? (o.rot as Rotation) : 0,
-    boxes: oneBox([o.w, o.d, o.h], o.color),
+    boxes: oneBox(o, o.color),
     furniture_id: null,
   };
 }

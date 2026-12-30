@@ -1,5 +1,5 @@
 import { RoomDetail } from './model';
-import { exportRoom, parseRoomFile } from './presets';
+import { exportRoom, parseRoomFile } from './room-file';
 
 const NAMES = { room: 'bedroom', layout: 'Agencement 1' };
 

@@ -622,7 +622,7 @@ A custom piece in the user's furniture catalogue, built from boxes (an L-shaped 
 
 - `id`: chosen by the page, ≥ 1, unique within the layout. `name`: 1–100 chars.
 - `x`, `y`: the centre of the piece's footprint (−10,000 to 10,000). `z`: its height off the floor (0–10,000). `rot`: 0, 90, 180 or 270 degrees, clockwise on the plan; at 0 the front faces +y.
-- `boxes`: the same shape as `furniture.boxes`, 1–50 of them. Each box is placed from the piece's own top-left corner before rotation: `x`, `y` ≥ 0 across and into the piece, `z` ≥ 0 above the piece's bottom, `w`, `d`, `h` ≥ 1, a `#rrggbb` colour (stored lowercase). The piece's footprint is the bounding box of its boxes. A preset (bed, sofa…) is a one-box piece.
+- `boxes`: the same shape as `furniture.boxes`, 1–50 of them. Each box is placed from the piece's own top-left corner before rotation: `x`, `y` ≥ 0 across and into the piece, `z` ≥ 0 above the piece's bottom, `w`, `d`, `h` ≥ 1, a `#rrggbb` colour (stored lowercase). The piece's footprint is the bounding box of its boxes. A piece added by name and size is a one-box piece.
 - `furniture_id`: the catalogue piece it was placed from, or null. Only informative: the boxes are a copy, so editing or deleting the catalogue piece never changes a placed one (as recipes copy their paints).
 
 ### Rules
