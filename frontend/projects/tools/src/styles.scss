@@ -2051,6 +2051,34 @@ ab-page-editor {
   margin-top: 0.5rem;
 }
 
+// A door or window in the list, then its fields when it is the selected one.
+.opening-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  .piece {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.opening-fields {
+  padding: 0.25rem 0.5rem 0.75rem;
+
+  .hint {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 // Always there, so the form keeps its height when a message shows.
 .add-note {
   min-height: 1.2rem;

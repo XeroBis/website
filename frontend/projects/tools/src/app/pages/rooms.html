@@ -173,8 +173,10 @@
                 <button
                   type="button"
                   class="rect-no"
-                  [class.on]="mode() === 'room' && selectedRect() === i"
-                  (click)="selectedRect.set(i); setMode('room')"
+                  [class.on]="
+                    mode() === 'room' && selectedOpening() === null && selectedRect() === i
+                  "
+                  (click)="selectRect(i); setMode('room')"
                 >
                   {{ i + 1 }}
                 </button>
@@ -184,7 +186,7 @@
                     [attr.aria-label]="'rooms.rectField.' + f | translate: { n: i + 1 }"
                     [min]="f === 'w' || f === 'd' ? 20 : null"
                     [value]="r[f]"
-                    (focus)="selectedRect.set(i)"
+                    (focus)="selectRect(i)"
                     (change)="setRectField(i, f, $any($event.target).value)"
                   />
                 }
@@ -210,7 +212,7 @@
                   min="50"
                   max="1000"
                   [value]="room.height"
-                  (change)="setHeight($any($event.target).value)"
+                  (change)="setHeight($any($event.target))"
                 />
               </label>
             </div>
@@ -225,7 +227,31 @@
               @if (stats().off) {
                 · <span class="warn">{{ 'rooms.off' | translate: { n: stats().off } }}</span>
               }
+              @if (stats().blocking) {
+                ·
+                <span class="warn">{{
+                  'rooms.blocking' | translate: { n: stats().blocking }
+                }}</span>
+              }
+              @if (stats().offWall) {
+                ·
+                <span class="warn">{{ 'rooms.offWalls' | translate: { n: stats().offWall } }}</span>
+              }
             </p>
+          </section>
+
+          <section>
+            <h2>{{ 'rooms.openingsTitle' | translate }}</h2>
+            <ab-openings-editor
+              [openings]="openings()"
+              [walls]="geometry().walls"
+              [ceiling]="room.height"
+              [selected]="mode() === 'room' ? selectedOpening() : null"
+              (pick)="selectOpening($event)"
+              (add)="addOpening($event)"
+              (edit)="changeOpening($event.index, $event.opening)"
+              (remove)="removeOpening($event)"
+            />
           </section>
 
           <section>
@@ -265,6 +291,8 @@
                         <span class="flag bad" [title]="'rooms.collides' | translate">!</span>
                       } @else if (offFloor().has(item.id)) {
                         <span class="flag warn" [title]="'rooms.offFloor' | translate">!</span>
+                      } @else if (blocking().has(item.id)) {
+                        <span class="flag warn" [title]="'rooms.blocksDoor' | translate">!</span>
                       }
                     </button>
                   </li>
@@ -373,16 +401,20 @@
             <ab-room-plan
               [rects]="room.rects"
               [geometry]="geometry()"
+              [openings]="openings()"
               [items]="items()"
               [mode]="mode()"
               [selectedId]="selectedId()"
               [selectedRect]="selectedRect()"
+              [selectedOpening]="selectedOpening()"
               [collisions]="collisions()"
-              [offFloor]="offFloor()"
+              [warned]="warned()"
               (selectItem)="select($event)"
               (moveItem)="move($event.id, $event.x, $event.y)"
               (dropItem)="drop($event)"
-              (selectRect)="selectedRect.set($event)"
+              (selectRect)="selectRect($event)"
+              (selectOpening)="selectOpening($event)"
+              (changeOpening)="changeOpening($event.index, $event.opening)"
               (changeRect)="changeRect($event.index, $event.rect)"
             />
             <p class="view-hint">{{ 'rooms.hint.' + mode() | translate }}</p>
@@ -390,11 +422,12 @@
           <div class="view-pane">
             <ab-room-scene
               [geometry]="geometry()"
+              [openings]="openings()"
               [height]="room.height"
               [items]="items()"
               [selectedId]="selectedId()"
               [collisions]="collisions()"
-              [offFloor]="offFloor()"
+              [warned]="warned()"
               [roomId]="room.id"
               (selectItem)="select($event)"
             />

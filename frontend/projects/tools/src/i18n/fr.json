@@ -341,8 +341,8 @@
       "room": "Forme de la pièce"
     },
     "hint": {
-      "items": "Glissez pour déplacer (pas de 5 cm, Alt pour 1 cm) · R tourne · Suppr retire · flèches : 1 cm (Maj : 10) · longueurs des murs en cm · pointillés : surélevé · rouge : collision · orange : hors du sol",
-      "room": "Glissez un rectangle pour le déplacer, ses bords pour le redimensionner · flèches pour décaler · Suppr le retire · Échap revient aux meubles",
+      "items": "Glissez pour déplacer (pas de 5 cm, Alt pour 1 cm) · R tourne · Suppr retire · flèches : 1 cm (Maj : 10) · longueurs des murs en cm · pointillés : surélevé · rouge : collision · orange : hors du sol ou devant une porte",
+      "room": "Glissez un rectangle pour le déplacer, ses bords pour le redimensionner · glissez une porte ou une fenêtre le long des murs · flèches pour décaler · Suppr retire · Échap revient aux meubles",
       "scene": "Glissez pour tourner · clic droit glissé pour déplacer · molette pour zoomer · cliquez un meuble pour le sélectionner ·"
     },
     "resetView": "Recadrer",
@@ -351,13 +351,53 @@
       "save": "Ça n'a pas marché. Vérifiez votre connexion et réessayez.",
       "gone": "Cette pièce n'existe plus.",
       "notRoom": "Ce fichier n'est pas une pièce exportée d'ici.",
-      "furniture": "Votre catalogue de meubles n'a pas pu être chargé. Rechargez la page pour réessayer."
+      "furniture": "Votre catalogue de meubles n'a pas pu être chargé. Rechargez la page pour réessayer.",
+      "windowTop": "Une fenêtre monte à {{top}} cm : le plafond ne peut pas être plus bas. Baissez d'abord la fenêtre."
     },
     "catalogueTitle": "Depuis votre catalogue",
     "cataloguePiece": "Meuble du catalogue",
     "placePiece": "Placer",
     "catalogueEmpty": "Construisez vos meubles avec plusieurs blocs, puis placez-les ici.",
-    "openCatalogue": "Construire et modifier des meubles"
+    "openCatalogue": "Construire et modifier des meubles",
+    "blocking": "{{n}} devant une porte",
+    "offWalls": "portes ou fenêtres hors des murs : {{n}}",
+    "blocksDoor": "Gêne une porte",
+    "openingsTitle": "Portes et fenêtres (cm)",
+    "wall": {
+      "top": "Mur du haut",
+      "bottom": "Mur du bas",
+      "left": "Mur de gauche",
+      "right": "Mur de droite",
+      "none": "Sans mur"
+    },
+    "opening": {
+      "door": "Porte",
+      "window": "Fenêtre",
+      "none": "Aucune pour l'instant : ajoutez-en une, puis glissez-la le long des murs.",
+      "remove": "Retirer",
+      "offWall": "Son mur a disparu ou est trop court : choisissez-en un autre, ou retirez-la.",
+      "wall": "Mur",
+      "chooseWall": "Choisir un mur",
+      "w": "Largeur",
+      "fromLeft": "Depuis la gauche",
+      "fromTop": "Depuis le haut",
+      "sill": "Hauteur d'allège",
+      "h": "Hauteur de fenêtre",
+      "opens": "Ouverture",
+      "opensTo": {
+        "in": "Vers l'intérieur",
+        "out": "Vers l'extérieur"
+      },
+      "hinge": "Gonds (vus de l'intérieur)",
+      "hingeOn": {
+        "left": "À gauche",
+        "right": "À droite"
+      },
+      "add": {
+        "door": "Ajouter une porte",
+        "window": "Ajouter une fenêtre"
+      }
+    }
   },
   "furniture": {
     "title": "Catalogue de meubles",

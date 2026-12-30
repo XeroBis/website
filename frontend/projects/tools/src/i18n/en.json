@@ -341,8 +341,8 @@
       "room": "Room shape"
     },
     "hint": {
-      "items": "Drag to move (5 cm steps, Alt for 1 cm) · R rotates · Delete removes · arrows nudge 1 cm (Shift 10) · wall lengths in cm · dashed: raised · red: collision · orange: off the floor",
-      "room": "Drag a rectangle to move it, its edges to resize it · arrows nudge · Delete removes it · Esc goes back to the furniture",
+      "items": "Drag to move (5 cm steps, Alt for 1 cm) · R rotates · Delete removes · arrows nudge 1 cm (Shift 10) · wall lengths in cm · dashed: raised · red: collision · orange: off the floor or in the way of a door",
+      "room": "Drag a rectangle to move it, its edges to resize it · drag a door or window along the walls · arrows nudge · Delete removes · Esc goes back to the furniture",
       "scene": "Drag to orbit · right-drag to pan · scroll to zoom · click a piece to select it ·"
     },
     "resetView": "Reset view",
@@ -351,13 +351,53 @@
       "save": "That didn't work. Check your connection and try again.",
       "gone": "This room no longer exists.",
       "notRoom": "This file isn't a room exported from here.",
-      "furniture": "Your furniture catalogue couldn't be loaded. Reload the page to try again."
+      "furniture": "Your furniture catalogue couldn't be loaded. Reload the page to try again.",
+      "windowTop": "A window goes up to {{top}} cm: the ceiling can't be lower. Lower the window first."
     },
     "catalogueTitle": "From your catalogue",
     "cataloguePiece": "Catalogue piece",
     "placePiece": "Place",
     "catalogueEmpty": "Build your own pieces from several boxes, then place them here.",
-    "openCatalogue": "Build and edit furniture"
+    "openCatalogue": "Build and edit furniture",
+    "blocking": "{{n}} in the way of a door",
+    "offWalls": "doors or windows off the walls: {{n}}",
+    "blocksDoor": "In the way of a door",
+    "openingsTitle": "Doors and windows (cm)",
+    "wall": {
+      "top": "Top wall",
+      "bottom": "Bottom wall",
+      "left": "Left wall",
+      "right": "Right wall",
+      "none": "No wall"
+    },
+    "opening": {
+      "door": "Door",
+      "window": "Window",
+      "none": "None yet: add one, then drag it along the walls.",
+      "remove": "Remove",
+      "offWall": "Its wall is gone or too short: choose another one, or remove it.",
+      "wall": "Wall",
+      "chooseWall": "Choose a wall",
+      "w": "Width",
+      "fromLeft": "From the left",
+      "fromTop": "From the top",
+      "sill": "Sill height",
+      "h": "Window height",
+      "opens": "Opens",
+      "opensTo": {
+        "in": "Into the room",
+        "out": "Out of the room"
+      },
+      "hinge": "Hinges (from inside)",
+      "hingeOn": {
+        "left": "Left",
+        "right": "Right"
+      },
+      "add": {
+        "door": "Add door",
+        "window": "Add window"
+      }
+    }
   },
   "furniture": {
     "title": "Furniture catalogue",

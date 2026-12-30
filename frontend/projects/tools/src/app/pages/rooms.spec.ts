@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Furniture, Item, RoomDetail, RoomSummary } from '../rooms/model';
+import { Furniture, Item, Opening, RoomDetail, RoomSummary } from '../rooms/model';
 import { RoomPlan } from '../rooms/plan';
 import { Saver } from '../rooms/saver';
 import { RoomScene } from '../rooms/scene';
@@ -20,12 +20,16 @@ class FakePlan {
   readonly selectedId = input<unknown>();
   readonly selectedRect = input<unknown>();
   readonly collisions = input<unknown>();
-  readonly offFloor = input<unknown>();
+  readonly openings = input<unknown>();
+  readonly selectedOpening = input<unknown>();
+  readonly warned = input<unknown>();
   readonly selectItem = output<number | null>();
   readonly moveItem = output<{ id: number; x: number; y: number }>();
   readonly dropItem = output<number>();
   readonly selectRect = output<number>();
   readonly changeRect = output<unknown>();
+  readonly selectOpening = output<number>();
+  readonly changeOpening = output<{ index: number; opening: Opening }>();
 }
 
 @Component({ selector: 'ab-room-scene', template: '' })
@@ -35,7 +39,8 @@ class FakeScene {
   readonly items = input<unknown>();
   readonly selectedId = input<unknown>();
   readonly collisions = input<unknown>();
-  readonly offFloor = input<unknown>();
+  readonly openings = input<unknown>();
+  readonly warned = input<unknown>();
   readonly roomId = input<unknown>();
   readonly selectItem = output<number | null>();
   frame(): void {}
@@ -57,6 +62,7 @@ const ROOM: RoomDetail = {
   name: 'Chambre',
   height: 250,
   rects: [{ x: 0, y: 0, w: 400, d: 350 }],
+  openings: [],
   updated_at: '2026-12-28T10:00:00Z',
   layouts: [{ id: 7, name: 'Agencement 1', items: [DESK], updated_at: '2026-12-28T10:00:00Z' }],
 };
@@ -285,8 +291,114 @@ describe('Rooms', () => {
         { x: 0, y: 0, w: 400, d: 350 },
         { x: 400, y: 0, w: 150, d: 150 },
       ],
+      openings: [],
     });
     req.flush(ROOM);
+  });
+
+  const openingList = () => [...el.querySelectorAll('ab-openings-editor .piece')].map(text);
+  const field = (label: string) =>
+    [...el.querySelectorAll<HTMLElement>('ab-openings-editor .field')]
+      .find((f) => text(f.querySelector('span')) === label)!
+      .querySelector<HTMLInputElement>('input, select')!;
+  const type = async (label: string, value: string) => {
+    field(label).value = value;
+    field(label).dispatchEvent(new Event('change'));
+    await settle(fixture);
+  };
+  const plan = () =>
+    fixture.debugElement.query((d) => d.componentInstance instanceof FakePlan)
+      .componentInstance as FakePlan;
+
+  it('adds a door and a window, edits them within their wall and saves them', async () => {
+    await openRoom();
+    click(el, 'Ajouter une porte');
+    await settle(fixture);
+    expect(plan().mode()).toBe('room');
+    expect(openingList()).toEqual(['Porte · 80 cm · Mur du haut']);
+    await type('Largeur', '900');
+    expect(field('Largeur').value).toBe('400');
+    await type('Largeur', '90');
+    await type('Depuis la gauche', '10');
+    await type("Gonds (vus de l'intérieur)", 'right');
+
+    click(el, 'Ajouter une fenêtre');
+    await settle(fixture);
+    await type("Hauteur d'allège", '500');
+    expect(field("Hauteur d'allège").value).toBe('130');
+
+    saver().flush();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/tools/rooms/3' });
+    expect(req.request.body.openings).toEqual([
+      { kind: 'door', vertical: false, c: 0, n: -1, at: 10, w: 90, opens: 'in', hinge: 'right' },
+      { kind: 'window', vertical: false, c: 0, n: -1, at: 140, w: 120, sill: 130, h: 120 },
+    ]);
+    req.flush(ROOM);
+    click(el, 'Retirer');
+    await settle(fixture);
+    expect(openingList()).toHaveLength(1);
+    saver().cancel();
+  });
+
+  it('flags a piece in front of a door, in every layout, not one under a window', async () => {
+    const place = { vertical: false, c: 0, n: -1 as const, w: 100 };
+    const window: Opening = { kind: 'window', ...place, at: 50, sill: 90, h: 120 };
+    const door: Opening = { kind: 'door', ...place, at: 50, opens: 'in', hinge: 'left' };
+    const flags = () =>
+      [...el.querySelectorAll('.piece .flag')].map((f) => f.getAttribute('title'));
+    await start([SUMMARY], '3');
+    http.expectOne('/api/tools/rooms/3').flush({ ...ROOM, openings: [window] });
+    await settle(fixture);
+    expect(flags()).toEqual([]);
+
+    plan().changeOpening.emit({ index: 0, opening: door });
+    await settle(fixture);
+    expect(flags()).toEqual(['Gêne une porte']);
+    expect(plan().warned()).toEqual(new Set([1]));
+    expect(text(el.querySelector('.rooms-side'))).toContain('1 devant une porte');
+    saver().cancel();
+  });
+
+  it('flags an opening whose wall is gone, and moves it to another', async () => {
+    const window: Opening = {
+      kind: 'window',
+      vertical: false,
+      c: 0,
+      n: -1,
+      at: 250,
+      w: 120,
+      sill: 90,
+      h: 120,
+    };
+    await start([SUMMARY], '3');
+    http.expectOne('/api/tools/rooms/3').flush({ ...ROOM, openings: [window] });
+    await settle(fixture);
+    plan().changeRect.emit({ index: 0, rect: { x: 0, y: 0, w: 300, d: 350 } });
+    await settle(fixture);
+    expect(openingList()).toEqual(['Fenêtre · 120 cm · Sans mur !']);
+
+    click(el, 'ab-openings-editor .piece');
+    await settle(fixture);
+    // The left wall: 350 cm, listed before the right one.
+    const walls = [...field('Mur').querySelectorAll('option')].map(text);
+    const left = walls.indexOf('Mur de gauche (350 cm)');
+    await type('Mur', field('Mur').querySelectorAll('option')[left].value);
+    expect(openingList()).toEqual(['Fenêtre · 120 cm · Mur de gauche']);
+    expect(field('Depuis le haut').value).toBe('115');
+    saver().cancel();
+  });
+
+  it('keeps the ceiling above the windows', async () => {
+    await openRoom();
+    click(el, 'Ajouter une fenêtre');
+    await settle(fixture);
+    const height = el.querySelector<HTMLInputElement>('.rooms-side input[max="1000"]')!;
+    height.value = '200';
+    height.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(height.value).toBe('250');
+    expect(text(el.querySelector('.notice'))).toContain('Une fenêtre monte à 210 cm');
+    saver().cancel();
   });
 
   it('adds a layout, and deletes one only when another is left', async () => {

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -8,6 +8,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 # `#rrggbb`, stored lowercase.
@@ -131,6 +132,7 @@ Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
 MAX_RECTS = 50
+MAX_OPENINGS = 50
 MAX_BOXES = 50
 MAX_ITEMS = 500
 
@@ -142,6 +144,38 @@ class Rect(BaseModel):
     y: Cm
     w: float = Field(ge=20, le=10_000)
     d: float = Field(ge=20, le=10_000)
+
+
+class WallOpening(BaseModel):
+    """What a door and a window share: their place on a wall, given by the wall's
+    line on the plan. `vertical`: the wall is at x = `c` and the opening starts at
+    y = `at`; otherwise at y = `c`, from x = `at`. `n` points out of the room.
+
+    An opening may be on no wall: the room's shape changed, and the page flags it
+    until it is moved or removed. So its width isn't checked against a wall here."""
+
+    vertical: bool
+    c: Cm
+    n: Literal[-1, 1]
+    at: Cm
+    w: float = Field(ge=20, le=10_000)
+
+
+class Door(WallOpening):
+    kind: Literal["door"]
+    opens: Literal["in", "out"] = "in"
+    # As seen from inside the room, facing the door.
+    hinge: Literal["left", "right"] = "left"
+
+
+class Window(WallOpening):
+    kind: Literal["window"]
+    sill: float = Field(ge=0, le=1000)
+    h: float = Field(ge=20, le=1000)
+
+
+Opening = Annotated[Door | Window, Field(discriminator="kind")]
+Openings = Annotated[list[Opening], Field(max_length=MAX_OPENINGS)]
 
 
 class Box(BaseModel):
@@ -200,13 +234,28 @@ class LayoutOut(BaseModel):
     updated_at: datetime
 
 
+WINDOW_TOO_HIGH = "A window can't go above the ceiling"
+
+
+def windows_fit(openings: list[Opening], height: float) -> bool:
+    """True when every window is under the ceiling (give or take a float rounding)."""
+    return all(o.kind == "door" or o.sill + o.h <= height + 0.01 for o in openings)
+
+
 class RoomIn(BaseModel):
     """A new room; without layouts it starts with an empty "Layout 1"."""
 
     name: Name
     height: float = Field(ge=50, le=1000)
     rects: list[Rect] = Field(min_length=1, max_length=MAX_RECTS)
+    openings: Openings = []
     layouts: list[LayoutIn] = Field(default=[], max_length=20)
+
+    @model_validator(mode="after")
+    def _windows_under_the_ceiling(self) -> Self:
+        if not windows_fit(self.openings, self.height):
+            raise ValueError(WINDOW_TOO_HIGH)
+        return self
 
 
 class RoomUpdate(BaseModel):
@@ -215,6 +264,7 @@ class RoomUpdate(BaseModel):
     name: Name | None = None
     height: float | None = Field(default=None, ge=50, le=1000)
     rects: list[Rect] | None = Field(default=None, min_length=1, max_length=MAX_RECTS)
+    openings: Openings | None = None
 
 
 class RoomOut(BaseModel):
@@ -224,6 +274,7 @@ class RoomOut(BaseModel):
     name: str
     height: float
     rects: list[Rect]
+    openings: list[Opening]
     updated_at: datetime
 
 

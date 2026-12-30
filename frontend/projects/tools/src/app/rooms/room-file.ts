@@ -1,5 +1,5 @@
 import { oneBox } from './defaults';
-import { Item, LayoutInput, Rect, RoomDetail, RoomInput, Rotation } from './model';
+import { Item, LayoutInput, Opening, Rect, RoomDetail, RoomInput, Rotation } from './model';
 
 const FORMAT = 'alanbignon-room';
 
@@ -11,6 +11,7 @@ export function exportRoom(room: RoomDetail): string {
     name: room.name,
     height: room.height,
     rects: room.rects,
+    openings: room.openings,
     layouts: room.layouts.map((l) => ({ name: l.name, items: l.items })),
   };
   return JSON.stringify(file, null, 2);
@@ -68,12 +69,15 @@ export function parseRoomFile(
   if (data['format'] === FORMAT) {
     const rects = data['rects'];
     const layouts = data['layouts'];
+    // Files from before doors and windows have none.
+    const openings = data['openings'] ?? [];
     if (!isNum(data['height']) || !Array.isArray(rects) || !rects.every(isRect)) return null;
-    if (!Array.isArray(layouts)) return null;
+    if (!Array.isArray(layouts) || !Array.isArray(openings)) return null;
     return {
       name: typeof data['name'] === 'string' && data['name'].trim() ? data['name'] : names.room,
       height: data['height'],
       rects,
+      openings: openings as Opening[],
       layouts: layouts as LayoutInput[],
     };
   }

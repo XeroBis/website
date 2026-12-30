@@ -8,6 +8,32 @@ export interface Rect {
   d: number;
 }
 
+/** A door or window's place on a wall, given by the wall's line on the plan:
+ * vertical (at x = `c`, from y = `at`) or not (at y = `c`, from x = `at`), `w` wide.
+ * `n` points out of the room. */
+interface WallOpening {
+  vertical: boolean;
+  c: number;
+  n: -1 | 1;
+  at: number;
+  w: number;
+}
+
+export interface Door extends WallOpening {
+  kind: 'door';
+  opens: 'in' | 'out';
+  /** Seen from inside the room, facing the door. */
+  hinge: 'left' | 'right';
+}
+
+export interface Window extends WallOpening {
+  kind: 'window';
+  sill: number;
+  h: number;
+}
+
+export type Opening = Door | Window;
+
 /** One box of a piece, placed from the piece's own top-left corner (unrotated). */
 export interface Box {
   x: number;
@@ -48,6 +74,7 @@ export interface Room {
   name: string;
   height: number;
   rects: Rect[];
+  openings: Opening[];
   updated_at: string;
 }
 
@@ -68,6 +95,7 @@ export interface RoomInput {
   name: string;
   height: number;
   rects: Rect[];
+  openings?: Opening[];
   layouts?: LayoutInput[];
 }
 

@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { RoomGeometry, worldBoxes } from './geometry';
-import { Item } from './model';
+import { Item, Opening } from './model';
+import { openingHeights, solidParts, wallOf, wallPanels } from './openings';
 import { themeTick } from './theme-tick';
 
 interface Three {
@@ -48,10 +49,13 @@ const GRID = 50;
 export class RoomScene {
   readonly geometry = input.required<RoomGeometry>();
   readonly height = input.required<number>();
+  /** Doors and windows, cut out of the walls. */
+  readonly openings = input<Opening[]>([]);
   readonly items = input.required<Item[]>();
   readonly selectedId = input<number | null>(null);
   readonly collisions = input<Set<number>>(new Set());
-  readonly offFloor = input<Set<number>>(new Set());
+  /** Pieces tinted orange: off the floor, or in the way of a door. */
+  readonly warned = input<Set<number>>(new Set());
   /** Off: only the floor under the pieces (the furniture catalogue's preview). */
   readonly walls = input(true);
   /** Changing it frames the whole room again (another room was opened). */
@@ -69,7 +73,7 @@ export class RoomScene {
     afterNextRender(() => this.start());
     effect(() => {
       const t = this.three();
-      if (t) this.buildRoom(t, this.geometry(), this.height());
+      if (t) this.buildRoom(t, this.geometry(), this.height(), this.openings());
     });
     effect(() => {
       const t = this.three();
@@ -180,7 +184,7 @@ export class RoomScene {
     this.three.set({ renderer, scene, camera, controls, sun, room, items });
   }
 
-  private buildRoom(t: Three, geometry: RoomGeometry, h: number): void {
+  private buildRoom(t: Three, geometry: RoomGeometry, h: number, openings: Opening[]): void {
     dispose(t.room);
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -213,26 +217,23 @@ export class RoomScene {
     });
     const edges: THREE.Vector3[] = [];
     for (const w of this.walls() ? geometry.walls : []) {
-      const mid = (w.a + w.b) / 2;
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(w.b - w.a, h), wallMaterial);
-      if (w.v) {
-        wall.position.set(w.c, h / 2, mid);
-        wall.rotation.y = Math.PI / 2;
-      } else {
-        wall.position.set(mid, h / 2, w.c);
+      const at = (along: number, z: number) => (w.v ? v(w.c, z, along) : v(along, z, w.c));
+      for (const p of wallPanels(w, openings, h)) {
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(p.b - p.a, p.z1 - p.z0), wallMaterial);
+        panel.position.copy(at((p.a + p.b) / 2, (p.z0 + p.z1) / 2));
+        if (w.v) panel.rotation.y = Math.PI / 2;
+        t.room.add(panel);
       }
-      t.room.add(wall);
-      const [p, q] = w.v
-        ? [
-            [w.c, w.a],
-            [w.c, w.b],
-          ]
-        : [
-            [w.a, w.c],
-            [w.b, w.c],
-          ];
-      edges.push(v(p[0], 0, p[1]), v(q[0], 0, q[1]), v(p[0], h, p[1]), v(q[0], h, q[1]));
-      edges.push(v(p[0], 0, p[1]), v(p[0], h, p[1]));
+      // No line across the floor of a doorway.
+      const doors = openings.filter((o) => o.kind === 'door');
+      for (const [a, b] of solidParts(w, doors)) edges.push(at(a, 0), at(b, 0));
+      edges.push(at(w.a, h), at(w.b, h), at(w.a, 0), at(w.a, h));
+      for (const o of openings.filter((o) => wallOf([w], o))) {
+        const [z0, z1] = openingHeights(o, h);
+        const [a, b] = [o.at, o.at + o.w];
+        edges.push(at(a, z0), at(a, z1), at(b, z0), at(b, z1), at(a, z1), at(b, z1));
+        if (o.kind === 'window') edges.push(at(a, z0), at(b, z0));
+      }
     }
     t.room.add(lines(edges, 0x555566));
 
@@ -256,13 +257,13 @@ export class RoomScene {
   private buildItems(t: Three): void {
     const selected = this.selectedId();
     const collisions = this.collisions();
-    const offFloor = this.offFloor();
+    const warned = this.warned();
     dispose(t.items);
     for (const item of this.items()) {
       const on = item.id === selected;
       const emissive = collisions.has(item.id)
         ? 0x771111
-        : offFloor.has(item.id)
+        : warned.has(item.id)
           ? 0x6a3a00
           : on
             ? 0x2a2a2a

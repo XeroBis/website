@@ -8,6 +8,10 @@ const ROOM: RoomDetail = {
   name: 'Bedroom',
   height: 250,
   rects: [{ x: 0, y: 0, w: 400, d: 350 }],
+  openings: [
+    { kind: 'door', vertical: false, c: 0, n: -1, at: 50, w: 80, opens: 'in', hinge: 'left' },
+    { kind: 'window', vertical: true, c: 0, n: -1, at: 100, w: 120, sill: 90, h: 120 },
+  ],
   updated_at: '2026-12-28T10:00:00Z',
   layouts: [
     {
@@ -38,8 +42,15 @@ describe('room files', () => {
       name: 'Bedroom',
       height: 250,
       rects: ROOM.rects,
+      openings: ROOM.openings,
       layouts: [{ name: 'Now', items: ROOM.layouts[0].items }],
     });
+  });
+
+  it('reads a file without doors and windows as having none', () => {
+    const file = JSON.parse(exportRoom(ROOM));
+    delete file.openings;
+    expect(parseRoomFile(JSON.stringify(file), NAMES)?.openings).toEqual([]);
   });
 
   it('keeps pieces of several boxes', () => {

@@ -33,11 +33,14 @@ import {
   Furniture,
   Item,
   Layout,
+  Opening,
   Rect,
   RoomDetail,
   RoomSummary,
   Rotation,
 } from '../rooms/model';
+import { blockingDoors, followRect, newOpening, putOnWall, wallOf } from '../rooms/openings';
+import { OpeningsEditor } from '../rooms/openings-editor';
 import { PlanMode, RoomPlan } from '../rooms/plan';
 import { exportRoom, parseRoomFile } from '../rooms/room-file';
 import { RoomsApi } from '../rooms/rooms-api';
@@ -57,6 +60,7 @@ type Confirm = 'room' | 'layout' | null;
     CataloguePicker,
     FileButton,
     Icon,
+    OpeningsEditor,
     RoomPlan,
     RoomScene,
     RouterLink,
@@ -90,6 +94,7 @@ export class Rooms {
   protected readonly mode = signal<PlanMode>('items');
   protected readonly selectedId = signal<number | null>(null);
   protected readonly selectedRect = signal(0);
+  protected readonly selectedOpening = signal<number | null>(null);
   protected readonly confirming = signal<Confirm>(null);
   /** A message to show above the page (already translated or from the server). */
   protected readonly error = signal<string | null>(null);
@@ -102,10 +107,22 @@ export class Rooms {
     return room.layouts.find((l) => l.id === this.layoutId()) ?? room.layouts[0] ?? null;
   });
   protected readonly rects = computed(() => this.current()?.rects ?? []);
+  protected readonly openings = computed(() => this.current()?.openings ?? []);
   protected readonly items = computed(() => this.layout()?.items ?? []);
   protected readonly geometry = computed(() => roomGeometry(this.rects()));
   protected readonly collisions = computed(() => collisions(this.items()));
   protected readonly offFloor = computed(() => offFloor(this.rects(), this.items()));
+  /** Pieces in the way of a door. */
+  protected readonly blocking = computed(() =>
+    blockingDoors(
+      this.geometry().walls,
+      this.openings(),
+      this.items(),
+      this.current()?.height ?? 0,
+    ),
+  );
+  /** What the views flag in orange. */
+  protected readonly warned = computed(() => new Set([...this.offFloor(), ...this.blocking()]));
   protected readonly selected = computed(
     () => this.items().find((i) => i.id === this.selectedId()) ?? null,
   );
@@ -130,6 +147,8 @@ export class Rooms {
       percent: floor ? Math.round((used / floor) * 100) : 0,
       colliding: this.collisions().size,
       off: this.offFloor().size,
+      blocking: this.blocking().size,
+      offWall: this.openings().filter((o) => !wallOf(this.geometry().walls, o)).length,
     };
   });
 
@@ -182,6 +201,7 @@ export class Rooms {
       this.layoutId.set(room.layouts[0]?.id ?? null);
       this.selectedId.set(null);
       this.selectedRect.set(0);
+      this.selectedOpening.set(null);
       this.confirming.set(null);
       this.error.set(null);
     } catch (e) {
@@ -202,6 +222,7 @@ export class Rooms {
     this.current.set(room);
     this.layoutId.set(room.layouts[0]?.id ?? null);
     this.selectedId.set(null);
+    this.selectedOpening.set(null);
     this.show(room.id);
   }
 
@@ -274,7 +295,9 @@ export class Rooms {
   }
 
   /** Changes the open room and saves it a moment later. */
-  private changeRoom(change: Partial<Pick<RoomDetail, 'name' | 'height' | 'rects'>>): void {
+  private changeRoom(
+    change: Partial<Pick<RoomDetail, 'name' | 'height' | 'rects' | 'openings'>>,
+  ): void {
     const room = this.current();
     if (!room) return;
     this.current.set({ ...room, ...change });
@@ -286,7 +309,8 @@ export class Rooms {
     this.saver.schedule(`room-${room.id}`, () => {
       const now = this.current();
       if (now?.id !== room.id) return Promise.resolve();
-      return this.api.updateRoom(room.id, { name: now.name, height: now.height, rects: now.rects });
+      const { name, height, rects, openings } = now;
+      return this.api.updateRoom(room.id, { name, height, rects, openings });
     });
   }
 
@@ -295,9 +319,20 @@ export class Rooms {
     if (name && name.length <= 100) this.changeRoom({ name });
   }
 
-  protected setHeight(value: string): void {
-    const height = Number(value);
-    if (Number.isFinite(height) && height >= 50 && height <= 1000) this.changeRoom({ height });
+  protected setHeight(field: HTMLInputElement): void {
+    const height = Number(field.value);
+    const top = Math.max(
+      0,
+      ...this.openings().map((o) => (o.kind === 'window' ? o.sill + o.h : 0)),
+    );
+    if (height >= 50 && height <= 1000 && height >= top) {
+      this.changeRoom({ height });
+      return;
+    }
+    field.value = String(this.current()?.height);
+    if (height >= 50 && height < top) {
+      this.error.set(this.translate.instant('rooms.error.windowTop', { top }));
+    }
   }
 
   /** Frames the whole room again in the 3D view. */
@@ -311,8 +346,16 @@ export class Rooms {
     this.mode.set(mode);
   }
 
+  protected selectRect(index: number): void {
+    this.selectedRect.set(index);
+    this.selectedOpening.set(null);
+  }
+
   protected changeRect(index: number, rect: Rect): void {
-    this.changeRoom({ rects: this.rects().map((r, i) => (i === index ? rect : r)) });
+    this.changeRoom({
+      rects: this.rects().map((r, i) => (i === index ? rect : r)),
+      openings: followRect(this.openings(), this.rects()[index], rect),
+    });
   }
 
   protected setRectField(index: number, field: keyof Rect, value: string): void {
@@ -325,7 +368,7 @@ export class Rooms {
   protected addRect(): void {
     const b = this.geometry().bbox;
     this.changeRoom({ rects: [...this.rects(), { x: b.x1, y: b.y0, w: 150, d: 150 }] });
-    this.selectedRect.set(this.rects().length - 1);
+    this.selectRect(this.rects().length - 1);
     this.mode.set('room');
     this.scene()?.frame();
   }
@@ -334,6 +377,41 @@ export class Rooms {
     if (this.rects().length < 2) return;
     this.changeRoom({ rects: this.rects().filter((_, i) => i !== index) });
     this.selectedRect.set(Math.min(this.selectedRect(), this.rects().length - 1));
+  }
+
+  // ── doors and windows ─────────────────────────────────────────────────────
+
+  protected selectOpening(index: number): void {
+    this.selectedOpening.set(index);
+    this.mode.set('room');
+  }
+
+  protected addOpening(kind: Opening['kind']): void {
+    const height = this.current()?.height ?? 0;
+    const opening = newOpening(kind, this.geometry().walls, this.openings(), height);
+    if (!opening) return;
+    this.changeRoom({ openings: [...this.openings(), opening] });
+    this.selectOpening(this.openings().length - 1);
+  }
+
+  protected changeOpening(index: number, opening: Opening): void {
+    this.changeRoom({ openings: this.openings().map((o, i) => (i === index ? opening : o)) });
+  }
+
+  protected removeOpening(index: number): void {
+    this.changeRoom({ openings: this.openings().filter((_, i) => i !== index) });
+    this.selectedOpening.set(null);
+  }
+
+  /** Arrows move the opening along its wall, Delete removes it. */
+  private openingKey(e: KeyboardEvent, index: number, arrow?: [number, number]): boolean {
+    const o = this.openings()[index];
+    const wall = wallOf(this.geometry().walls, o);
+    const by = arrow?.[o.vertical ? 1 : 0];
+    if (e.key === 'Delete' || e.key === 'Backspace') this.removeOpening(index);
+    else if (by && wall) this.changeOpening(index, putOnWall(o, wall, o.at - wall.a + by));
+    else return !!arrow;
+    return true;
   }
 
   // ── layouts ───────────────────────────────────────────────────────────────
@@ -533,8 +611,13 @@ export class Rooms {
         ArrowUp: [0, -step],
         ArrowDown: [0, step],
       } as Record<string, [number, number]>
-    )[e.key];
+    )[e.key] as [number, number] | undefined;
     if (this.mode() === 'room') {
+      const opening = this.selectedOpening();
+      if (opening !== null && e.key !== 'Escape') {
+        if (this.openingKey(e, opening, arrow)) e.preventDefault();
+        return;
+      }
       const index = this.selectedRect();
       const r = this.rects()[index];
       if (!r) return;

@@ -102,6 +102,7 @@ def create_room(
         name=body.name,
         height=body.height,
         rects=[r.model_dump(mode="json") for r in body.rects],
+        openings=[o.model_dump(mode="json") for o in body.openings],
         layouts=layouts or [_layout(FIRST_LAYOUT, [])],
     )
     db.add(room)
@@ -125,7 +126,12 @@ def update_room(
     db: Session = Depends(get_db),
 ):
     room = _get_room(db, user, room_id)
-    _apply(room, body, ("rects",))
+    _apply(room, body, ("rects", "openings"))
+    # Either one may come alone: check the room as it will be saved.
+    if not schemas.windows_fit(
+        schemas.RoomOut.model_validate(room).openings, room.height
+    ):
+        raise HTTPException(422, schemas.WINDOW_TOO_HIGH)
     db.commit()
     db.refresh(room)
     return room
@@ -155,6 +161,7 @@ def duplicate_room(
         name=f"{room.name} (copy)"[:100],
         height=room.height,
         rects=room.rects,
+        openings=room.openings,
         layouts=[RoomLayout(name=lay.name, items=lay.items) for lay in room.layouts],
     )
     db.add(copy)
