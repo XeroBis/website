@@ -38,6 +38,8 @@ Actions are pinned by commit SHA (the tag in a comment), and uv by version, the 
 
 `.github/workflows/audit.yml`, on every push to `main`, every Monday and by hand (not on PRs): `pip-audit` on the backend's locked production packages (`uv export --no-dev`) and `npm audit --omit=dev --audit-level=high` on the frontend's. A finding turns the commit red but doesn't hold up `deploy` (a separate workflow): fix it with `uv add "pkg>=X"` / `npm install`, or wait for Dependabot's PR.
 
+`.github/workflows/mirror-postgres.yml`, every Monday, by hand and when the file changes on `main`: copies `postgres:18-alpine` from Docker Hub (else Amazon ECR Public) to `ghcr.io/xerobis/postgres:18-alpine`, with the workflow's own token. A failed run leaves the existing copy in place.
+
 `.github/dependabot.yml`: weekly grouped PRs for the actions' SHAs and the `backend` and `infra/nginx` Dockerfiles' images (not the compose files' `postgres`, whose major bumps need a dump and restore). uv and npm packages only get security PRs, which also need **Settings → Code security → Dependabot alerts** and **Dependabot security updates** turned on.
 
 GitHub repository secrets (Settings → Secrets and variables → Actions):

@@ -1,0 +1,41 @@
+# Copies the official Postgres image to this repo's own registry (GHCR), for
+# the CI's test database: anonymous pulls from Docker Hub and Amazon ECR
+# Public get refused on the runners' shared IPs (documentation/decisions.md).
+# Weekly, by hand, and on main when this file changes. A failed run leaves the
+# existing copy in place.
+name: Mirror Postgres image
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mirror-postgres.yml]
+
+permissions:
+  packages: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Registry to registry, every platform; the first source that answers wins.
+      - name: Copy the image
+        env:
+          TARGET: ghcr.io/xerobis/postgres:18-alpine
+        run: |
+          for source in docker.io/library/postgres:18-alpine public.ecr.aws/docker/library/postgres:18-alpine; do
+            if docker buildx imagetools create -t "$TARGET" "$source"; then
+              echo "Copied from $source"
+              exit 0
+            fi
+          done
+          echo "::error::No source registry could be read"
+          exit 1

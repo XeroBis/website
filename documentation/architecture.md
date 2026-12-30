@@ -93,6 +93,7 @@ website/
 │                               #   worktrees/ (git worktrees, gitignored)
 ├── .github/workflows/ci.yml    # lint + backend + frontend tests; on main, then SSH deploy
 ├── .github/workflows/audit.yml # pip-audit + npm audit of runtime deps (push to main, weekly)
+├── .github/workflows/mirror-postgres.yml # weekly copy of the Postgres image to GHCR, for CI
 ├── .github/dependabot.yml      # weekly actions/Docker PRs; security-only for uv/npm
 ├── docker-compose.yml          # dev
 ├── docker-compose.prod.yml     # prod
