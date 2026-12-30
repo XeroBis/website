@@ -13,10 +13,10 @@ export const NEW_ROOM: Omit<RoomInput, 'name'> = {
   rects: [{ x: 0, y: 0, w: 400, d: 350 }],
 };
 
-/** What the Add furniture form starts with. */
+/** A new catalogue piece starts as one box of this size. */
 export const NEW_PIECE_SIZE: PieceSize = { w: 100, d: 60, h: 75 };
 
-/** Colours given to new pieces, in turn. */
+/** Colours given to new catalogue pieces, in turn. */
 export const PIECE_COLORS: readonly string[] = [
   '#7aa2f7',
   '#bb9af7',
