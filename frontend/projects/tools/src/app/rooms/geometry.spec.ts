@@ -4,9 +4,11 @@ import {
   covered,
   distanceToWall,
   footprint,
+  fromCorner,
   moveTo,
   nextItemId,
   offFloor,
+  pieceAt,
   roomGeometry,
   worldBoxes,
 } from './geometry';
@@ -145,5 +147,57 @@ describe('moveTo', () => {
   it('moves a piece already off the floor freely, to bring it back', () => {
     const lost = { ...piece, x: 900, y: 900 };
     expect(moveTo(L, lost, 880, 880)).toEqual({ x: 880, y: 880 });
+  });
+});
+
+describe('pieces of several boxes', () => {
+  const leg = (x: number, y: number) => box(5, 5, 70, { x, y });
+  const table = [box(120, 80, 5, { z: 70 }), leg(0, 0), leg(115, 0), leg(0, 75), leg(115, 75)];
+  const chair = box(40, 40, 45);
+  // 200 × 160, 60 deep along the back and down the left side.
+  const desk = [box(200, 60, 75), box(60, 100, 75, { y: 60 })];
+
+  it('lets a chair between the legs, not into one', () => {
+    const at = (x: number) => [item(1, 200, 150, table), item(2, x, 150, [chair])];
+    expect(collisions(at(200)).size).toBe(0);
+    expect(collisions([item(1, 200, 150, table), item(2, 150, 120, [chair])])).toEqual(
+      new Set([1, 2]),
+    );
+  });
+
+  it('goes around a corner of the room, box by box', () => {
+    // The L's floor misses x > 400, y < 150: the desk turned 180° has its gap there.
+    const room: Rect[] = [
+      { x: 0, y: 0, w: 400, d: 350 },
+      { x: 400, y: 150, w: 220, d: 200 },
+    ];
+    const turned = item(1, 380, 210, desk, { rot: 270 });
+    const gaps = [0, 90, 180, 270].map(
+      (rot) => offFloor(room, [{ ...turned, rot: rot as Item['rot'] }]).size,
+    );
+    // Only one orientation has its empty corner over the missing one.
+    expect(gaps.filter((n) => n === 0)).toHaveLength(1);
+  });
+
+  it('keeps its boxes in place relative to each other when turned', () => {
+    const [back, side] = worldBoxes(item(1, 100, 100, desk, { rot: 90 }));
+    expect(back).toMatchObject({ x0: 120, x1: 180, y0: 0, y1: 200 });
+    expect(side).toMatchObject({ x0: 20, x1: 120, y0: 0, y1: 60 });
+  });
+
+  it('picks what stands in its gap, else the piece', () => {
+    const items = [item(2, 150, 120, [chair]), item(1, 100, 80, desk)];
+    expect(pieceAt(items, 150, 120)?.id).toBe(2);
+    expect(pieceAt(items, 190, 150)?.id).toBe(1);
+    expect(pieceAt(items, 300, 300)).toBeUndefined();
+  });
+
+  it('starts at its corner, heights kept', () => {
+    expect(
+      fromCorner([box(10, 10, 10, { x: 30, y: 20, z: 150 }), box(10, 10, 10, { x: 50, y: 25 })]),
+    ).toMatchObject([
+      { x: 0, y: 0, z: 150 },
+      { x: 20, y: 5, z: 0 },
+    ]);
   });
 });

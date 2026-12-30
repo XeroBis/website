@@ -2,6 +2,8 @@ import { Routes } from '@angular/router';
 
 import { appGuard } from '@shared';
 
+import type { FurnitureCatalogue } from './pages/furniture';
+
 export const routes: Routes = [
   {
     path: '',
@@ -42,6 +44,12 @@ export const routes: Routes = [
         path: 'rooms',
         title: 'pageTitle.rooms',
         loadComponent: () => import('./pages/rooms').then((m) => m.Rooms),
+      },
+      {
+        path: 'rooms/furniture',
+        title: 'pageTitle.furniture',
+        canDeactivate: [(page: FurnitureCatalogue) => page.leave()],
+        loadComponent: () => import('./pages/furniture').then((m) => m.FurnitureCatalogue),
       },
     ],
   },

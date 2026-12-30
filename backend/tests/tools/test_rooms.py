@@ -302,3 +302,16 @@ def test_room_limit(client, monkeypatch):
     r = client.post(f"{URL}/rooms", json=ROOM)
     assert (r.status_code, r.json()["detail"]) == (409, "At most 2 rooms")
     assert client.post(f"{URL}/rooms/{room['id']}/duplicate").status_code == 409
+
+
+def test_furniture_limit(client, monkeypatch):
+    from domains.tools import rooms
+
+    monkeypatch.setattr(rooms, "MAX_FURNITURE", 1)
+    piece = {"name": "Desk", "boxes": [BOX]}
+    assert client.post(f"{URL}/furniture", json=piece).status_code == 201
+    r = client.post(f"{URL}/furniture", json=piece)
+    assert (r.status_code, r.json()["detail"]) == (
+        409,
+        "At most 1 pieces of furniture",
+    )

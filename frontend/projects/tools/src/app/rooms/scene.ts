@@ -52,6 +52,8 @@ export class RoomScene {
   readonly selectedId = input<number | null>(null);
   readonly collisions = input<Set<number>>(new Set());
   readonly offFloor = input<Set<number>>(new Set());
+  /** Off: only the floor under the pieces (the furniture catalogue's preview). */
+  readonly walls = input(true);
   /** Changing it frames the whole room again (another room was opened). */
   readonly roomId = input<number | null>(null);
 
@@ -210,7 +212,7 @@ export class RoomScene {
       depthWrite: false,
     });
     const edges: THREE.Vector3[] = [];
-    for (const w of geometry.walls) {
+    for (const w of this.walls() ? geometry.walls : []) {
       const mid = (w.a + w.b) / 2;
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(w.b - w.a, h), wallMaterial);
       if (w.v) {

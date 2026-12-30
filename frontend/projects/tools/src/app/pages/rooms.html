@@ -234,6 +234,20 @@
           </section>
 
           <section>
+            <h2>{{ 'rooms.catalogueTitle' | translate }}</h2>
+            @if (furniture(); as pieces) {
+              <ab-catalogue-picker [pieces]="pieces" (place)="placeFurniture($event)" />
+            }
+            <a
+              class="btn-small catalogue-link"
+              routerLink="/rooms/furniture"
+              [queryParams]="{ room: room.id }"
+            >
+              <ab-icon name="pencil" /> {{ 'rooms.openCatalogue' | translate }}
+            </a>
+          </section>
+
+          <section>
             <h2>{{ 'rooms.piecesTitle' | translate }}</h2>
             @if (items().length) {
               <ul class="piece-list">

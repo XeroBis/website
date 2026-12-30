@@ -18,10 +18,10 @@ export interface NewPiece {
 }
 
 const MAX_NAME = 100;
-const SIZE_RULES = [Validators.required, Validators.min(1), Validators.max(10_000)];
+export const SIZE_RULES = [Validators.required, Validators.min(1), Validators.max(10_000)];
 
 /** The server trims names, so spaces around one don't count. */
-function pieceName(control: AbstractControl<string>): ValidationErrors | null {
+export function pieceName(control: AbstractControl<string>): ValidationErrors | null {
   const length = control.value.trim().length;
   if (!length) return { empty: true };
   return length > MAX_NAME ? { tooLong: true } : null;

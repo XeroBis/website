@@ -2,12 +2,26 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { Layout, LayoutInput, Rect, Room, RoomDetail, RoomInput, RoomSummary } from './model';
+import {
+  Box,
+  Furniture,
+  Layout,
+  LayoutInput,
+  Rect,
+  Room,
+  RoomDetail,
+  RoomInput,
+  RoomSummary,
+} from './model';
 
 const API = '/api/tools';
 
 export type RoomChange = Partial<{ name: string; height: number; rects: Rect[] }>;
 export type LayoutChange = Partial<LayoutInput>;
+export interface FurnitureInput {
+  name: string;
+  boxes: Box[];
+}
 
 /** The room planner's rooms, layouts and furniture catalogue (data-model.md `tools`). */
 @Injectable({ providedIn: 'root' })
@@ -48,5 +62,21 @@ export class RoomsApi {
 
   deleteLayout(roomId: number, id: number): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${API}/rooms/${roomId}/layouts/${id}`));
+  }
+
+  furniture(): Promise<Furniture[]> {
+    return firstValueFrom(this.http.get<Furniture[]>(`${API}/furniture`));
+  }
+
+  createFurniture(piece: FurnitureInput): Promise<Furniture> {
+    return firstValueFrom(this.http.post<Furniture>(`${API}/furniture`, piece));
+  }
+
+  updateFurniture(id: number, change: Partial<FurnitureInput>): Promise<Furniture> {
+    return firstValueFrom(this.http.patch<Furniture>(`${API}/furniture/${id}`, change));
+  }
+
+  deleteFurniture(id: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${API}/furniture/${id}`));
   }
 }

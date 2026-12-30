@@ -30,6 +30,20 @@ describe('Saver', () => {
     expect(a).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for a save already on its way when flushed', async () => {
+    const saver = new Saver(500);
+    let done = () => {};
+    saver.schedule('a', () => new Promise<void>((resolve) => (done = resolve)));
+    await vi.advanceTimersByTimeAsync(500);
+    let flushed = false;
+    const flush = saver.flush().then(() => (flushed = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flushed).toBe(false);
+    done();
+    await flush;
+    expect(flushed).toBe(true);
+  });
+
   it('shows a failure until a save works', async () => {
     const saver = new Saver(500);
     saver.schedule('a', () => Promise.reject(new Error('offline')));
