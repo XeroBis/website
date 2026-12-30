@@ -538,3 +538,8 @@ The entries editor (workout, template and circuit forms) became a list of entrie
 - **What**: a weekly workflow copies the official `postgres:18-alpine` to `ghcr.io/xerobis/postgres:18-alpine`, for the backend CI job to pull with the workflow's own token (#93). Replaces pulling from Amazon ECR Public (2026-12-16). Dev and prod still pull from Docker Hub.
 - **Over**: ECR Public (it throttles the runners' shared IPs too: "Data limit exceeded", 5 failed runs in two days); a Docker Hub login (an account and a secret to keep, still a limit); installing Postgres with apt in the job (slower, and not the image dev and prod run); more retries (the limit outlasts them).
 - **Why**: an authenticated pull from GitHub's own registry doesn't depend on what other runners pull, and needs no new secret. A source registry refusing the weekly copy only delays an update.
+
+## Cards: TCGdex lists asked again on every import (2026-12-30)
+
+- **What**: the details import downloads TCGdex's set list and the card list of each set it needs every time; the saved copy only serves when TCGdex can't be reached. Single cards stay cached for good (#96).
+- **Over**: caching everything for good (a set listed after the first import was never found: Delta Reign had no details, without an error); an expiry delay (a new set could still be missed, for a handful of requests saved).

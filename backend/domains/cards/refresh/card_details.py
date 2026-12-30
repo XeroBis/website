@@ -1,13 +1,14 @@
 """Refresh step `import_card_details`: card text (HP, attacks, …) in English and
 French from TCGdex, into `card_catalog.details`. Only fills cards without
-details; never touches a card's identity. Every TCGdex response is cached as
-JSON under `card-details/` in CARDS_DATA_DIR, so a rerun only asks for what
-it hasn't seen."""
+details; never touches a card's identity. Every TCGdex response is saved as
+JSON under `card-details/` in CARDS_DATA_DIR: a rerun only asks for the cards
+it hasn't seen, and for the set and card lists, which TCGdex keeps adding to."""
 
 import json
 import logging
+import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -42,6 +43,11 @@ BATCH = 24
 # Reprints and sets TCGdex numbers differently: never matched.
 SKIPPED_SERIES = {source.WORLD_CHAMPIONSHIPS_SERIES, source.ENERGIES_SERIES}
 FAILURES = (httpx2.HTTPError, ValueError, KeyError, TypeError)
+# TCGdex leaves some HTML in its texts. An energy's word is only translated in
+# its title: <span class="energy-symbol Fire" title="Feu">Fire</span>.
+ENERGY_TAG = re.compile(r'<span\b[^>]*\btitle="([^"]*)"[^>]*>[^<]*</span>')
+PARAGRAPH_BREAK = re.compile(r"</p>\s*<p\b[^>]*>|<br\s*/?>")
+TAG = re.compile(r"</?[a-z][^>]*>")
 
 
 def _normalize(value: str) -> str:
@@ -54,15 +60,41 @@ def _number(value: str) -> str:
     return str(int(value)) if value.isdigit() else value.upper()
 
 
-def read_json(client: httpx2.Client, cache: Path, language: str, resource: str):
-    """A TCGdex resource from the cache, else the API (cached); None on 404."""
+def without_html(value: object) -> object:
+    """`value` (any JSON) with the HTML tags removed from its texts."""
+    if isinstance(value, dict):
+        return {key: without_html(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [without_html(item) for item in value]
+    if not isinstance(value, str) or not TAG.search(value):
+        return value
+    text = PARAGRAPH_BREAK.sub(" ", ENERGY_TAG.sub(r"\1", value))
+    return TAG.sub("", text).strip()
+
+
+def read_json(
+    client: httpx2.Client,
+    cache: Path,
+    language: str,
+    resource: str,
+    *,
+    refresh: bool = False,
+):
+    """A TCGdex resource from the cache, else the API (cached); None on 404.
+    With `refresh`, from the API, the cache only serving when that fails."""
     path = cache / language / f"{resource}.json"
-    if path.exists():
+    if path.exists() and not refresh:
         return json.loads(path.read_text(encoding="utf-8"))
-    response = client.get(f"{API}/{language}/{resource}")
-    if response.status_code == 404:
-        return None
-    response.raise_for_status()
+    try:
+        response = client.get(f"{API}/{language}/{resource}")
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+    except httpx2.HTTPError as exc:
+        if not path.exists():
+            raise
+        logger.warning("TCGdex %s failed, using the saved copy: %s", resource, exc)
+        return json.loads(path.read_text(encoding="utf-8"))
     payload = response.json()
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
@@ -79,6 +111,20 @@ def _skipped(row: m.CardCatalog) -> bool:
     )
 
 
+def _clean_stored_details(db: Session, rows: Sequence[m.CardCatalog]) -> None:
+    """Details saved before the tags were removed, or brought by a metadata
+    import."""
+    for row in rows:
+        cleaned = without_html(row.details)
+        if cleaned != row.details:
+            db.execute(
+                update(m.CardCatalog)
+                .where(m.CardCatalog.id == row.id)
+                .values(details=cleaned)
+            )
+    db.commit()
+
+
 def import_details(
     db: Session, data_dir: Path, on_progress: Callable[[int, int], None] | None = None
 ) -> dict:
@@ -92,6 +138,7 @@ def import_details(
     # The downloads take minutes: release the pooled connection. The rows stay
     # readable (detached); updates go by id, one short transaction per batch.
     db.close()
+    _clean_stored_details(db, rows)
     total = len(rows)
     result = dict(matched=0, unmatched=0, skipped=0, failed=0, french_missing=0)
     done = 0
@@ -113,7 +160,7 @@ def import_details(
             try:
                 if sets_by_name is None:
                     sets_by_name = {}
-                    for item in read_json(client, cache, "en", "sets"):
+                    for item in read_json(client, cache, "en", "sets", refresh=True):
                         sets_by_name.setdefault(_normalize(item["name"]), []).append(
                             item["id"]
                         )
@@ -123,7 +170,9 @@ def import_details(
                     continue
                 set_id = candidates[0]
                 if set_id not in set_cards:
-                    payload = read_json(client, cache, "en", f"sets/{set_id}")
+                    payload = read_json(
+                        client, cache, "en", f"sets/{set_id}", refresh=True
+                    )
                     by_number: dict[str, list[str]] = {}
                     for item in payload["cards"]:
                         by_number.setdefault(_number(item["localId"]), []).append(
@@ -153,7 +202,9 @@ def import_details(
                     payload.get("localId", "")
                 ) != _number(local_id):
                     raise ValueError("TCGdex card identity mismatch")
-                details[language] = {k: payload[k] for k in FIELDS if k in payload}
+                details[language] = without_html(
+                    {k: payload[k] for k in FIELDS if k in payload}
+                )
             return row_id, details, french_missing
 
         # Workers only download; the session stays on this thread.
