@@ -14,7 +14,7 @@ make prod                  # docker compose -f docker-compose.prod.yml up --buil
 make prod-seed-user ADMIN_EMAIL=… ADMIN_PASSWORD=… [ADMIN_PSEUDO=…]   # admin account
 ```
 
-Volumes: `pgdata` (the database), `tools_data` (Transfer's files, see below) and `cards_data` (cards' downloaded images, ~2 GB, not in the database and not in the backups: keep the catalog image export zip as its copy, or rebuild it with the refresh steps). Cards' **Import images** (Catalog Management) uploads the ~2 GB zip into `cards_data` before restoring it, so that volume's disk needs about twice the archive's size free during an import; the edge accepts up to 4 GB on that one route (`snippets/app.conf`).
+Volumes: `pgdata` (the database), `tools_data` (Transfer's files, see below) and `cards_data` (cards' downloaded images, ~2 GB, not in the database; the backups keep one copy, see below). Cards' **Import images** (Catalog Management) uploads the ~2 GB zip into `cards_data` before restoring it, so that volume's disk needs about twice the archive's size free during an import; the edge accepts up to 4 GB on that one route (`snippets/app.conf`).
 
 `tools_data` holds Transfer's files (up to 5 GB per user, not in the backups either; the texts are in the database). Its disk needs room for every user's quota you expect to fill. The edge accepts up to 500 MB on `/api/tools/transfer/files`.
 
@@ -75,19 +75,52 @@ The certs are bind-mounted as a directory and replaced in place, so a reload is 
 
 ## Backups
 
-`infra/backups/backup.sh` dumps the whole `website` database (`pg_dump -Fc`, compressed) to `infra/backups/dumps/website-YYYYMMDD.dump` (gitignored), keeps the newest 7 and emails the new one through `msmtp`: attached when under 20 MB, otherwise the email gives its path and size. `make prod-backup` runs it without the email.
+`infra/backups/backup.sh`, every day from the host crontab (or `make prod-backup`):
+1. dumps the whole `website` database (`pg_dump -Fc`, compressed) to `infra/backups/dumps/website-YYYYMMDD.dump` (gitignored) and keeps the newest 7 there;
+2. uploads the dump to Google Drive, in `website-backup/db`, and prunes it (`expired.sh`): the newest 7 stay, plus one dump 7-14 days old, one 15-30 and one 31-62;
+3. uploads the card images as one archive, `website-backup/cards/cards-<fingerprint>.tar`, only when a file changed since the last one. No history.
+
+Everything on Drive is encrypted (`rclone crypt`; names stay readable, with `.bin` added). Transfer's files (`tools_data`) are not backed up. Removed files stay 30 days in Drive's trash and count towards its quota. A failure at any step sends an email naming it; a success sends nothing, so look at the Drive folder now and then.
 
 `infra/backups/restore.sh {all|portfolio|workout|cards|media} [dump]` (or `make prod-restore SCHEMA=… [DUMP=…]`) restores from a dump, the newest one by default. It asks you to type the target, stops the backend and starts it again afterwards.
 - `all`: drops and recreates the database, then loads the whole dump (users and `alembic_version` included).
 - one app schema: drops and reloads only that schema, in one transaction (a failure leaves it as it was). Users stay as they are now, so it fails if the dump has rows of a since-deleted user. `core` alone isn't offered: every app schema has FKs into `core.users`; use `all`.
 
-One-time setup on the box:
-1. `sudo apt-get install -y msmtp msmtp-mta`.
-2. A Gmail app password for `alanbignon2@gmail.com` (Google Account → Security → 2-Step Verification → App passwords) in `/etc/msmtprc`, from `infra/backups/msmtprc.template`, readable by the account whose crontab runs the backup and nobody else (`chmod 600`).
-3. Run `infra/backups/backup.sh` once by hand; check the dump and the email.
-4. Host crontab (`crontab -e`), Sunday 3am:
+From Drive, first fetch the dump (it then is a normal file for `restore.sh`):
+
+```bash
+infra/backups/rclone.sh lsf backup:db
+infra/backups/rclone.sh copy backup:db/website-YYYYMMDD.dump /dumps
+make prod-restore SCHEMA=all DUMP=infra/backups/dumps/website-YYYYMMDD.dump
+```
+
+The card images, into the `cards_data` volume (existing files are overwritten; run it as uid 1000, the volume's owner):
+
+```bash
+CARDS_MODE=rw ENTRYPOINT=sh infra/backups/rclone.sh -c 'rclone cat backup:cards --include "*.tar" | tar -xf - -C /cards'
+```
+
+On a new server, recreate `~/.config/website-backup/rclone.conf` first: same Google client, same two passphrases.
+
+### Setup, once on the box
+
+1. **Email**: `sudo apt-get install -y msmtp msmtp-mta`, then a Gmail app password for `alanbignon2@gmail.com` (Google Account → Security → 2-Step Verification → App passwords) in `/etc/msmtprc`, from `infra/backups/msmtprc.template`, owned by the account whose crontab runs the backup, `chmod 600`.
+2. **Google client** ([rclone's guide](https://rclone.org/drive/#making-your-own-client-id)), in the Google Cloud console: enable the **Google Drive API**; configure the OAuth consent screen (External) and **publish it ("In production")**: left in "Testing", the access expires after 7 days and the backups stop; create an OAuth client ID of type **Desktop app**.
+3. **Drive access**: connect from your computer with `ssh -L localhost:53682:localhost:53682 <user>@<box>`, then on the box run the command below and open the `http://127.0.0.1:53682/auth?…` link it prints in your browser. Google warns that the app is unverified: it is yours, continue. `drive.file` limits rclone to the files it created.
+   ```bash
+   cd ~/website
+   infra/backups/rclone.sh config create gdrive drive scope=drive.file client_id=… client_secret=…
    ```
-   0 3 * * 0 /home/<user>/website/infra/backups/backup.sh >> /home/<user>/website/infra/backups/backup.log 2>&1
+4. **Encryption**: generate two passphrases (`openssl rand -hex 24`, twice) and **save both in a password manager: without them the backups can't be read**. Then:
+   ```bash
+   infra/backups/rclone.sh config create backup crypt remote=gdrive:website-backup \
+     filename_encryption=off directory_name_encryption=false password=… password2=… --obscure
+   ```
+   Both land in `~/.config/website-backup/rclone.conf` (outside the repo, `chmod 600`).
+5. Run `infra/backups/backup.sh` by hand and check the Drive folder. The first run uploads ~2 GB of images.
+6. Host crontab (`crontab -e`), every day at 3am:
+   ```
+   0 3 * * * /home/<user>/website/infra/backups/backup.sh >> /home/<user>/website/infra/backups/backup.log 2>&1
    ```
 
-To try the scripts against the dev stack: `COMPOSE_FILE=docker-compose.yml NO_EMAIL=1 infra/backups/backup.sh`, and the same `COMPOSE_FILE` for `restore.sh` (it replaces the dev data).
+To try the scripts against the dev stack: `COMPOSE_FILE=docker-compose.yml NO_EMAIL=1 infra/backups/backup.sh`, with `RCLONE_CONFIG_DIR` set to a folder whose `rclone.conf` has a `backup` crypt remote over a local path (`remote=/config/rclone/drive`), so nothing reaches the real Drive. `restore.sh` takes the same `COMPOSE_FILE` (it replaces the dev data).

@@ -1,15 +1,14 @@
 #!/bin/bash
-# Weekly Postgres backup of the whole `website` database, run from the host
-# crontab (see documentation/deployment.md "Backups"). One pg_dump in custom
-# format (compressed, and restore.sh can pull a single schema out of it), the
-# newest 7 kept in dumps/, the latest emailed via msmtp.
+# Daily backup, run from the host crontab (documentation/deployment.md
+# "Backups"):
+#   1. pg_dump of the whole `website` database in custom format (compressed,
+#      and restore.sh can pull a single schema out of it); newest 7 in dumps/.
+#   2. The dump, encrypted, to Google Drive; old ones there pruned by
+#      expired.sh.
+#   3. The card images, one copy on Drive, when they changed.
+# A failure sends an email through msmtp; a success sends nothing.
 #
-# The dump is only attached if it's under MAX_ATTACH_BYTES: Gmail rejects
-# messages over ~25 MB and base64 adds ~37%. A bigger dump stays on disk and
-# the email just says so.
-#
-# Not covered: the `cards_data` volume (card scans, ~2 GB of files, not rows).
-# Keep the catalog image export zip somewhere as its copy.
+# Not covered: Transfer's files (`tools_data`).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,54 +16,61 @@ REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # Overridable for testing against the dev stack:
 #   COMPOSE_FILE=docker-compose.yml NO_EMAIL=1 infra/backups/backup.sh
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
-DUMP_DIR="${DUMP_DIR:-$SCRIPT_DIR/dumps}"
+export DUMP_DIR="${DUMP_DIR:-$SCRIPT_DIR/dumps}"
 RECIPIENT="${RECIPIENT:-alanbignon2@gmail.com}"
-MAX_ATTACH_BYTES="${MAX_ATTACH_BYTES:-20971520}" # 20 MB
-TIMESTAMP="$(date +%Y%m%d)"
-OUT="$DUMP_DIR/website-$TIMESTAMP.dump"
+NAME="website-$(date +%Y%m%d).dump"
+OUT="$DUMP_DIR/$NAME"
+STEP="starting"
 
+on_exit() {
+  local status=$?
+  if [ "$status" -eq 0 ]; then return; fi
+  echo "Backup FAILED while $STEP (exit $status)" >&2
+  if [ -n "${NO_EMAIL:-}" ]; then return; fi
+  msmtp -a default "$RECIPIENT" <<EOF
+From: $RECIPIENT
+To: $RECIPIENT
+Subject: Website backup FAILED - $(date +%F)
+
+The website backup failed while $STEP (exit $status).
+
+Log on the server: infra/backups/backup.log
+Existing backups were left in place.
+EOF
+}
+trap on_exit EXIT
+
+drive() { "$SCRIPT_DIR/rclone.sh" "$@"; }
+
+echo "== $(date '+%F %T')"
 mkdir -p "$DUMP_DIR"
 
+STEP="waiting for the previous backup, still running"
+exec 9> "$DUMP_DIR/.lock"
+flock -n 9
+
+STEP="dumping the database"
 # Written to a temp name first, so a failed dump never replaces a good one.
 (cd "$REPO_DIR" && docker compose -f "$COMPOSE_FILE" exec -T db \
   pg_dump -U website -Fc website) > "$OUT.partial"
 mv "$OUT.partial" "$OUT"
+echo "$OUT ($(stat -c %s "$OUT") bytes)"
 
+STEP="removing old dumps from the server"
 # keep only the newest 7
-ls -1t "$DUMP_DIR"/website-*.dump | tail -n +8 | xargs -r rm --
+ls -1 "$DUMP_DIR"/website-*.dump | sort -r | tail -n +8 | xargs -r rm --
 
-SIZE="$(stat -c %s "$OUT")"
-echo "$OUT ($SIZE bytes)"
+STEP="uploading the dump to Google Drive"
+drive copy "/dumps/$NAME" backup:db
 
-if [ -n "${NO_EMAIL:-}" ]; then
-  exit 0
-fi
+STEP="removing old dumps from Google Drive"
+EXPIRED="$(drive lsf backup:db | "$SCRIPT_DIR/expired.sh")"
+for name in $EXPIRED; do
+  drive deletefile "backup:db/$name"
+  echo "Removed from Drive: $name"
+done
 
-if [ "$SIZE" -le "$MAX_ATTACH_BYTES" ]; then
-  NOTE="- $(basename "$OUT") ($SIZE bytes): attached"
-  ATTACHMENT="$(printf -- '--BOUNDARY\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename="%s"\nContent-Transfer-Encoding: base64\n\n%s\n\n' \
-    "$(basename "$OUT")" "$(base64 "$OUT")")"
-else
-  NOTE="- $(basename "$OUT") ($SIZE bytes): too large to email, left on disk at $OUT"
-  ATTACHMENT=""
-fi
+STEP="uploading the card images to Google Drive"
+ENTRYPOINT="sh" drive -s < "$SCRIPT_DIR/upload-cards.sh"
 
-msmtp -a default "$RECIPIENT" <<EOF
-From: $RECIPIENT
-To: $RECIPIENT
-Subject: Weekly DB backup - $TIMESTAMP
-MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="BOUNDARY"
-
---BOUNDARY
-Content-Type: text/plain
-
-Weekly backup of the website database for $TIMESTAMP:
-
-$NOTE
-
-Restore: infra/backups/restore.sh {all|portfolio|workout|cards|media} <file>
-
-$ATTACHMENT
---BOUNDARY--
-EOF
+echo "Backup complete."
