@@ -6,9 +6,9 @@ import { Icon } from '@shared';
 import { Equipment } from '../workout/models';
 
 /**
- * The equipment used on an entry: one toggle chip per equipment of its
- * exercise (none ticked = not specified). Shows nothing when the exercise
- * has no equipment.
+ * One toggle chip per equipment. By default the equipment used on an entry,
+ * among its exercise's (none ticked = not specified); `label` and `hint` adapt
+ * it to a filter. Shows nothing without equipment.
  */
 @Component({
   selector: 'ab-equipment-chips',
@@ -16,7 +16,7 @@ import { Equipment } from '../workout/models';
   imports: [Icon, TranslatePipe],
   template: `
     @if (options().length) {
-      <div class="equip-chips" role="group" [attr.aria-label]="'equipment.used' | translate">
+      <div class="equip-chips" role="group" [attr.aria-label]="label() | translate">
         <span class="equip-chips-label">{{ 'equipment.label' | translate }}</span>
         @for (eq of options(); track eq.id) {
           @let on = selectedIds().has(eq.id);
@@ -34,18 +34,22 @@ import { Equipment } from '../workout/models';
           </button>
         }
         @if (!selected().length) {
-          <span class="equip-chips-hint">{{ 'equipment.none' | translate }}</span>
+          <span class="equip-chips-hint">{{ hint() | translate }}</span>
         }
       </div>
     }
   `,
 })
 export class EquipmentChips {
-  /** The exercise's equipment. */
+  /** The equipment to choose from. */
   readonly options = input.required<Equipment[]>();
   /** The equipment ticked. */
   readonly selected = input.required<Equipment[]>();
   readonly disabled = input(false);
+  /** Translation key of the group's accessible name. */
+  readonly label = input('equipment.used');
+  /** Translation key of the line shown while none is ticked. */
+  readonly hint = input('equipment.none');
   readonly toggled = output<number>();
 
   protected readonly selectedIds = computed(() => new Set(this.selected().map((eq) => eq.id)));

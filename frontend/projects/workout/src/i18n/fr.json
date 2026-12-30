@@ -87,7 +87,9 @@
     "label": "Matériel",
     "used": "Matériel utilisé",
     "none": "Rien de coché = non précisé",
-    "noneLine": "Sans matériel coché"
+    "noneLine": "Sans matériel coché",
+    "filter": "Filtrer par matériel",
+    "filterNone": "Rien de coché = tous les exercices"
   },
   "editor": {
     "exercises": "Exercices",

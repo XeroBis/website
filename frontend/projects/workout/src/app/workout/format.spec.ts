@@ -2,11 +2,13 @@ import {
   entryNames,
   entryTotals,
   equipmentLabel,
+  exercisesEquipments,
+  matchesEquipment,
   matchesTemplate,
   setsVolume,
   summarizeSets,
 } from './format';
-import { Entry } from './models';
+import { Entry, Equipment } from './models';
 
 const exercise = (name: string) =>
   ({ id: 1, type: 'exercise', exercise_id: 1, exercise: { name }, sets: [] }) as unknown as Entry;
@@ -136,5 +138,29 @@ describe('equipmentLabel', () => {
     expect(equipmentLabel([machine, { id: 2, name: 'Bench', settings: [] }], values)).toBe(
       'Machine (Seat 4.5 · Grip wide) + Bench',
     );
+  });
+});
+
+describe('equipment filter', () => {
+  const barbell: Equipment = { id: 1, name: 'Barbell', settings: [] };
+  const bench: Equipment = { id: 2, name: 'Bench', settings: [] };
+  const rope: Equipment = { id: 3, name: 'Rope', settings: [] };
+
+  it('keeps only the exercises with one of the equipment', () => {
+    const press = { equipments: [barbell, bench] };
+    expect(matchesEquipment(press, [bench, rope])).toBe(true);
+    expect(matchesEquipment(press, [rope])).toBe(false);
+    expect(matchesEquipment({ equipments: [] }, [rope])).toBe(false);
+  });
+
+  it('keeps everything when nothing is selected', () => {
+    expect(matchesEquipment({ equipments: [barbell] }, [])).toBe(true);
+    expect(matchesEquipment({ equipments: [] }, [])).toBe(true);
+  });
+
+  it('lists the equipment of the exercises once, by name', () => {
+    expect(
+      exercisesEquipments([{ equipments: [rope, bench] }, { equipments: [barbell, bench] }]),
+    ).toEqual([barbell, bench, rope]);
   });
 });

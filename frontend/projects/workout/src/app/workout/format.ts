@@ -155,8 +155,13 @@ export function aggregateMuscles(exercises: ExerciseEntry[]): MuscleIntensity[] 
 }
 
 export function aggregateEquipments(exercises: ExerciseEntry[]): Equipment[] {
+  return exercisesEquipments(exercises.map((ex) => ex.exercise));
+}
+
+/** Every equipment of a list of exercises, once each, by name. */
+export function exercisesEquipments(exercises: { equipments: Equipment[] }[]): Equipment[] {
   const seen = new Map<number, Equipment>();
-  for (const ex of exercises) for (const eq of ex.exercise.equipments) seen.set(eq.id, eq);
+  for (const ex of exercises) for (const eq of ex.equipments) seen.set(eq.id, eq);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -218,4 +223,12 @@ export function matchesExercise(
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const haystack = [exercise.name, ...exercise.muscles.map((m) => m.name)].join(' ').toLowerCase();
   return words.every((w) => haystack.includes(w));
+}
+
+/** The exercise uses at least one of the `selected` equipment. Nothing selected = no filter. */
+export function matchesEquipment(
+  exercise: { equipments: Equipment[] },
+  selected: Equipment[],
+): boolean {
+  return !selected.length || exercise.equipments.some((eq) => selected.some((s) => s.id === eq.id));
 }
